@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { SEO } from '@/content/seo';
+import { LOADER_PRODUCTS } from '@/content/loader';
 import { SHOWCASE_ENABLED } from '@/content/vitrine';
 import { CartModal } from '@/components/shop/CartModal';
 import { CartProvider } from '@/components/shop/CartProvider';
@@ -25,6 +26,7 @@ import '@/styles/spaghetti.css';
 import '@/styles/ui.css';
 import '@/styles/showcase.css';
 import '@/styles/fiche.css';
+import '@/styles/testimonials.css';
 import '@/styles/stage.css';
 import '@/styles/titles.css';
 
@@ -65,7 +67,11 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       <ConfirmationModal depositAmount={settings.depositAmount} storeName={settings.storeName} deliveryNotes={delivery.notes} />
       <ModalRouteSync />
       <PageTransition />
-      <IntroLoader logoSrc={cld('/brand/logo-meera-kinks.png', { width: 500 })} iconSrc={cld('/brand/favicon-icon.png')} storeName={settings.storeName} />
+      <IntroLoader
+        logoSrc={cld('/brand/logo-meera-kinks.png', { width: 500 })}
+        productSrcs={LOADER_PRODUCTS.map((product) => cld(`/loader/${product.name}.webp`))}
+        storeName={settings.storeName}
+      />
       <CookieBanner homeAnalytics={HOME_ANALYTICS_ENABLED} />
       <ConsentGatedAnalytics />
       {HOME_ANALYTICS_ENABLED && <AnalyticsTracker />}

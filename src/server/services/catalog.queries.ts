@@ -2,10 +2,12 @@ import type { Prisma } from '@prisma/client';
 import { STORE_SETTINGS_ID } from '@/lib/constants/store';
 import { effectivePrice, isNewProduct } from '@/lib/shop/product-display';
 import { whatsappLink } from '@/lib/shop/whatsapp';
+import type { FicheCardRow, ShowcaseRow } from '@/lib/shop/catalogue';
 import type { ShopCategory, ShopProduct } from '@/lib/shop/sections';
 import type { ShopParams } from '@/lib/shop/search';
 import { emptyZones, type PublicZones } from '@/lib/shop/zones';
 import { DEFAULT_DELAYS, summarizeDelays, type DeliveryNotes, type DelaySummary } from '@/lib/shop/delivery-delay';
+import { MAX_TESTIMONIALS } from '@/lib/constants/images';
 import { prisma } from '@/server/db';
 
 // Lectures PUBLIQUES du catalogue : jamais un brouillon, un produit archivé ou une catégorie archivée.
@@ -228,6 +230,78 @@ export async function getShopData(now: Date = new Date()): Promise<{ categories:
     }),
   ]);
   return { categories, products: products.map((row) => toShopProduct(row, now)) };
+}
+
+const FICHE_CARD_SELECT = {
+  id: true,
+  slug: true,
+  name: true,
+  price: true,
+  salePrice: true,
+  stock: true,
+  characteristics: true,
+  images: { orderBy: { position: 'asc' }, take: 1, select: { url: true, alt: true } },
+} satisfies Prisma.ProductSelect;
+
+type FicheCardRecord = Prisma.ProductGetPayload<{ select: typeof FICHE_CARD_SELECT }>;
+
+const toFicheCard = (row: FicheCardRecord): FicheCardRow => ({
+  id: row.id,
+  slug: row.slug,
+  name: row.name,
+  price: row.price,
+  salePrice: row.salePrice,
+  stock: row.stock,
+  characteristics: row.characteristics,
+  image: row.images[0] ?? null,
+});
+
+/**
+ * Vitrine photo de la landing (section #boutique) : les produits publiés, leur première photo (Cloudinary) et leur catégorie, dans
+ * l'ordre choisi dans le back-office. Le regroupement (nos soins, nos duos, la gamme complète) est fait par `groupShowcase`
+ * (lib/shop/catalogue). Une catégorie archivée est masquée. Chaque carte affiche son prix réel et porte un bouton « + » (panier) : d'où l'id et le stock.
+ */
+export async function getShowcaseRows(): Promise<ShowcaseRow[]> {
+  if (skipDatabase()) return [];
+  const rows = await prisma.product.findMany({
+    where: PUBLISHED,
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+    take: 500,
+    select: { ...FICHE_CARD_SELECT, category: { select: { id: true, name: true, slug: true, description: true, position: true, isArchived: true } } },
+  });
+  return rows.map((row) => ({
+    ...toFicheCard(row),
+    category: row.category && !row.category.isArchived ? { id: row.category.id, name: row.category.name, slug: row.category.slug, description: row.category.description, position: row.category.position } : null,
+  }));
+}
+
+/** Produits publiés choisis par identifiant (slug), dans l'ordre demandé : « Dans ce duo », « Les offres avec ce soin »… Un produit absent ou dépublié est ignoré. */
+export async function getProductsBySlugs(slugs: readonly string[]): Promise<FicheCardRow[]> {
+  if (skipDatabase() || slugs.length === 0) return [];
+  const rows = await prisma.product.findMany({ where: { ...PUBLISHED, slug: { in: [...slugs] } }, select: FICHE_CARD_SELECT });
+  const bySlug = new Map(rows.map((row) => [row.slug, row]));
+  return slugs.flatMap((slug) => {
+    const row = bySlug.get(slug);
+    return row ? [toFicheCard(row)] : [];
+  });
+}
+
+export interface PublicTestimonial {
+  id: string;
+  url: string;
+  alt: string;
+}
+
+/** Captures d'écran de retours clients publiées, dans l'ordre choisi par la vendeuse (section Témoignages de la landing, avant la FAQ). */
+export async function getPublishedTestimonials(): Promise<PublicTestimonial[]> {
+  if (skipDatabase()) return [];
+  const rows = await prisma.testimonial.findMany({
+    where: { isPublished: true },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    take: MAX_TESTIMONIALS,
+    select: { id: true, imageUrl: true, alt: true },
+  });
+  return rows.map((row) => ({ id: row.id, url: row.imageUrl, alt: row.alt }));
 }
 
 /** Best-sellers : produits « mis en avant » (8 au plus) ; à défaut, les plus récemment publiés. */

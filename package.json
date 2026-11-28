@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
-    "build:vercel": "prisma generate && prisma migrate deploy && next build",
+    "build:vercel": "prisma generate && prisma migrate deploy && (prisma db seed || echo \"ATTENTION : le seed a echoue (voir les lignes au-dessus) ; le site est quand meme deploye.\") && next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SmashAudio, comboRatio, planCut, planEnd, planStart, planSwish, type Voice } from '@/lib/smash/audio';
-import { GlbError, computeNormals, multiply, parseGlb } from '@/lib/smash/glb';
+import { GlbError, computeNormals, multiply, parseGlb, transformPoint } from '@/lib/smash/glb';
 import { hslToRgb, POT_MODEL_FILES, TINT_CONFIG } from '@/lib/smash/gl3d';
 import { chain, identity, pixelProjection, rotationPart, rotationY, translation } from '@/lib/smash/mat4';
 import { CUT, MAX_YAW, POT_SPAN, cutCoreScale, cutFlashAlpha, cutHalfOpacity, cutHalfSpread, cutHalfYaw, easeOutBack, potPose, potYaw } from '@/lib/smash/pose';
@@ -16,40 +16,100 @@ const load = (file: string) => {
 };
 
 describe('lecteur GLB', () => {
-  it('lit les dix fichiers livrés avec le jeu (entier + découpé pour chaque contenant)', () => {
+  it('lit les six fichiers livrés avec le jeu (entier + découpé pour chacun des trois produits)', () => {
     const files = readdirSync(ASSETS).filter((file) => file.endsWith('.glb'));
-    expect(files).toHaveLength(10);
+    expect(files.sort()).toEqual(['bottle-cut.glb', 'bottle.glb', 'dropper-cut.glb', 'dropper.glb', 'jar-cut.glb', 'jar.glb']);
     for (const kind of POT_KINDS) {
       const base = POT_MODEL_FILES[kind];
       const whole = parseGlb(load(`${base}.glb`));
       const cut = parseGlb(load(`${base}-cut.glb`));
       expect(whole.nodes.length).toBeGreaterThan(0);
-      // Les contenants sont « Y vers le haut » : la hauteur est l'axe le plus long de chaque pot.
+      // Les contenants sont « Y vers le haut » : leur hauteur est la référence du jeu (le pot mesure `size` pixels de haut).
       const size = whole.bounds.max.map((value, index) => value - (whole.bounds.min[index] as number));
-      expect(size[1]).toBeGreaterThan(size[0] as number * 0.5);
+      expect(size[1] as number).toBeGreaterThan((size[0] as number) * 0.5);
       // Une découpe = au moins deux moitiés + le disque de crème.
       expect(cut.nodes.some((node) => node.name.endsWith('cream_core'))).toBe(true);
       expect(cut.nodes.filter((node) => !node.name.endsWith('cream_core')).length).toBeGreaterThanOrEqual(2);
     }
   });
 
-  it('les moitiés découpées ont retrouvé leurs couleurs (matériaux de la version entière)', () => {
-    for (const kind of ['bottle', 'dropper', 'tube'] as const) {
+  it('les moitiés recollent à la forme entière : même hauteur, même largeur, coupées au plan x = 0', () => {
+    for (const kind of POT_KINDS) {
+      const whole = parseGlb(load(`${POT_MODEL_FILES[kind]}.glb`));
       const cut = parseGlb(load(`${POT_MODEL_FILES[kind]}-cut.glb`));
-      expect(cut.materials.length).toBeGreaterThan(2);
-      const used = new Set(cut.nodes.flatMap((node) => node.primitives.map((primitive) => primitive.material)));
-      expect(used.has(-1)).toBe(false);
+      const halves = cut.nodes.filter((node) => !node.name.endsWith('cream_core'));
+      const xs = halves.map((node) => {
+        let min = Infinity;
+        let max = -Infinity;
+        for (const primitive of node.primitives) {
+          for (let vertex = 0; vertex < primitive.positions.length; vertex += 3) {
+            const [x] = transformPoint(node.matrix, primitive.positions[vertex] as number, primitive.positions[vertex + 1] as number, primitive.positions[vertex + 2] as number);
+            min = Math.min(min, x);
+            max = Math.max(max, x);
+          }
+        }
+        return [min, max] as const;
+      });
+      // Une moitié reste du côté x ≥ 0, l'autre du côté x ≤ 0 (au pas de quantification près).
+      expect(xs.some(([min]) => min >= -1e-3)).toBe(true);
+      expect(xs.some(([, max]) => max <= 1e-3)).toBe(true);
+      for (const axis of [0, 1, 2]) {
+        expect(cut.bounds.max[axis] as number).toBeCloseTo(whole.bounds.max[axis] as number, 2);
+        expect(cut.bounds.min[axis] as number).toBeCloseTo(whole.bounds.min[axis] as number, 2);
+      }
     }
   });
 
-  it('les contenants texturés pèsent peu : une seule texture de couleur en JPEG', () => {
-    for (const file of ['jar.glb', 'jar-cut.glb', 'pump.glb', 'pump-cut.glb']) {
-      const model = parseGlb(load(file));
-      expect(model.images).toHaveLength(1);
-      expect(model.images[0]?.mimeType).toBe('image/jpeg');
-      expect(model.images[0]?.bytes.length).toBeLessThan(120_000);
+  it('les produits sont texturés : une seule texture de couleur en JPEG, matériaux et UV présents', () => {
+    for (const kind of POT_KINDS) {
+      for (const file of [`${POT_MODEL_FILES[kind]}.glb`, `${POT_MODEL_FILES[kind]}-cut.glb`]) {
+        const model = parseGlb(load(file));
+        expect(model.images).toHaveLength(1);
+        expect(model.images[0]?.mimeType).toBe('image/jpeg');
+        expect(model.images[0]?.bytes.length).toBeLessThan(120_000);
+        const textured = model.nodes.filter((node) => !node.name.endsWith('cream_core'));
+        for (const node of textured) {
+          for (const primitive of node.primitives) {
+            expect(primitive.uvs).not.toBeNull();
+            expect(model.materials[primitive.material]?.baseColorImage).toBe(0);
+            // Les normales quantifiées (entiers 8 bits) restent quasi unitaires.
+            for (let i = 0; i < Math.min(primitive.normals.length, 300); i += 3) {
+              expect(Math.hypot(primitive.normals[i] as number, primitive.normals[i + 1] as number, primitive.normals[i + 2] as number)).toBeCloseTo(1, 1);
+            }
+          }
+        }
+      }
     }
-    expect(readdirSync(ASSETS).reduce((sum, file) => sum + readFileSync(path.join(ASSETS, file)).length, 0)).toBeLessThan(2_000_000);
+  });
+
+  it('les modèles sont allégés : moins de 800 Ko en tout, moins de 6 000 triangles par pot', () => {
+    const glbs = readdirSync(ASSETS).filter((file) => file.endsWith('.glb'));
+    expect(glbs.reduce((sum, file) => sum + readFileSync(path.join(ASSETS, file)).length, 0)).toBeLessThan(800_000);
+    for (const kind of POT_KINDS) {
+      const whole = parseGlb(load(`${POT_MODEL_FILES[kind]}.glb`));
+      const triangles = whole.nodes.reduce((sum, node) => sum + node.primitives.reduce((count, primitive) => count + primitive.indices.length / 3, 0), 0);
+      expect(triangles).toBeLessThan(6000);
+    }
+  });
+
+  it('accepte KHR_mesh_quantization (le nœud porte l’échelle) mais refuse toute autre extension requise', () => {
+    const wrap = (json: object) => {
+      const text = new TextEncoder().encode(JSON.stringify(json));
+      const padded = new Uint8Array(Math.ceil(text.length / 4) * 4).fill(0x20);
+      padded.set(text);
+      const out = new Uint8Array(12 + 8 + padded.length);
+      const view = new DataView(out.buffer);
+      view.setUint32(0, 0x46546c67, true);
+      view.setUint32(4, 2, true);
+      view.setUint32(8, out.length, true);
+      view.setUint32(12, padded.length, true);
+      view.setUint32(16, 0x4e4f534a, true);
+      out.set(padded, 20);
+      return out.buffer as ArrayBuffer;
+    };
+    expect(() => parseGlb(wrap({ asset: { version: '2.0' }, extensionsRequired: ['EXT_meshopt_compression'] }))).toThrow(GlbError);
+    // Sans maillage, l'extension acceptée ne suffit pas à lire : l'erreur est « GLB sans maillage », pas « extension ».
+    expect(() => parseGlb(wrap({ asset: { version: '2.0' }, extensionsRequired: ['KHR_mesh_quantization'] }))).toThrow(/sans maillage/);
   });
 
   it('refuse un fichier qui n’est pas un GLB', () => {

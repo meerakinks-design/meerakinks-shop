@@ -10,10 +10,11 @@ export const FICHE = {
   /** Libellé de l'économie, tel qu'écrit dans le dossier : « Économie : 500 FCFA ». */
   saving: (amount: string) => `Économie : ${amount}`,
   oldPrice: (amount: string) => `Ancien prix ${amount}`,
-  tag: { offerDuo: 'Offre duo', offerRange: 'Offre gamme complète' },
+  tag: { offerDuo: 'Offre duo', offerRange: 'Offre gamme complète', offer: 'Offre' },
   facts: { size: 'Contenance', type: 'Type', benefits: 'Bienfaits', need: 'Besoin', contents: 'Contenu' },
   usage: 'Mode d’emploi',
   precautions: 'Précautions',
+  extras: 'Caractéristiques',
   inci: 'Ingrédients (INCI)',
   inciHelp: 'Dans l’ordre de l’étiquette.',
   label: { shelfLife: 'Conservation', madeIn: 'Fabrication', contact: 'Contact' },

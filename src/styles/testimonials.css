@@ -1,0 +1,30 @@
+/* ---------- Témoignages : captures d'écran de retours clients en slide (avant la FAQ) ----------
+   Défilement automatique, flèches aux deux extrémités (gauche et droite), balayage au doigt (scroll-snap).
+   Chaque capture est entière dans un cadre en hauteur (jamais rognée). Couleurs : uniquement celles de la charte. */
+
+.testimonials .container { margin-bottom: var(--space-6); }
+.testi { position: relative; max-width: 80rem; margin-inline: auto; }
+.testi-stage { position: relative; }
+
+.testi-track { list-style: none; margin: 0; padding: var(--space-3) clamp(1rem, 6vw, 5rem); display: flex; gap: var(--space-4); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: clamp(1rem, 6vw, 5rem); scrollbar-width: none; -webkit-overflow-scrolling: touch; justify-content: safe center; }
+.testi-track::-webkit-scrollbar { display: none; }
+.testi-track:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; border-radius: 1.25rem; }
+
+.testi-slide { flex: 0 0 min(72vw, 17rem); scroll-snap-align: center; }
+@media (min-width: 900px) { .testi-slide { flex-basis: 17.5rem; scroll-snap-align: start; } }
+
+.testi-frame { aspect-ratio: 9 / 16; display: grid; place-items: center; overflow: hidden; border: 2px solid var(--color-brown); border-radius: 1.25rem; background: var(--color-surface); }
+.testi-frame img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+
+/* Flèches aux extrémités, au milieu de la hauteur : toujours dans l'écran, même sur téléphone. */
+.testi-btn { position: absolute; top: 50%; z-index: 2; transform: translateY(-50%); display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; border: 2px solid var(--color-brown); border-radius: 50%; background: var(--color-surface); color: var(--color-brown); cursor: pointer; box-shadow: 0 0.25rem 0.9rem rgb(127 63 32 / 0.25); -webkit-tap-highlight-color: transparent; transition: background-color 0.2s ease; }
+.testi-prev { left: clamp(0.25rem, 1.5vw, 1rem); }
+.testi-next { right: clamp(0.25rem, 1.5vw, 1rem); }
+.testi-btn:hover { background: var(--color-peach); }
+.testi-btn:active { transform: translateY(-50%) scale(0.95); }
+.testi-btn:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+
+.testi-foot { margin: var(--space-4) 0 0; text-align: center; }
+.testi-pause { min-width: 8.5rem; }
+
+@media (prefers-reduced-motion: reduce) { .testi-btn { transition: none; } .testi-btn:active { transform: translateY(-50%); } }

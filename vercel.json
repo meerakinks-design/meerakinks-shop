@@ -1,4 +1,9 @@
 {
-  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run build:vercel; else npm run build; fi",
-  "crons": [{ "path": "/api/cron/send-emails", "schedule": "0 6 * * *" }]
+  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npx prisma generate && npx prisma migrate deploy && (npx prisma db seed || echo \"ATTENTION : le seed a echoue (voir les lignes au-dessus) ; le site est quand meme deploye.\") && npx next build; else npm run build; fi",
+  "crons": [
+    {
+      "path": "/api/cron/send-emails",
+      "schedule": "0 6 * * *"
+    }
+  ]
 }

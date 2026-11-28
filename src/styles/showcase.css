@@ -67,3 +67,63 @@
 .showcase-card .dot { width: 0.6rem; height: 0.6rem; }
 
 @media (prefers-reduced-motion: reduce) { .showcase-offer { transform: none; } }
+
+
+/* ---------- Prix sous le sous-titre (à la place de la contenance) ---------- */
+.showcase-card .showcase-price { font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.02em; text-transform: none; font-variant-numeric: tabular-nums; }
+
+/* ---------- Bouton « + » sur la photo ----------
+   Le bouton est le FRÈRE du lien de la carte (jamais dedans). La couche `.showcase-add` recouvre exactement la photo (même rapport
+   largeur / hauteur que `.showcase-media`, lu dans --ratio) et plaque le bouton en bas à droite.
+   Ordinateur (souris) : voile + bouton « + » en dégradé léger de la couleur du soin (jaune, orange ou marron), visibles au survol de la
+   carte et au focus clavier. Téléphone / tactile : le bouton est déjà là, en bas de la photo, sans voile.
+   Pas de « − 1 + » sur la carte : il est sur la fiche et dans le panier. */
+.showcase-card { --g: var(--color-orange); --g-ink: var(--color-brown-deep); }
+.showcase-card[data-gamme='jaune'] { --g: var(--color-gold-orange); --g-ink: var(--color-brown-deep); }
+.showcase-card[data-gamme='orange'] { --g: var(--color-orange); --g-ink: var(--color-brown-deep); }
+.showcase-card[data-gamme='marron'] { --g: var(--color-brown); --g-ink: var(--color-beige); }
+.showcase-frame { position: relative; }
+.showcase-add {
+  position: absolute; inset: 0 0 auto 0; aspect-ratio: var(--ratio, 3 / 4);
+  display: flex; align-items: flex-end; justify-content: flex-end; border-radius: var(--radius); overflow: hidden; pointer-events: none; z-index: 2;
+  --veil: 0;
+}
+/* Voile : la couleur du soin monte du bas de la photo, assez léger pour laisser voir le produit (ordinateur seulement). */
+.showcase-add::before {
+  content: ''; position: absolute; inset: 0; opacity: var(--veil); transition: opacity 0.22s ease;
+  background: linear-gradient(to top, color-mix(in srgb, var(--g) 68%, transparent) 0%, color-mix(in srgb, var(--g) 30%, transparent) 32%, transparent 62%);
+}
+.showcase-add-btn {
+  position: relative; pointer-events: auto; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; margin: 0 0.625rem 0.625rem 0; padding: 0;
+  border: 0; border-radius: var(--radius-blob); color: var(--g-ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--g) 76%, #fff) 0%, var(--g) 58%, color-mix(in srgb, var(--g) 90%, #000) 100%);
+  box-shadow: 0 0.5rem 1rem -0.55rem rgb(74 34 16 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.4);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+.showcase-add-icon { display: block; }
+.showcase-add-btn:hover { filter: brightness(1.07) saturate(1.05); transform: translateY(-1px) rotate(-3deg); }
+.showcase-add-btn:active { transform: translateY(1px) scale(0.96); box-shadow: none; }
+.showcase-add-btn:focus-visible { outline: 3px solid var(--color-beige); outline-offset: 2px; box-shadow: 0 0 0 5px var(--color-brown-deep); }
+.showcase-add-btn[data-added='true'] { background: var(--color-surface); color: var(--color-brown-deep); }
+@keyframes showcase-add-pop { 0% { transform: scale(0.8); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+.showcase-add-btn[data-added='true'] .showcase-add-icon { animation: showcase-add-pop 0.28s ease-out; }
+
+/* Carte étroite (téléphone : deux photos côte à côte) : un bouton un peu plus petit, qui reste largement cliquable (≥ 44 px). */
+@media (max-width: 899px) {
+  .showcase-add-btn { width: 2.875rem; height: 2.875rem; margin: 0 0.5rem 0.5rem 0; }
+  .showcase-add-icon { width: 22px; height: 22px; }
+}
+
+/* Souris : le bouton apparaît au survol de la carte (ou au focus clavier). */
+@media (hover: hover) and (pointer: fine) {
+  .showcase-add-btn { opacity: 0; transform: translateY(0.75rem) scale(0.9); transition: opacity 0.22s ease, transform 0.22s ease, filter 0.15s ease; }
+  .showcase-frame:hover .showcase-add, .showcase-frame:focus-within .showcase-add { --veil: 1; }
+  .showcase-frame:hover .showcase-add-btn, .showcase-frame:focus-within .showcase-add-btn { opacity: 1; transform: none; }
+  .showcase-frame:hover .showcase-add-btn:hover, .showcase-frame:focus-within .showcase-add-btn:hover { transform: translateY(-1px) rotate(-3deg); }
+  .showcase-frame:hover .showcase-add-btn:active, .showcase-frame:focus-within .showcase-add-btn:active { transform: translateY(1px) scale(0.96); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .showcase-add::before, .showcase-add-btn { transition: none; }
+  .showcase-add-btn, .showcase-add-btn:hover, .showcase-add-btn:active { transform: none; }
+  .showcase-add-btn[data-added='true'] .showcase-add-icon { animation: none; }
+}

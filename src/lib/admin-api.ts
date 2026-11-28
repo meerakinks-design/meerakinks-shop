@@ -1,12 +1,13 @@
 // Contrat des routes /api/v1/admin côté navigateur : un composant appelle `adminApi.*`, jamais une URL.
 import { deleteJson, postJson, putJson } from '@/lib/api-client';
 import { ADMIN_ORDERS_API_PATH } from '@/lib/constants/admin-orders';
-import type { UploadKind } from '@/lib/constants/images';
+import type { CloudinaryResourceType, UploadKind } from '@/lib/constants/images';
 import type { DeliveryStatusValue } from '@/lib/constants/order-status';
 import type { CategoryFormInput } from '@/lib/validation/category.schema';
 import type { DeliveryNotesFormInput, DeliveryZoneFormInput } from '@/lib/validation/delivery-zone.schema';
 import type { ProductFormInput } from '@/lib/validation/product.schema';
 import type { StoreSettingsFormInput } from '@/lib/validation/settings.schema';
+import type { TestimonialCreateInput, TestimonialUpdateInput } from '@/lib/validation/testimonial.schema';
 import type { DeliveryChangeResult, FeeResult, PaymentResult } from '@/server/services/orders-admin.service';
 
 /** Ce que le navigateur envoie pour un paiement (la date et la note sont facultatives). */
@@ -25,7 +26,7 @@ export interface UploadSignature {
   folder: string;
   allowedFormats: string;
   /** Type de média signé : détermine l'adresse d'envoi chez Cloudinary (/image/upload ou /video/upload). */
-  resourceType: UploadKind;
+  resourceType: CloudinaryResourceType;
   signature: string;
 }
 
@@ -64,6 +65,13 @@ export const adminApi = {
       postJson<PaymentResult>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}/void`, { reason }),
     setDeliveryFee: (id: string, fee: number) => putJson<FeeResult>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/delivery-fee`, { fee }),
     setNote: (id: string, note: string) => putJson<{ note: string | null }>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/note`, { note }),
+  },
+  // Captures d'écran de retours clients (écran /admin/temoignages) : affichées en slide sur la landing, avant la FAQ.
+  testimonials: {
+    create: (input: TestimonialCreateInput) => postJson<{ id: string }>(`${BASE}/testimonials`, input),
+    update: (id: string, input: TestimonialUpdateInput) => putJson<{ id: string }>(`${BASE}/testimonials/${encodeURIComponent(id)}`, input),
+    remove: (id: string) => deleteJson<Record<string, never>>(`${BASE}/testimonials/${encodeURIComponent(id)}`),
+    reorder: (ids: string[]) => putJson<Record<string, never>>(`${BASE}/testimonials/order`, { ids }),
   },
   uploads: {
     sign: (kind: UploadKind = 'image') => postJson<UploadSignature>(`${BASE}/uploads/sign`, { kind }),

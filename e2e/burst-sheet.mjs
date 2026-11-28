@@ -19,7 +19,7 @@ await page.addScriptTag({ content: bundle.outputFiles[0].text });
 await page.evaluate(() => {
   const palettes = Smash.buildPalettes(['#f4a6c0', '#f2c94c', '#b69bd6', '#b7d36b']);
   const times = [60, 160, 320, 520];
-  const cases = [['jar', 0, 'glass', 46], ['dropper', 2, 'glass', 36], ['tube', 1, 'plastic', 27]];
+  const cases = [['jar', 0, 'glass', 46], ['dropper', 2, 'glass', 36], ['bottle', 1, 'plastic', 27]];
   for (const [kind, index, material, radius] of cases) {
     for (const time of times) {
       const canvas = document.createElement('canvas');

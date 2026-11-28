@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { JsonLd } from '@/components/shop/JsonLd';
+import { LANDING } from '@/content/landing';
 import { SEO } from '@/content/seo';
 import { ShopGrid } from '@/components/shop/ShopGrid';
 import { ShowcaseGroups } from '@/components/shop/ShowcaseGroups';
 import { SHOWCASE_ENABLED } from '@/content/vitrine';
+import { groupShowcase } from '@/lib/shop/catalogue';
 import { hasShopFilters, parseShopParams, shopHref, type ShopSort } from '@/lib/shop/search';
 import { absoluteUrl } from '@/lib/shop/seo';
-import { listActiveCategories, listShopProducts } from '@/server/services/catalog.queries';
+import { getShowcaseRows, listActiveCategories, listShopProducts } from '@/server/services/catalog.queries';
 
 // Les variantes filtrées ou triées ont pour adresse canonique /boutique (pas de contenu dupliqué).
 const baseMetadata: Metadata = {
@@ -117,15 +119,16 @@ export default async function ShopPage({ searchParams }: { searchParams: Record<
   );
 }
 
-/** Page Boutique en mode vitrine : le titre, puis les photos disposées comme dans la référence (prix et fiches : étape suivante). */
-function ShowcasePage() {
+/** Page Boutique en mode vitrine : le titre, puis les photos (lues en base) disposées comme dans la référence. Normalement redirigée vers /#boutique (next.config.mjs). */
+async function ShowcasePage() {
+  const groups = groupShowcase(await getShowcaseRows(), LANDING.shop.othersTitle);
   const home = absoluteUrl('/');
   const shop = absoluteUrl('/boutique');
   return (
     <div className="showcase-page">
       <div className="container">
         <h1>Boutique</h1>
-        <ShowcaseGroups />
+        <ShowcaseGroups groups={groups} />
       </div>
       {home && shop && (
         <JsonLd

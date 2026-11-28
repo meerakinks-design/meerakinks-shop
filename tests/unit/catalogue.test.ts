@@ -10,15 +10,16 @@ import {
   canReplaceImages,
   completeRange,
   componentsOf,
-  displayPricing,
   duoOf,
   findEntry,
+  groupShowcase,
   planSeed,
-  precautionFlags,
-  showcaseGroups,
+  relatedOfferSlugs,
   toSeedRow,
   toShowcaseCard,
+  type ShowcaseRow,
 } from '@/lib/shop/catalogue';
+import { parseSheet, precautionFlags } from '@/lib/shop/product-sheet';
 import { productInputSchema } from '@/lib/validation/product.schema';
 import { SLUG_PATTERN } from '@/lib/slug';
 
@@ -108,7 +109,7 @@ describe('catalogue : conformité au dossier produit v1.1', () => {
   });
 
   it('retrouve la matrice « Précautions selon nos produits » (page 11 du dossier)', () => {
-    const flags = (name: string) => Object.values(precautionFlags(byName(name)));
+    const flags = (name: string) => Object.values(precautionFlags(byName(name).precautions));
     expect(flags('Mousse Kinky')).toEqual([false, false, false, false]);
     expect(flags('Elixir Wunter')).toEqual([true, true, true, true]);
     expect(flags('SLIK')).toEqual([true, false, true, false]);
@@ -217,38 +218,97 @@ describe('catalogue : lignes enregistrées en base', () => {
   });
 });
 
-describe('vitrine : cartes et groupes', () => {
+describe('seed → fiche : ce qui est enregistré en base se relit à l’identique', () => {
+  it.each(PRODUCTS.map((product) => [product.name, product] as const))('%s : la fiche relue dans les champs de l’admin redonne le catalogue', (_name, product) => {
+    const row = toSeedRow(product);
+    const sheet = parseSheet(row.characteristics, row.usageAdvice);
+    expect(sheet.kind).toBe(product.kind);
+    expect(sheet.size).toBe(product.size);
+    expect(sheet.type).toBe(product.productType);
+    expect(sheet.benefits).toBe(product.benefits);
+    expect(sheet.gamme).toBe(product.gamme);
+    expect(sheet.precautions).toEqual(product.precautions);
+    expect(sheet.inci).toEqual(product.inci);
+    expect(sheet.usage).toEqual(product.usage);
+    expect(sheet.shelfLife).toBe(`PAO : ${COMMON.shelfLife}.`);
+    expect(sheet.madeIn).toBe(`${COMMON.madeIn} · ${COMMON.contactEmail}`);
+    expect(sheet.extras).toEqual([]); // aucune ligne enregistrée n'est ignorée par la fiche
+  });
+
+  it.each(BUNDLES.map((bundle) => [bundle.name, bundle] as const))('%s : l’offre se relit avec son sous-titre, son besoin et son contenu', (_name, bundle) => {
+    const sheet = parseSheet(toSeedRow(bundle).characteristics, toSeedRow(bundle).usageAdvice);
+    expect(sheet.kind).toBe(bundle.kind);
+    expect(sheet.need).toBe(bundle.need);
+    expect(sheet.contents).toBe(componentsOf(bundle).map((product) => `${product.name} (${product.size})`).join(' + '));
+    expect(sheet.gamme).toBe(bundle.gamme);
+    expect(sheet.usage).toEqual([]);
+    expect(sheet.extras).toEqual([]);
+  });
+
+  it('écrit les caractéristiques sous la forme « Libellé : valeur », dans la limite de 20 lignes de 600 caractères du back-office', () => {
+    for (const row of SEED_ROWS) {
+      expect(row.characteristics.length, row.slug).toBeLessThanOrEqual(20);
+      for (const line of row.characteristics) {
+        expect(line, row.slug).toMatch(/^[^:]{2,40} : .+/);
+        expect(line.length, `${row.slug} : ${line.slice(0, 30)}`).toBeLessThanOrEqual(600);
+      }
+    }
+  });
+
+  it('écrit le mode d’emploi une étape par ligne', () => {
+    expect(toSeedRow(byName('Elixir Wunter')).usageAdvice!.split('\n')).toHaveLength(5);
+    expect(toSeedRow(byName('Velvet')).usageAdvice!.split('\n')).toEqual(byName('Velvet').usage);
+  });
+});
+
+describe('vitrine : cartes et groupes (lignes de la base)', () => {
+  const category = (slug: string, name: string, position: number) => ({ id: `cat-${slug}`, name, slug, description: `${name}.`, position });
+  const CATEGORIES = { produits: category('produits', 'Nos soins', 1), duos: category('duos', 'Nos duos', 2), gamme: category('gamme-complete', 'La gamme complète', 3) };
+  const rowOf = (slug: string, cat: ShowcaseRow['category'] = null): ShowcaseRow => {
+    const seed = SEED_ROWS.find((row) => row.slug === slug)!;
+    return { id: `id-${slug}`, slug, name: seed.name, price: seed.price, salePrice: seed.salePrice, characteristics: seed.characteristics, image: { url: `https://res.cloudinary.com/demo/image/upload/v1/boutique/products/${slug}-1.webp`, alt: 'photo' }, category: cat };
+  };
+
   it('décrit un soin par son sous-titre et sa contenance, une offre par son contenu et son besoin', () => {
-    expect(toShowcaseCard(byName('Velvet'))).toMatchObject({ slug: 'velvet', kind: 'Masque capillaire nourrissant', meta: '250 ml', gamme: 'marron', isOffer: false });
-    expect(toShowcaseCard(findEntry('duo-jaune')!)).toMatchObject({ kind: 'Mousse Kinky + Elixir Wunter', meta: 'Offre duo · Lavage & pousse', gamme: 'jaune', isOffer: true });
-    expect(toShowcaseCard(findEntry(COMPLETE_RANGE_SLUG)!)).toMatchObject({ meta: 'Offre · 6 soins', gamme: null, isOffer: true });
+    expect(toShowcaseCard(rowOf('velvet'))).toMatchObject({ slug: 'velvet', kind: 'Masque capillaire nourrissant', meta: '250 ml', gamme: 'marron', isOffer: false });
+    expect(toShowcaseCard(rowOf('duo-jaune'))).toMatchObject({ kind: 'Mousse Kinky + Elixir Wunter', meta: 'Offre duo · Lavage & pousse', gamme: 'jaune', isOffer: true });
+    expect(toShowcaseCard(rowOf(COMPLETE_RANGE_SLUG))).toMatchObject({ meta: 'Offre · 6 soins', gamme: null, isOffer: true });
   });
 
-  it('prend la première photo de la fiche pour la carte', () => {
-    expect(toShowcaseCard(byName('Fluffy Kinks')).image.src).toBe('/products/fluffy-kinks-1.webp');
-    expect(toShowcaseCard(findEntry('duo-orange')!).image.src).toBe('/products/duo-orange-1.webp');
+  it('prend la photo Cloudinary de la base, pas un fichier du code', () => {
+    expect(toShowcaseCard(rowOf('fluffy-kinks')).image?.url).toContain('res.cloudinary.com');
   });
 
-  it('forme trois groupes : chaque soin (6), les duos (3), la gamme complète (1)', () => {
-    const groups = showcaseGroups();
-    expect(groups.map((group) => [group.key, group.name, group.cards.length])).toEqual([
-      ['produits', 'Nos soins', 6],
-      ['duos', 'Nos duos', 3],
-      ['gamme-complete', 'La gamme complète', 1],
+  it('accepte un produit ajouté depuis l’admin, sans ligne de fiche : nom et photo seulement', () => {
+    const card = toShowcaseCard({ id: 'x', slug: 'nouveau-soin', name: 'Nouveau soin', price: 3000, salePrice: null, characteristics: ['Matière : coton'], image: null, category: null });
+    expect(card).toMatchObject({ name: 'Nouveau soin', kind: null, meta: null, gamme: null, isOffer: false, image: null });
+  });
+
+  it('un produit ajouté en promotion est signalé comme offre', () => {
+    expect(toShowcaseCard({ id: 'x', slug: 'promo', name: 'Promo', price: 5000, salePrice: 4000, characteristics: [], image: null, category: null }).isOffer).toBe(true);
+  });
+
+  it('groupe par catégorie dans l’ordre des catégories, sans groupe vide, produits sans catégorie en dernier', () => {
+    const groups = groupShowcase([
+      rowOf('duo-orange', CATEGORIES.duos),
+      rowOf('velvet', CATEGORIES.produits),
+      rowOf('mousse-kinky', CATEGORIES.produits),
+      { id: 'x', slug: 'hors-categorie', name: 'Hors catégorie', price: 1000, salePrice: null, characteristics: [], image: null, category: null },
+      rowOf(COMPLETE_RANGE_SLUG, CATEGORIES.gamme),
     ]);
-    expect(groups[0]!.cards.map((card) => card.slug)).toEqual(['fluffy-kinks', 'slik', 'mousse-kinky', 'velvet', 'elixir-wunter', 'brume']);
-    expect(groups[1]!.cards.map((card) => card.slug)).toEqual(['duo-jaune', 'duo-orange', 'duo-marron']);
+    expect(groups.map((g) => [g.key, g.cards.map((c) => c.slug)])).toEqual([
+      ['produits', ['velvet', 'mousse-kinky']],
+      ['duos', ['duo-orange']],
+      ['gamme-complete', [COMPLETE_RANGE_SLUG]],
+      ['autres', ['hors-categorie']],
+    ]);
+    expect(groupShowcase([])).toEqual([]);
   });
 
-  it('n’a pas de groupe vide', () => {
-    expect(showcaseGroups(PRODUCTS).map((group) => group.key)).toEqual(['produits']);
-    expect(showcaseGroups([])).toEqual([]);
-  });
-
-  it('affiche le prix : un seul pour un soin ; ancien prix, prix réel et économie pour une offre', () => {
-    expect(displayPricing(byName('Velvet'))).toEqual({ price: 8000, regular: null, saving: 0 });
-    expect(displayPricing(findEntry('duo-jaune')!)).toEqual({ price: 10000, regular: 10500, saving: 500 });
-    expect(displayPricing(findEntry(COMPLETE_RANGE_SLUG)!)).toEqual({ price: 32500, regular: 34500, saving: 2000 });
+  it('propose, selon la fiche : le duo de la couleur et la gamme (soin), la gamme (duo), rien (gamme complète)', () => {
+    expect(relatedOfferSlugs(byName('Velvet'))).toEqual(['duo-marron', COMPLETE_RANGE_SLUG]);
+    expect(relatedOfferSlugs(findEntry('duo-jaune')!)).toEqual([COMPLETE_RANGE_SLUG]);
+    expect(relatedOfferSlugs(findEntry(COMPLETE_RANGE_SLUG)!)).toEqual([]);
   });
 });
 

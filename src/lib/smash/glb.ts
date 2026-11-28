@@ -1,8 +1,9 @@
 // Lecteur de fichiers GLB (glTF binaire 2.0) pour les pots 3D du mini-jeu. PUR : aucune API du navigateur, il se teste
 // sous Node. Il ne gère que ce dont les pots ont besoin : maillages triangulés, normales (calculées si absentes),
 // coordonnées de texture, matériau PBR de base (couleur, texture de couleur), hiérarchie de nœuds avec transformations.
-// Pas d'animation, pas de « sparse », pas de compression : un fichier qui en dépend est refusé avec une erreur claire,
-// et le jeu retombe sur les pots dessinés en 2D.
+// Pas d'animation, pas de « sparse », pas de compression meshopt/Draco : un fichier qui en dépend est refusé avec une
+// erreur claire, et le jeu retombe sur les pots dessinés en 2D. La quantification (KHR_mesh_quantization : entiers
+// normalisés, échelle portée par le nœud) est lue : c'est ce qui allège les GLB du jeu.
 
 export type Vec3 = readonly [number, number, number];
 
@@ -209,10 +210,15 @@ export function computeNormals(positions: Float32Array, indices: ArrayLike<numbe
   return normals;
 }
 
+const SUPPORTED_EXTENSION = 'KHR_mesh_quantization';
+
 export function parseGlb(buffer: ArrayBuffer): GlbModel {
   const { json, bin } = readChunks(buffer);
-  if (json.extensionsRequired && json.extensionsRequired.length > 0) {
-    throw new GlbError(`Extension glTF requise non prise en charge : ${json.extensionsRequired.join(', ')}.`);
+  // KHR_mesh_quantization (positions / normales / UV en entiers normalisés) : `readAccessor` les décode, le nœud porte
+  // l'échelle des positions. Toute autre extension requise (compression meshopt, Draco…) reste refusée.
+  const unsupported = (json.extensionsRequired ?? []).filter((name) => name !== SUPPORTED_EXTENSION);
+  if (unsupported.length > 0) {
+    throw new GlbError(`Extension glTF requise non prise en charge : ${unsupported.join(', ')}.`);
   }
 
   const images: GlbImage[] = (json.images ?? []).map((image) => {

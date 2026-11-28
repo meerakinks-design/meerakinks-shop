@@ -18,7 +18,7 @@ interface FooterIcon {
 
 /**
  * Pied de page en trois parties (référence Skarlett) :
- *  1. en haut : logo, signature et contact (icônes) à gauche · informations (légal, crédits, à propos) au milieu · navigation à droite ;
+ *  1. en haut : logo (le MÊME que celui de l'en-tête), signature et contact (icônes) à gauche · navigation au milieu · informations (légal, crédits, à propos) à droite ;
  *  2. au milieu : le mini-jeu, sur toute la largeur du pied de page (carré sur téléphone) ;
  *  3. en bas : le nom de la marque écrit en grand (filigrane en texte, pas de logo) et le crédit « Créé par AKATech Studio ».
  * Une icône n'apparaît que si son lien est configuré : aucun lien fabriqué.
@@ -39,7 +39,7 @@ export function Footer({ settings, showCollections, accents = [] }: { settings: 
         <section className="footer-brand" aria-label={storeName}>
           <Link href={PUBLIC_ROUTES.home} className="footer-logo" aria-label={`${storeName} — accueil`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cld('/brand/logo-meera-kinks-beige.png', { width: 600 })} alt={storeName} width={600} height={234} loading="lazy" />
+            <img src={cld('/brand/logo-meera-kinks.png', { width: 600 })} alt={storeName} width={600} height={234} loading="lazy" />
           </Link>
           <p className="footer-signature">{SIGNATURE}</p>
           {icons.length > 0 && (
@@ -58,6 +58,19 @@ export function Footer({ settings, showCollections, accents = [] }: { settings: 
           )}
         </section>
 
+        <nav className="footer-col footer-col-nav" aria-labelledby="footer-nav-title">
+          <h2 id="footer-nav-title" className="footer-heading">
+            Navigation
+          </h2>
+          <ul>
+            <li><Link href={PUBLIC_ROUTES.home}>Accueil</Link></li>
+            <li><Link href={PUBLIC_ROUTES.shop}>Boutique</Link></li>
+            {showCollections && <li><Link href="/#collections">Collections</Link></li>}
+            <li><Link href="/#faq">Questions fréquentes</Link></li>
+            {showContact && <li><Link href="/#contact">Contact</Link></li>}
+          </ul>
+        </nav>
+
         <nav className="footer-col footer-col-info" aria-labelledby="footer-info-title">
           <h2 id="footer-info-title" className="footer-heading">
             Informations
@@ -70,19 +83,6 @@ export function Footer({ settings, showCollections, accents = [] }: { settings: 
             <li><Link href={PUBLIC_ROUTES.legalNotice}>Mentions légales</Link></li>
             <li><Link href={PUBLIC_ROUTES.privacy}>Politique de confidentialité</Link></li>
             <li><Link href={PUBLIC_ROUTES.cookies}>Gérer mes cookies</Link></li>
-          </ul>
-        </nav>
-
-        <nav className="footer-col footer-col-nav" aria-labelledby="footer-nav-title">
-          <h2 id="footer-nav-title" className="footer-heading">
-            Navigation
-          </h2>
-          <ul>
-            <li><Link href={PUBLIC_ROUTES.home}>Accueil</Link></li>
-            <li><Link href={PUBLIC_ROUTES.shop}>Boutique</Link></li>
-            {showCollections && <li><Link href="/#collections">Collections</Link></li>}
-            <li><Link href="/#faq">Questions fréquentes</Link></li>
-            {showContact && <li><Link href="/#contact">Contact</Link></li>}
           </ul>
         </nav>
       </div>

@@ -42,12 +42,12 @@ describe('dessin des pots', () => {
     });
   }
 
-  it('les cinq contenants demandés existent : pot de crème, flacon pompe, compte-gouttes, tube, bouteille', () => {
-    expect([...POT_KINDS].sort()).toEqual(['bottle', 'dropper', 'jar', 'pump', 'tube']);
+  it('les trois contenants sont les produits de la boutique : pot de crème, flacon élixir (compte-gouttes), flacon de brume', () => {
+    expect([...POT_KINDS].sort()).toEqual(['bottle', 'dropper', 'jar']);
   });
 
   it('verre ou plastique : un matériau pour chaque contenant', () => {
-    expect(POT_MATERIAL).toEqual({ jar: 'glass', pump: 'plastic', dropper: 'glass', tube: 'plastic', bottle: 'glass' });
+    expect(POT_MATERIAL).toEqual({ jar: 'glass', dropper: 'glass', bottle: 'plastic' });
   });
 
   it('une image pré-dessinée par pot, à la taille de la boîte de dessin', () => {

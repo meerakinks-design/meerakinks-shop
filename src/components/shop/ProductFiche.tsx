@@ -1,0 +1,86 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { findEntry, isBundle, type FicheCardRow } from '@/lib/shop/catalogue';
+import { PUBLIC_ROUTES } from '@/lib/constants/routes';
+import { FICHE } from '@/content/fiche-produit';
+import { hasPromotion } from '@/lib/shop/product-display';
+import { parseSheet } from '@/lib/shop/product-sheet';
+import { BundleSections, FicheFacts, FicheTag, ProductSheetSections, RelatedOffers } from './FicheSections';
+import { FichePrice } from './FichePrice';
+import { ProductGallery } from './ProductGallery';
+
+/** Ce que la fiche lit d'un produit de la base : les champs de l'onglet Produits du back-office. */
+export interface FicheProduct {
+  slug: string;
+  name: string;
+  description: string;
+  price: number;
+  salePrice: number | null;
+  characteristics: string[];
+  usageAdvice: string | null;
+  images: Array<{ url: string; alt: string }>;
+  isNew?: boolean;
+}
+
+interface ProductFicheProps {
+  product: FicheProduct;
+  /** Produits réunis par cette offre (leurs lignes de base), dans l'ordre. */
+  components?: readonly FicheCardRow[];
+  /** Offres qui contiennent ce produit (leurs lignes de base), dans l'ordre. */
+  offers?: readonly FicheCardRow[];
+  /** Sous le prix : « Commande bientôt disponible » (vitrine) ou le bloc d'achat (commande ouverte). */
+  order: ReactNode;
+  /** Bas de la colonne d'information : réassurance, paiement et livraison (commande ouverte). */
+  infoFooter?: ReactNode;
+  /** Lien supplémentaire à côté de « Retour à la boutique » (la catégorie). */
+  backExtra?: ReactNode;
+  /** Après les sections (produits proches, données structurées). */
+  children?: ReactNode;
+}
+
+/**
+ * Fiche d'un produit (/produit/<id>), alimentée par la base : les photos en slide (balayage au doigt, flèches, pastilles), la couleur ou
+ * l'offre, le nom, le sous-titre de l'étiquette, le prix (ancien prix barré d'un seul trait puis prix réel pour une offre), la fiche express,
+ * puis le détail — mode d'emploi, précautions, ingrédients pour un soin ; produits réunis et précautions pour une offre.
+ * Tout vient des champs que la vendeuse modifie dans l'admin (voir lib/shop/product-sheet.ts) ; une ligne absente n'affiche rien.
+ */
+export function ProductFiche({ product, components = [], offers = [], order, infoFooter, backExtra, children }: ProductFicheProps) {
+  const entry = findEntry(product.slug);
+  const sheet = parseSheet(product.characteristics, product.usageAdvice);
+  const isOffer = entry ? isBundle(entry) : hasPromotion(product);
+
+  return (
+    <div className="container section product-page showcase-product">
+      <p className="product-back">
+        <Link href={PUBLIC_ROUTES.shop}>{FICHE.back}</Link>
+        {backExtra}
+      </p>
+
+      <div className="product-layout">
+        <ProductGallery images={product.images} name={product.name} />
+        <div className="product-info">
+          {product.isNew && <span className="badge-new badge-inline">Nouveau</span>}
+          <FicheTag sheet={sheet} isOffer={isOffer} {...(entry ? { entry } : {})} />
+          <h1 className="product-title fiche-title">{product.name}</h1>
+          {sheet.kind && <p className={isOffer ? 'showcase-product-kind is-plain' : 'showcase-product-kind'}>{sheet.kind}</p>}
+          <FichePrice price={product.price} salePrice={product.salePrice} />
+          {order}
+          <FicheFacts sheet={sheet} isOffer={isOffer} />
+          {infoFooter}
+        </div>
+      </div>
+
+      {product.description.trim() && (
+        <div className="fiche-about">
+          {product.description.split(/\n{2,}/).map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </div>
+      )}
+
+      {entry && isBundle(entry) ? <BundleSections components={components} sheet={sheet} entry={entry} /> : <ProductSheetSections sheet={sheet} />}
+      <RelatedOffers offers={offers} {...(entry ? { entry } : {})} />
+      {children}
+    </div>
+  );
+}

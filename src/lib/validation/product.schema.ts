@@ -69,7 +69,8 @@ export const productInputSchema = z
       .nullish()
       .transform((value) => value ?? null),
     description: z.string({ required_error: 'Ajoute une description.' }).trim().min(1, 'Ajoute une description.').max(5000),
-    characteristics: z.array(z.string().trim().min(1).max(200)).max(20, '20 caractéristiques maximum.'),
+    // 600 caractères par ligne : la liste d'ingrédients (INCI) d'un soin tient sur une ligne « Ingrédients (INCI) : Aqua, … ».
+    characteristics: z.array(z.string().trim().min(1).max(600, 'Ligne trop longue (600 caractères maximum).')).max(20, '20 caractéristiques maximum.'),
     usageAdvice: emptyToNull(3000),
     price: z
       .number({ required_error: 'Indique un prix en FCFA.', invalid_type_error: 'Indique un prix en FCFA.' })

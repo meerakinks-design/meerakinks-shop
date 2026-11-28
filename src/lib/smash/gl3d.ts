@@ -13,16 +13,17 @@ import { chain, pixelProjection, rotationPart, rotationX, rotationY, rotationZ, 
 
 export type Rgb = readonly [number, number, number];
 
-/** Nom du fichier .glb de chaque contenant (le « compte-gouttes » du jeu 2D est le flacon spray du 3D). */
-export const POT_MODEL_FILES: Record<PotKind, string> = { jar: 'jar', pump: 'pump', dropper: 'spray', tube: 'tube', bottle: 'bottle' };
+/** Nom du fichier .glb de chaque contenant : les produits de la boutique, allégés pour le jeu (tools/optimize-product-glb.py). */
+export const POT_MODEL_FILES: Record<PotKind, string> = { jar: 'jar', dropper: 'dropper', bottle: 'bottle' };
 
-/** Matériaux ré-colorés par la couleur de la catégorie, et à quel point (les pots texturés gardent surtout leur texture). */
+/**
+ * Matériaux ré-colorés par la couleur de la catégorie, et à quel point. Les produits sont texturés (étiquette, couleurs
+ * de la marque) : le teint reste léger pour qu'on les reconnaisse, il suffit à rappeler la catégorie.
+ */
 export const TINT_CONFIG: Record<PotKind, { materials: readonly number[]; amount: number }> = {
-  jar: { materials: [0], amount: 0.3 },
-  pump: { materials: [0], amount: 0.3 },
-  dropper: { materials: [0], amount: 0.8 },
-  tube: { materials: [0], amount: 0.8 },
-  bottle: { materials: [0], amount: 0.8 },
+  jar: { materials: [0], amount: 0.22 },
+  dropper: { materials: [0], amount: 0.22 },
+  bottle: { materials: [0], amount: 0.22 },
 };
 
 export interface Pose {

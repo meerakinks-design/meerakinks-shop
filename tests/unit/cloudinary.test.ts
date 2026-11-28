@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { cloudinaryThumbnail, cloudinaryTransform } from '@/lib/cloudinary-url';
+import { cloudinaryResponsive, cloudinaryThumbnail, cloudinaryTransform } from '@/lib/cloudinary-url';
 
 process.env.DATABASE_URL = 'postgresql://u:p@localhost:5432/db';
 process.env.CLOUDINARY_CLOUD_NAME = 'demo';
@@ -87,3 +87,41 @@ describe('cloudinaryTransform', () => {
     expect(cloudinaryTransform('https://exemple.com/a.jpg', 'w_100')).toBe('https://exemple.com/a.jpg');
   });
 });
+
+describe('cloudinaryResponsive', () => {
+  const url = 'https://res.cloudinary.com/demo/image/upload/v1/boutique/products/a.webp';
+  it('rend une adresse par largeur, triées, sans recadrage', () => {
+    const { src, srcSet } = cloudinaryResponsive(url, [720, 320, 480]);
+    expect(srcSet).toBe(
+      [320, 480, 720].map((width) => `https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_${width}/v1/boutique/products/a.webp ${width}w`).join(', '),
+    );
+    expect(src).toContain('w_480'); // la deuxième largeur sert d'adresse par défaut
+    expect(srcSet).not.toContain('c_fill');
+  });
+  it('laisse telle quelle une photo locale ou externe, sans srcSet', () => {
+    expect(cloudinaryResponsive('/products/velvet-1.webp', [320, 480])).toEqual({ src: '/products/velvet-1.webp' });
+    expect(cloudinaryResponsive('https://exemple.com/a.jpg', [320])).toEqual({ src: 'https://exemple.com/a.jpg' });
+  });
+});
+
+describe('captures de témoignages', () => {
+  it('signe le dossier des témoignages, séparé de celui des produits, avec le type « image »', async () => {
+    const { createHash } = await import('node:crypto');
+    const result = cloudinary.createUploadSignature(1_700_000_000_000, 'testimonial');
+    const expected = createHash('sha1')
+      .update('allowed_formats=jpg,jpeg,png,webp,gif,avif&folder=boutique/testimonials&timestamp=1700000000' + 'secret-de-test')
+      .digest('hex');
+    expect(result).toMatchObject({ folder: 'boutique/testimonials', resourceType: 'image', signature: expected });
+    expect(JSON.stringify(result)).not.toContain('secret-de-test');
+  });
+
+  it('n’accepte une capture que dans le dossier des témoignages, et une photo de produit que dans le sien', () => {
+    const capture = { url: 'https://res.cloudinary.com/demo/image/upload/v1/boutique/testimonials/abc.png', publicId: 'boutique/testimonials/abc' };
+    const product = { url: 'https://res.cloudinary.com/demo/image/upload/v1/boutique/products/abc.png', publicId: 'boutique/products/abc' };
+    expect(cloudinary.isOwnCloudinaryImage(capture, 'demo', 'boutique/testimonials')).toBe(true);
+    expect(cloudinary.isOwnCloudinaryImage(capture, 'demo')).toBe(false);
+    expect(cloudinary.isOwnCloudinaryImage(product, 'demo', 'boutique/testimonials')).toBe(false);
+    expect(cloudinary.isOwnCloudinaryImage(product, 'demo')).toBe(true);
+  });
+});
+

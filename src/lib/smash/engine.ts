@@ -29,8 +29,8 @@ export const SMASH = {
 export type PotSize = keyof typeof SMASH.sizes;
 export const POT_SIZES = Object.keys(SMASH.sizes) as PotSize[];
 
-/** Contenants cosmétiques génériques, sans marque : pot de crème, flacon pompe, compte-gouttes, tube, bouteille. */
-export const POT_KINDS = ['jar', 'pump', 'dropper', 'tube', 'bottle'] as const;
+/** Les trois produits de la boutique : pot de crème (Fluffy Kinks), flacon « élixir » (Elixir Wunter), flacon de brume (Brume). */
+export const POT_KINDS = ['jar', 'dropper', 'bottle'] as const;
 export type PotKind = (typeof POT_KINDS)[number];
 
 export type EngineStatus = 'ready' | 'running' | 'paused' | 'over';

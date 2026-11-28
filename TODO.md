@@ -2,13 +2,15 @@
 
 _État au 25 novembre 2026 (boutique-4 relue dans le code + mise à jour du 25 novembre) : voir l'encart « État réel au 25 novembre » de `Cahier_des_charges_MAJ_v3_0.md`. **Le code fait foi** : les cases ci-dessous ont été recochées d'après lui._
 
-## Catalogue Meëra Kinks (26 novembre 2026) : produits, duos, gamme complète
+## Catalogue Meëra Kinks et témoignages (26 novembre 2026)
 
-- [x] Boutique en trois groupes (chaque soin, les duos, la gamme complète) et dix fiches `/produit/<id>` avec prix, bienfaits, mode d'emploi, précautions, ingrédients (dossier produit v1.1) : `docs/CATALOGUE-PRODUITS.md`.
-- [x] Prix des offres calculés (ancien prix = somme des prix séparés) et vérifiés par `tests/unit/catalogue.test.ts` ; `npm run db:seed:catalogue` prêt (`--dry-run`, `--sync`).
-- [x] `package-lock.json` resynchronisé (`npm ci` échouait : `three` et `lenis` absents du lock) ; `three`, `lenis` et `@types/three` retirés (plus aucun import).
-- [ ] **Lancer `npm ci && npm run typecheck && npm test && npm run build`** chez vous (fait ici : typecheck propre, build réussi, 38 échecs de tests déjà présents avant).
-- [ ] Ouvrir la commande : lancer `npm run db:seed:catalogue -- --dry-run` puis sans l'option (Cloudinary configuré dans `.env`), puis `SHOWCASE_ENABLED = false`. **Jamais essayé contre une vraie base.**
+- [x] Boutique en trois groupes (chaque soin, les duos, la gamme complète) et dix fiches `/produit/<id>` avec prix, bienfaits, mode d'emploi, précautions, ingrédients : **lues en base**, modifiables dans l'onglet Produits : `docs/CATALOGUE-PRODUITS.md`.
+- [x] Seed : `npx prisma db seed` crée aussi les 3 catégories et les 10 produits (photos envoyées chez Cloudinary si `CLOUDINARY_*` est configuré). `npm run db:seed:catalogue -- --dry-run | --sync`.
+- [x] Onglet admin « Témoignages » (captures d'écran chez Cloudinary) et slide automatique avant la FAQ : `docs/TEMOIGNAGES.md`. FAQ restylée comme l'accordéon des ingrédients.
+- [x] `package-lock.json` resynchronisé (`npm ci` échouait) ; `three`, `lenis` et `@types/three` retirés (plus aucun import).
+- [ ] **Sur une base de test d'abord** : `npx prisma migrate deploy`, puis `npx prisma db seed` (avec `CLOUDINARY_*`). **Jamais essayé contre une vraie base ni un vrai Cloudinary.**
+- [ ] Ouvrir `/admin/produits`, enregistrer un produit du seed (prix, photo) et `/admin/temoignages` (déposer une capture) : vérifier le parcours de bout en bout.
+- [ ] Ouvrir la commande : `SHOWCASE_ENABLED = false` dans `src/content/vitrine.ts` (la fiche ajoute le bouton d'achat).
 - [ ] Valider avec la cliente : « SLIK » en capitales, l'adresse `meerakinks@gmail.com` affichée sur les fiches, l'ordre des soins (Fluffy Kinks en premier).
 - [ ] Recharts 2.15 est signalé obsolète par npm (la version 3 existe) : à planifier, sans urgence.
 

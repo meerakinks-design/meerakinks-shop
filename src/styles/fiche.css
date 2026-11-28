@@ -61,15 +61,19 @@
 .fiche-list li { position: relative; padding-left: 1.25rem; }
 .fiche-list li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--color-terracotta); }
 
-/* Ingrédients : repliable (ouvert au départ). */
-.fiche-inci { border: 2px solid var(--color-brown); border-radius: 1.25rem; background: var(--color-surface); text-align: left; }
-.fiche-inci summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-target); padding: var(--space-3) var(--space-6); cursor: pointer; list-style: none; font-family: var(--font-logo); font-size: clamp(1.375rem, 5.5vw, 1.75rem); line-height: 1; color: var(--color-brown); }
-.fiche-inci summary::-webkit-details-marker { display: none; }
-.fiche-inci summary::after { content: '+'; flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border: 2px solid var(--color-brown); border-radius: 50%; font-family: var(--font-body, inherit); font-size: 1.25rem; font-weight: 700; line-height: 1; }
-.fiche-inci[open] summary::after { content: '–'; }
-.fiche-inci summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; border-radius: 1.25rem; }
+/* ---------- Accordéon : ingrédients de la fiche et questions de la FAQ de la landing ----------
+   Carte à bord marron, titre en Modak, pastille ronde « + » (fermé) / « – » (ouvert). Un seul style pour les deux. */
+.fiche-inci, .faq-list details { border: 2px solid var(--color-brown); border-radius: 1.25rem; background: var(--color-surface); text-align: left; }
+.fiche-inci summary, .faq-list summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-target); padding: var(--space-3) var(--space-6); cursor: pointer; list-style: none; font-family: var(--font-logo); font-weight: 400; font-synthesis: none; font-size: clamp(1.375rem, 5.5vw, 1.75rem); line-height: 1.1; letter-spacing: 0; color: var(--color-brown); }
+.faq-list summary { font-size: clamp(1.125rem, 4.4vw, 1.5rem); }
+.fiche-inci summary::-webkit-details-marker, .faq-list summary::-webkit-details-marker { display: none; }
+.fiche-inci summary::after, .faq-list summary::after { content: '+'; flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 2px solid var(--color-brown); border-radius: 50%; font-family: var(--font-body, inherit); font-size: 1.375rem; font-weight: 700; line-height: 1; }
+.fiche-inci[open] summary::after, .faq-list details[open] summary::after { content: '–'; }
+.fiche-inci summary:focus-visible, .faq-list summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; border-radius: 1.25rem; }
 .fiche-inci p { margin: 0; padding: 0 var(--space-6); font-size: 0.9375rem; line-height: 1.6; overflow-wrap: anywhere; }
 .fiche-inci .fiche-hint { padding-block: var(--space-2) var(--space-6); }
+.faq-list { display: grid; gap: var(--space-3); margin-block: var(--space-6); }
+.faq-list details p { margin: 0; padding: 0 var(--space-6) var(--space-6); font-size: clamp(1rem, 3.8vw, 1.125rem); line-height: 1.55; }
 .fiche-hint { margin: var(--space-3) 0 0; font-size: 0.875rem; color: var(--color-text-muted); text-align: left; }
 
 /* Mentions de l'étiquette : conservation, fabrication. Empilées sur téléphone (l'adresse e-mail ne se coupe jamais), côte à côte ensuite. */
@@ -120,3 +124,8 @@
   .fiche-table thead th:first-child, .fiche-table tbody th { width: 31%; }
   .fiche-table tbody th { white-space: normal; padding-left: 0.25rem; }
 }
+
+/* Achat de la fiche : sélecteur « − 1 + » puis grand bouton « Ajouter au panier », sous le prix (c'est ici, et dans le panier, que la quantité se règle : les cartes de la vitrine n'ont que le « + »). */
+.showcase-product .purchase { margin-top: var(--space-2); }
+.showcase-product .purchase-add { border-radius: var(--radius-blob); background: linear-gradient(135deg, color-mix(in srgb, var(--color-orange) 78%, #fff) 0%, var(--color-orange) 58%, color-mix(in srgb, var(--color-orange) 90%, #000) 100%); box-shadow: 0 0.6rem 1.2rem -0.8rem rgb(74 34 16 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.35); }
+.showcase-product .purchase-row { border-radius: 1.1rem; }

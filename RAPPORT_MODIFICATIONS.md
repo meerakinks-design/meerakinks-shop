@@ -231,7 +231,7 @@ Le patch (11 fichiers) était basé sur le zip d'origine. Je l'ai fusionné avec
 
 ## 25. Catalogue Meëra Kinks : produits, duos, gamme complète, et fusion des quatre livraisons (26 novembre 2026)
 
-**Ce qui est livré**
+**Ce qui est livré (première version : vitrine lue dans le code ; remplacée par le § 26 : lue en base)**
 - **Boutique (landing, `#boutique`)** : légende des couleurs, puis trois groupes : *Nos soins* (6), *Nos duos* (3), *La gamme complète* (1, en grand et centrée). Pastille « Offre » sur les duos et la gamme. Toujours pas de prix sur les cartes. Ordre des soins conservé : Fluffy Kinks, SLIK, Mousse Kinky, Velvet, Elixir Wunter, Brume.
 - **Fiches `/produit/<id>`** (dix, prérendues) : photos en slide, couleur ou offre, nom en Modak, sous-titre, **prix** (soin : un prix ; offre : ancien prix barré d'un trait, prix réel, « Économie : … FCFA », règle du dossier), fiche express ; mode d'emploi numéroté, précautions, ingrédients (INCI) repliables, PAO et fabrication ; offres : produits réunis (liens) et matrice des précautions ; offres liées sur chaque fiche. « Commande bientôt disponible. » : la commande reste fermée.
 - **Données** : `src/content/catalogue.ts` (dossier v1.1, rien d'inventé), `src/lib/shop/catalogue.ts` (prix des offres calculés, précautions, regroupement, lignes de base), `prisma/seed-catalogue.ts` (`npm run db:seed:catalogue`), photos de `public/products/` (6 nouvelles : duos et gamme, WebP). Détail et mode d'emploi : `docs/CATALOGUE-PRODUITS.md`.
@@ -245,4 +245,60 @@ Le patch (11 fichiers) était basé sur le zip d'origine. Je l'ai fusionné avec
 
 **Vérifié ici** : `npm run typecheck` propre ; `npm test` : 1 195 réussis, 38 échecs identiques à ceux d'avant mon travail (`orders.service` 34, `cookie-ui` 2, `customer-data.service` 1, `orders-admin.service` 1) ; `next build` réussi (dix fiches prérendues) ; rendu Chromium 390 et 1 440 px de la boutique et des fiches (soin, duo, gamme) : pas de débordement, pas d'image cassée, pas d'erreur console.
 **Non vérifié** : le seed contre une vraie base ; les courbes Recharts du back-office (non lancées) ; `npm run e2e:visual` ; `npm run lint` (le projet n'a pas de configuration ESLint : `next lint` pose une question interactive).
+
+## 26. Produits en base (seed), témoignages, FAQ (26 novembre 2026, 2e livraison)
+
+**Demandes** : (1) styler l'accordéon de la FAQ comme celui des ingrédients ; (2) produits dans le seed `npx prisma`, modifiables dans l'onglet Produits de l'admin, photos chez Cloudinary ; (3) onglet « Témoignages » (captures d'écran déposées par la vendeuse) et slide automatique avant la FAQ, flèches aux extrémités.
+
+**FAQ** : `.faq-list` reprend le style de `.fiche-inci` (carte à bord marron, question en Modak, pastille ronde + / –) : un seul bloc de styles partagé dans `src/styles/fiche.css` ; les anciennes règles de `shop.css` sont retirées.
+
+**Produits en base** : la vitrine et les fiches lisent désormais la base (`getShowcaseRows`, `getProductsBySlugs`, fiche = `getProductPage`). Le catalogue du dossier devient la **source du seed** : `prisma/catalogue-seeder.ts`, appelé par `prisma/seed.ts` (`npx prisma db seed`, `SEED_CATALOGUE=0` pour l'ignorer) et par `npm run db:seed:catalogue`. Aucun champ ajouté à la base : la fiche lit les champs existants de l'admin (« Caractéristiques » en « Libellé : valeur », « Mode d'utilisation » une étape par ligne, prix et prix promotionnel) via `src/lib/shop/product-sheet.ts` ; la limite d'une ligne de caractéristique passe de 200 à 600 caractères (liste INCI) ; aide ajoutée sous les champs du formulaire. Les photos sont envoyées chez Cloudinary par le seed (dossier `boutique/products`) : la base garde adresse et identifiant. `ProductFiche` sert la vitrine **et** la commande ouverte (le bouton d'achat s'y ajoute) ; `ShowcaseProductView.tsx` est supprimé. La composition des offres reste dans `catalogue.ts` (liens « Dans ce duo »).
+
+**Témoignages** : modèle `Testimonial` + migration `20261126000000_testimonials` ; type d'envoi `testimonial` (dossier Cloudinary `boutique/testimonials`) ; service, validation et routes `/api/v1/admin/testimonials` (création, modification, rangement, suppression) ; écran `/admin/temoignages` et entrée de menu ; section `#temoignages` avant la FAQ (slide : défilement automatique, flèches aux extrémités, boucle, pause, accessibilité). Détail : `docs/TEMOIGNAGES.md`.
+
+**Bug trouvé au contrôle navigateur** : la section Témoignages passait une fonction à un composant client (refusé par Next : erreur 500 sur la landing). Corrigé (modèle de texte `{position}` / `{total}`) et couvert par un test.
+
+**Vérifié** : `npm run typecheck` propre ; `npm test` : 1 250 réussis, 38 échecs identiques à ceux d'avant (`orders.service` 34, `cookie-ui` 2, `customer-data.service` 1, `orders-admin.service` 1) ; `next build` réussi ; Chromium 390 et 1 440 px : slide (avance seul, flèches, boucle dans les deux sens, pause), FAQ, boutique, fiches, sans erreur console (`E2E_FAKE_DATA=1 E2E_CATALOGUE=meera`).
+**Non vérifié** : seed, migration et envoi Cloudinary contre une vraie base et un vrai compte ; écrans admin dans un navigateur (derrière la connexion) ; `e2e:visual`.
+
+# Mise à jour du 27-28 novembre 2026 : panier sur la vitrine, loader, analytics, pied de page, mini-jeu
+
+Fusion de `boutique-maj-26nov-fichiers.zip` (vitrine lue en base, témoignages, seed du catalogue) **puis** reprise de toute la liste de demandes par-dessus. Sauvegarde de mon arbre avant la fusion : hors du projet. Le zip de la mise à jour n'a pas de `MANIFEST.txt` repris : ce rapport en tient lieu.
+
+## 27. Cartes de la vitrine : prix et « + » (au lieu du poids et du bouton « Ajouter au panier »)
+
+- Carte : **seul le prix** s'affiche (prix promotionnel si le produit en a un), à la place du poids / de la contenance. Source : base (`price`, `salePrice`) via `toShowcaseCard` ; `meta` reste dans les données (tests) mais n'est plus affiché.
+- Ajouter au panier : une **icône « + »** ronde en bloc déformé (`--radius-blob`), dégradé léger de la couleur du produit (`data-gamme` : jaune → doré orangé, orange, marron ; orange par défaut). **Ordinateur** : elle apparaît au survol de la photo (ou au focus clavier) avec un voile dégradé ; **téléphone / tactile** : elle est déjà là, en bas à droite de la photo. Au clic : pastille ✓ pendant 1,4 s et annonce « … ajouté au panier » pour les lecteurs d'écran. Produit épuisé : pas de « + ».
+- **Le sélecteur − 1 + n'est que dans la fiche produit (slug) et dans le panier** (jamais sur les cartes) : `ProductPurchase` (− 1 + puis « Ajouter au panier ») s'affiche sur la fiche même quand la vitrine est en mode « photo ».
+- Interrupteur : `SHOWCASE_CART` dans `src/content/vitrine.ts` (`true` par défaut). À `false` : plus de « + » sur les cartes et la fiche redit « Commande bientôt disponible ».
+- Fichiers : `ShowcaseAdd.tsx` (nouveau, client), `ShowcaseCard.tsx`, `catalogue.ts`, `catalog.queries.ts` (+ `stock` dans `FICHE_CARD_SELECT`), `e2e/fakes/catalog.queries.ts`, `produit/[slug]/page.tsx`, `boutique/page.tsx` (rebranché sur `getShowcaseRows` + `groupShowcase`), `showcase.css`, `fiche.css`, `tokens.css`.
+
+## 28. Loader d'ouverture, seed, `vercel.json`
+
+- Loader : les cinq images produit **sans fond** (Elixir Wunter, Mousse Kinky, Velvet, Slik, Brume), converties en **WebP** (`public/loader/*.webp`), sont placées dans les taches colorées (`src/content/loader.ts`, `IntroLoader.tsx`).
+- Seed : les **trois catégories** (Soins avec ses six produits, Nos duos, Gamme complète) sont créées par `prisma/seed.ts` / `catalogue-seeder.ts` ; lancement automatique du seed dans `build:vercel` (`package.json`) et `vercel.json`.
+
+## 29. Back-office : page Analytics adaptée (ordinateur et téléphone)
+
+`src/app/admin/(protege)/analytics/page.tsx` et `src/styles/admin.css` : classements en grille qui se replie (`.rank-grid`), libellés qui se coupent au lieu de déborder, entonnoir et visiteurs en cartes pleine largeur, tableaux **en cartes empilées sous 768 px** (`data-label` sur chaque cellule). Test de structure : `tests/unit/admin-analytics-layout.test.ts`.
+
+## 30. Pied de page, boutons, section guide
+
+- Pied de page : **Navigation avant Informations** ; le logo est **le même que celui du header** (`logo-meera-kinks.png`), posé sur une plaque beige en bloc déformé (lisibilité sur le fond du pied). Tests : `smash-render`, `socials`.
+- Boutons principaux de la boutique (`.btn`, `.header-shop`, achat de la fiche, panier, formulaire de contact, barres de carte) : même forme **légèrement déformée** que « Découvrir les soins » (bloc `--radius-blob` en fin de `ui.css`). Le back-office n'est pas concerné.
+- Section guide : le **chevauchement des cartes** (cartes qui s'empilent en collant) est actif sur **ordinateur comme sur mobile**, avec la même animation (`.why-step` en `position: sticky`, décalage `--i`). Test : `tests/unit/guide-stack.test.ts`.
+
+## 31. Mini-jeu : les contenants sont les trois produits (GLB allégés)
+
+- Les cinq contenants génériques (pot, pompe, compte-gouttes, tube, bouteille) sont remplacés par **trois produits** : `jar` = pot Fluffy Kinks, `dropper` = flacon Elixir Wunter, `bottle` = flacon Brume. Le jeu 2D de secours (WebGL absent) dessine pot, compte-gouttes et bouteille ; `drawPump` / `drawTube` sont supprimés.
+- Nouveaux fichiers `public/assets/smash/{jar,dropper,bottle}{,-cut}.glb` : **781 Ko** pour les six (modèles d'origine : ~10 Mo ; ancien jeu : 1,3 Mo pour dix fichiers). Les GLB de `public/models` (fiches produit) ne sont pas touchés ; anciens `pump`, `spray`, `tube` retirés.
+- Outil **`tools/optimize-product-glb.py`** (Python : numpy, scipy, Pillow ; `tools/meshopt_decode.py` relit le GLB compressé du pot) : allègement du maillage, texture de couleur à 512 px, sommets quantifiés, découpe en deux moitiés + disque de crème. Le pot de crème (430 000 triangles) est reconstruit par révolution de son profil avec une **texture cuite à nouveau** (étiquette et liseré doré nets). Commandes et détails : `public/assets/smash/README.md`.
+- `glb.ts` accepte maintenant `KHR_mesh_quantization` (les autres extensions requises restent refusées) ; `TINT_CONFIG` : teinte légère (0,22) de la couleur de catégorie sur la texture ; `POT_MATERIAL` : pot et élixir « verre », brume « plastique ».
+- Tests : `smash-3d` (six fichiers, moitiés recollées au plan x = 0, texture JPEG, poids < 800 Ko, < 6 000 triangles, extensions), `smash-pots`, planches `e2e/pots-sheet.mjs` et `burst-sheet.mjs`.
+
+## 32. Ce que j'ai vérifié, et ce que je n'ai pas pu vérifier
+
+**Vérifié** (sans réseau, sans `node_modules`) : syntaxe TypeScript des 417 fichiers `.ts` / `.tsx` (transpilation), scripts `.mjs` et Python ; rendu Chromium des cartes (390 et 1 440 px : survol, tactile, produit épuisé), de la fiche, de l'analytics (PC et mobile), du pied de page, des boutons et de la section guide ; le **jeu complet** tourne dans Chromium avec les trois modèles, découpe comprise ; les vérifications de `smash-3d` rejouées à la main sur les fichiers livrés (toutes passent).
+**Non vérifié** : `npm run typecheck`, `npm test`, `next build`, `e2e:visual` (pas de dépendances installées ici : à lancer chez toi avant de déployer) ; le seed contre une vraie base ; Cloudinary (non configuré ici : les images du seed peuvent rester locales).
+**À savoir** : le prix des cartes vient de la base ; le prix « statique » de la fiche (`FichePrice`) peut donc différer si tu modifies un prix dans l'admin (la fiche lit déjà la base pour l'achat). La commande dépend toujours de `CHECKOUT_ENABLED`. Origine et licence des trois modèles 3D : à vérifier (générateur 3D).
 

@@ -91,6 +91,19 @@ export const LANDING = {
     cta: 'Suivre {storeName}',
     caption: 'Retrouvez toutes nos actualités sur Instagram.',
   },
+  // Captures d'écran de retours clients, déposées par la vendeuse dans le back-office (onglet Témoignages). Section masquée sans capture publiée.
+  testimonials: {
+    title: 'Les retours de nos clientes.',
+    titleGhost: ['clientes'],
+    text: 'Quelques-uns de leurs messages, en capture d’écran.',
+    region: 'Retours de clientes, en capture d’écran',
+    previous: 'Témoignage précédent',
+    next: 'Témoignage suivant',
+    pause: 'Mettre en pause',
+    play: 'Lecture',
+    // Modèle de texte (une fonction ne peut pas passer d'un composant serveur à un composant client).
+    slide: 'Témoignage {position} sur {total}',
+  },
   faq: {
     title: 'Tout ce qu’il faut savoir avant de commander.',
     titleGhost: ['commander'],

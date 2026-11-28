@@ -252,14 +252,18 @@ export function ProductForm({ initial, categories }: ProductFormProps) {
 
           <div className="field">
             <label htmlFor={`${formId}-characteristics`}>Caractéristiques</label>
-            <textarea id={`${formId}-characteristics`} rows={4} value={values.characteristics} onChange={(event) => setValue('characteristics', event.target.value)} {...errorProps('characteristics')} />
-            <p className="help-text">Une caractéristique par ligne (matière, taille, entretien…).</p>
+            <textarea id={`${formId}-characteristics`} rows={9} value={values.characteristics} onChange={(event) => setValue('characteristics', event.target.value)} {...errorProps('characteristics')} />
+            <p className="help-text">
+              Une caractéristique par ligne, sous la forme « Libellé : valeur ». La fiche produit reconnaît : Sous-titre, Contenance, Type, Bienfaits, Gamme (Jaune · lavage et pousse),
+              Précautions, Ingrédients (INCI, séparés par des virgules), Conservation, Fabrication. Toute autre ligne s’affiche telle quelle.
+            </p>
             {renderError('characteristics')}
           </div>
 
           <div className="field">
             <label htmlFor={`${formId}-usage`}>Mode d’utilisation (facultatif)</label>
-            <textarea id={`${formId}-usage`} rows={3} value={values.usageAdvice} onChange={(event) => setValue('usageAdvice', event.target.value)} maxLength={3000} {...errorProps('usageAdvice')} />
+            <textarea id={`${formId}-usage`} rows={5} value={values.usageAdvice} onChange={(event) => setValue('usageAdvice', event.target.value)} maxLength={3000} {...errorProps('usageAdvice')} />
+            <p className="help-text">Une étape par ligne : elles s’affichent numérotées sur la fiche produit.</p>
             {renderError('usageAdvice')}
           </div>
         </section>

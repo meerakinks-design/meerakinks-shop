@@ -3,14 +3,14 @@
 import type { UploadSignature } from '@/lib/admin-api';
 import { NETWORK_FAILURE } from '@/lib/api-client';
 import type { ApiResult } from '@/lib/api-result';
-import type { UploadKind } from '@/lib/constants/images';
+import type { CloudinaryResourceType } from '@/lib/constants/images';
 
 interface CloudinaryUploadResponse {
   secure_url?: string;
   public_id?: string;
 }
 
-const FORMAT_HINT: Record<UploadKind, string> = {
+const FORMAT_HINT: Record<CloudinaryResourceType, string> = {
   image: 'JPG, PNG, WebP, GIF ou AVIF',
   video: 'WebM, MP4 ou MOV',
 };

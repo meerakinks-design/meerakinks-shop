@@ -11,8 +11,8 @@ export type Ctx = CanvasRenderingContext2D;
 /** Boîte de dessin : 100 × 120 unités, centrée sur (0, 0). Les pots y tiennent tous. */
 export const DESIGN = { width: 100, height: 120, visualHeight: 108 } as const;
 
-/** Verre pour le pot de crème, le compte-gouttes et la bouteille ; plastique pour le flacon pompe et le tube. */
-export const POT_MATERIAL: Record<PotKind, 'glass' | 'plastic'> = { jar: 'glass', pump: 'plastic', dropper: 'glass', tube: 'plastic', bottle: 'glass' };
+/** Verre pour le pot de crème et le flacon « élixir » (compte-gouttes), plastique pour le flacon de brume. */
+export const POT_MATERIAL: Record<PotKind, 'glass' | 'plastic'> = { jar: 'glass', dropper: 'glass', bottle: 'plastic' };
 
 const TAU = Math.PI * 2;
 type Stops = ReadonlyArray<readonly [number, string]>;
@@ -257,105 +257,7 @@ function drawJar(ctx: Ctx, p: PotPalette, paletteIndex: number) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 2. Flacon pompe : plastique brillant, collerette métal, tête de pompe avec bec
-// ---------------------------------------------------------------------------------------------------------------
-function drawPump(ctx: Ctx, p: PotPalette, paletteIndex: number) {
-  const m = metalAt(paletteIndex);
-  ctx.translate(-3, 2);
-
-  const body = () => {
-    ctx.beginPath();
-    ctx.moveTo(-27, 38);
-    ctx.lineTo(-27, -2);
-    ctx.bezierCurveTo(-27, -13, -20, -18, -12, -21);
-    ctx.lineTo(12, -21);
-    ctx.bezierCurveTo(20, -18, 27, -13, 27, -2);
-    ctx.lineTo(27, 38);
-    ctx.quadraticCurveTo(27, 52, 14, 52);
-    ctx.lineTo(-14, 52);
-    ctx.quadraticCurveTo(-27, 52, -27, 38);
-    ctx.closePath();
-  };
-
-  ctx.save();
-  body();
-  ctx.fillStyle = linear(ctx, -27, 0, 27, 0, cylinderStops(p, 2));
-  ctx.fill();
-  ctx.clip();
-  verticalShade(ctx, -21, 52, 0.3, 0.3, 0.18, 0.3);
-  // Niveau du produit : plus saturé et plus dense sous la ligne, ménisque lumineux.
-  ctx.fillStyle = tone(p, -2, 0.28, Math.min(95, p.s + 12));
-  ctx.fillRect(-27, 12, 54, 42);
-  ctx.fillStyle = 'rgba(255,255,255,0.32)';
-  ctx.fillRect(-27, 11.4, 54, 1.2);
-  glassEdges(ctx, p, -27, 27, -21, 52);
-  streak(ctx, -17, -14, 44, 6.5, 0.62);
-  streak(ctx, -9, -8, 36, 1.6, 0.4);
-  streak(ctx, 21, -4, 42, 2.4, 0.22);
-  dot(ctx, -16, -8, 5, 0.6);
-  ctx.restore();
-
-  // Collerette métal à stries.
-  ctx.save();
-  ctx.beginPath();
-  roundRect(ctx, -15, -32, 30, 12, 2.5);
-  ctx.fillStyle = linear(ctx, -15, 0, 15, 0, metalStops(m));
-  ctx.fill();
-  ctx.clip();
-  for (const y of [-29.5, -26.5, -23.5]) {
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.fillRect(-15, y, 30, 0.8);
-    ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    ctx.fillRect(-15, y + 0.8, 30, 0.6);
-  }
-  verticalShade(ctx, -32, -20, 0.0, 0.3, 0.01, 0.4);
-  ctx.restore();
-
-  // Tige.
-  ctx.beginPath();
-  roundRect(ctx, -5, -44, 10, 13, 1.5);
-  ctx.fillStyle = linear(ctx, -5, 0, 5, 0, metalStops(m));
-  ctx.fill();
-
-  // Tête de pompe : corps rond lustré + bec.
-  const dark = { ...p, s: Math.min(p.s, 26), l: 22 } satisfies PotPalette;
-  ctx.save();
-  ctx.beginPath();
-  roundRect(ctx, -17, -58, 36, 15, [8, 8, 4, 4]);
-  ctx.moveTo(19, -54);
-  ctx.lineTo(36, -53);
-  ctx.quadraticCurveTo(39, -53, 39, -50);
-  ctx.quadraticCurveTo(39, -47, 36, -47);
-  ctx.lineTo(19, -47);
-  ctx.closePath();
-  ctx.fillStyle = linear(ctx, 0, -58, 0, -43, [
-    [0, tone(dark, 30)],
-    [0.35, tone(dark, 14)],
-    [1, tone(dark, -12)],
-  ]);
-  ctx.fill();
-  ctx.clip();
-  ctx.fillStyle = linear(ctx, -17, 0, 39, 0, [
-    [0, 'rgba(255,255,255,0.0)'],
-    [0.2, 'rgba(255,255,255,0.22)'],
-    [0.45, 'rgba(255,255,255,0)'],
-    [1, 'rgba(0,0,0,0.18)'],
-  ]);
-  ctx.fillRect(-17, -58, 56, 15);
-  ctx.restore();
-  ctx.beginPath();
-  roundRect(ctx, -12, -56.5, 22, 2.2, 1.1);
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fill();
-  // Orifice du bec.
-  ctx.beginPath();
-  ctx.ellipse(38.4, -50, 0.9, 1.7, 0, 0, TAU);
-  ctx.fillStyle = 'rgba(0,0,0,0.7)';
-  ctx.fill();
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// 3. Compte-gouttes : verre teinté, collerette, poire en caoutchouc
+// 2. Compte-gouttes : verre teinté, collerette, poire en caoutchouc
 // ---------------------------------------------------------------------------------------------------------------
 function drawDropper(ctx: Ctx, p: PotPalette, paletteIndex: number) {
   const m = metalAt(paletteIndex);
@@ -453,91 +355,7 @@ function drawDropper(ctx: Ctx, p: PotPalette, paletteIndex: number) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 4. Tube : plastique satiné, soudure plate striée, bouchon brillant
-// ---------------------------------------------------------------------------------------------------------------
-function drawTube(ctx: Ctx, p: PotPalette) {
-  // Tube debout sur son bouchon : plus haut et plus étroit qu'un pot, soudure plate en haut, épaule qui rejoint le bouchon.
-  const shape = () => {
-    ctx.beginPath();
-    ctx.moveTo(-11, 38);
-    ctx.bezierCurveTo(-11, 31, -22, 30, -22, 18);
-    ctx.lineTo(-23, -44);
-    ctx.lineTo(23, -44);
-    ctx.lineTo(22, 18);
-    ctx.bezierCurveTo(22, 30, 11, 31, 11, 38);
-    ctx.closePath();
-  };
-
-  ctx.save();
-  shape();
-  ctx.fillStyle = linear(ctx, -23, 0, 23, 0, cylinderStops(p, 3, Math.min(90, p.s + 6)));
-  ctx.fill();
-  ctx.clip();
-  verticalShade(ctx, -44, 38, 0.1, 0.34, 0.06, 0.34);
-  // Près de la soudure le tube est aplati : la matière s'assombrit sur quelques millimètres.
-  ctx.fillStyle = linear(ctx, 0, -44, 0, -28, [
-    [0, 'rgba(0,0,0,0.18)'],
-    [1, 'rgba(0,0,0,0)'],
-  ]);
-  ctx.fillRect(-23, -44, 46, 16);
-  // Bande plus claire, sans texte : seule indication d'une « étiquette ».
-  ctx.fillStyle = tone(p, 22, 0.2, Math.max(20, p.s - 20));
-  ctx.beginPath();
-  ctx.moveTo(-23, -4);
-  ctx.lineTo(23, -12);
-  ctx.lineTo(23, 0);
-  ctx.lineTo(-23, 8);
-  ctx.closePath();
-  ctx.fill();
-  streak(ctx, -14, -36, 22, 5.4, 0.5);
-  streak(ctx, -7, -32, 10, 1.5, 0.3);
-  streak(ctx, 17, -36, 16, 2.2, 0.16);
-  ctx.restore();
-
-  // Soudure plate du haut : lamelles fines, bords légèrement évasés.
-  ctx.save();
-  ctx.beginPath();
-  roundRect(ctx, -25, -55, 50, 12, [1.5, 1.5, 0, 0]);
-  ctx.fillStyle = linear(ctx, -25, 0, 25, 0, cylinderStops(p, -2, Math.min(90, p.s + 4)));
-  ctx.fill();
-  ctx.clip();
-  for (let y = -54; y < -44; y += 1.9) {
-    ctx.fillStyle = 'rgba(0,0,0,0.2)';
-    ctx.fillRect(-25, y, 50, 0.7);
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(-25, y + 0.7, 50, 0.55);
-  }
-  ctx.fillStyle = 'rgba(255,255,255,0.3)';
-  ctx.fillRect(-25, -55, 50, 1.2);
-  ctx.restore();
-  ctx.beginPath();
-  ctx.moveTo(-25, -43);
-  ctx.lineTo(25, -43);
-  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  // Bouchon : plastique clair brillant.
-  const cap = { h: p.h, s: Math.min(p.s, 18), l: 92 } satisfies PotPalette;
-  ctx.save();
-  ctx.beginPath();
-  roundRect(ctx, -12.5, 37, 25, 19, [2, 2, 5, 5]);
-  ctx.fillStyle = linear(ctx, -12.5, 0, 12.5, 0, cylinderStops(cap, 0, cap.s));
-  ctx.fill();
-  ctx.clip();
-  verticalShade(ctx, 37, 56, 0.22, 0.28, 0.2, 0.3);
-  streak(ctx, -6, 39, 54, 3, 0.7);
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-12.5, 37.4);
-  ctx.lineTo(12.5, 37.4);
-  ctx.stroke();
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// 5. Bouteille : verre teinté, épaule arrondie, étiquette vierge, bouchon métal
+// 3. Bouteille : verre teinté, épaule arrondie, étiquette vierge, bouchon métal
 // ---------------------------------------------------------------------------------------------------------------
 function drawBottle(ctx: Ctx, p: PotPalette, paletteIndex: number) {
   const m = metalAt(paletteIndex + 1);
@@ -623,14 +441,8 @@ export function drawPotShape(ctx: Ctx, kind: PotKind, palette: PotPalette, palet
     case 'jar':
       drawJar(ctx, palette, paletteIndex);
       break;
-    case 'pump':
-      drawPump(ctx, palette, paletteIndex);
-      break;
     case 'dropper':
       drawDropper(ctx, palette, paletteIndex);
-      break;
-    case 'tube':
-      drawTube(ctx, palette);
       break;
     case 'bottle':
       drawBottle(ctx, palette, paletteIndex);

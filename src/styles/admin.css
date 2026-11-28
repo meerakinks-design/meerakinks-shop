@@ -480,14 +480,22 @@
 .admin-root .zone-fields { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); align-items: start; }
 .admin-root .stat-value { font-size: 1.75rem; font-weight: 800; margin: 0; }
 .admin-root .rank-list { display: grid; gap: var(--space-2); }
-.admin-root .rank-list li { display: grid; grid-template-columns: minmax(0, 1fr) 6rem 2.5rem; gap: var(--space-2); align-items: center; }
-.admin-root .rank-label { overflow-wrap: anywhere; }
+.admin-root .rank-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(2.5rem, 6rem) minmax(2ch, auto); gap: var(--space-2) var(--space-3); align-items: center; }
+.admin-root .rank-label { overflow-wrap: break-word; word-break: normal; hyphens: auto; line-height: 1.25; }
 .admin-root .rank-bar { background: var(--a-line); border-radius: 999px; height: 0.5rem; overflow: hidden; }
 .admin-root .rank-bar > span { display: block; height: 100%; background: currentColor; border-radius: 999px; }
 .admin-root .rank-count { text-align: right; font-variant-numeric: tabular-nums; }
 .admin-root .day-chart { display: flex; align-items: flex-end; gap: 2px; height: 8rem; }
 .admin-root .day-bar { flex: 1 1 0; min-width: 2px; background: currentColor; border-radius: 2px 2px 0 0; opacity: 0.8; }
-.admin-root .funnel li { display: grid; grid-template-columns: minmax(0, 1fr) 4rem auto; gap: var(--space-3); align-items: baseline; }
+.admin-root .funnel li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem var(--space-3); align-items: baseline; padding-bottom: var(--space-3); border-bottom: 1.5px dashed var(--a-dashed); }
+.admin-root .funnel li:last-child { padding-bottom: 0; border-bottom: 0; }
+.admin-root .funnel li > strong { font-size: 1.25rem; text-align: right; font-variant-numeric: tabular-nums; }
+.admin-root .funnel li > .help-text { grid-column: 1 / -1; font-size: 0.875rem; }
+.admin-root .funnel li > .help-text:empty { display: none; }
+@media (min-width: 40rem) {
+  .admin-root .funnel li { grid-template-columns: minmax(0, 1fr) 5rem minmax(0, 15rem); gap: var(--space-3); padding-bottom: 0; border-bottom: 0; }
+  .admin-root .funnel li > .help-text { grid-column: auto; }
+}
 .admin-root .journey { display: grid; gap: var(--space-2); padding-left: var(--space-5); }
 .admin-root .journey li { display: grid; gap: var(--space-1); }
 .admin-root .utm-link { overflow-wrap: anywhere; }
@@ -531,3 +539,45 @@
 .admin-root .email-row:first-child { padding-top: 0; border-top: 0; }
 .admin-root .email-row-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .admin-root .email-row .help-text { margin: 0; overflow-wrap: anywhere; }
+
+/* ---------- Témoignages : captures d'écran de retours clients ---------- */
+.admin-root .testimonial-row { display: grid; gap: var(--space-4); }
+@media (min-width: 40rem) { .admin-root .testimonial-row { grid-template-columns: 10rem 1fr; align-items: start; } }
+.admin-root .testimonial-thumb { display: block; width: 100%; max-width: 10rem; height: auto; max-height: 20rem; object-fit: contain; border: 1px solid var(--a-line); border-radius: 0.7rem; background: #fff; }
+.admin-root .testimonial-fields { display: grid; gap: var(--space-3); min-width: 0; }
+
+
+/* ============================ Analytics : tout tient dans la largeur, sur ordinateur comme sur téléphone ============================
+   - `.rank-grid` : les classements (Provenance, Pays…) en colonnes qui se calent sur la place disponible (1 sur téléphone, 2 puis 3 plus large) ;
+     la grille de 4 colonnes des tuiles `.stat-grid` les écrasait au point de passer les libellés à la verticale.
+   - `.card-wide` : les cartes Parcours d'achat et Derniers visiteurs prennent toute la largeur (la limite de 40 rem est celle des formulaires).
+   - Le tableau des visiteurs devient une pile de fiches sous 48 rem (chaque cellule porte son titre : data-label). */
+.admin-root .rank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); align-items: start; gap: var(--space-3); margin-bottom: var(--space-8); }
+@media (min-width: 64rem) { .admin-root .rank-grid { gap: var(--space-4); } }
+.admin-root .rank-grid > .card { align-content: start; }
+.admin-root .rank-grid .card h2 { margin: 0; font-size: 1.125rem; }
+.admin-root .admin-content > main > .card.card-wide { max-width: none; margin-bottom: var(--space-4); }
+.admin-root .stat > .help-text:first-child { padding-right: 1.75rem; }
+
+.admin-root .table-scroll { max-width: 100%; margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); -webkit-overflow-scrolling: touch; }
+.admin-root .table-scroll table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.admin-root .table-scroll th { padding: 0.6rem 0.75rem; border-bottom: 1.5px solid var(--a-line-strong); color: var(--a-muted); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.03em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.admin-root .table-scroll td { padding: 0.7rem 0.75rem; border-bottom: 1.5px dashed var(--a-dashed); vertical-align: top; }
+.admin-root .table-scroll tbody tr:last-child td { border-bottom: 0; }
+.admin-root .table-scroll td:last-child { white-space: nowrap; }
+.admin-root .table-scroll td a { font-weight: 700; text-underline-offset: 3px; }
+
+@media (max-width: 47.9375rem) {
+  .admin-root .table-scroll { overflow-x: visible; margin-inline: 0; padding-inline: 0; }
+  .admin-root .table-scroll table, .admin-root .table-scroll tbody, .admin-root .table-scroll tr, .admin-root .table-scroll td { display: block; width: 100%; }
+  .admin-root .table-scroll thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .admin-root .table-scroll tbody { display: grid; gap: var(--space-3); }
+  .admin-root .table-scroll tr { padding: 0.35rem 0.9rem; border: 1px solid var(--a-line); border-radius: 1rem; background: #fff; }
+  .admin-root .table-scroll td { display: grid; grid-template-columns: minmax(6.5rem, 38%) minmax(0, 1fr); gap: var(--space-2); align-items: baseline; padding: 0.5rem 0; overflow-wrap: anywhere; }
+  .admin-root .table-scroll td[data-label]::before { content: attr(data-label); color: var(--a-muted); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+  .admin-root .table-scroll tbody tr:last-child td { border-bottom: 1.5px dashed var(--a-dashed); }
+  .admin-root .table-scroll tr td:last-child { border-bottom: 0; }
+  .admin-root .table-scroll td:last-child { grid-template-columns: minmax(0, 1fr); padding-top: 0.6rem; }
+}
+.admin-root .table-scroll td[data-label='Dernière activité'], .admin-root .table-scroll td[data-label='Durée'], .admin-root .table-scroll td[data-label='Actions'] { white-space: nowrap; }
+@media (max-width: 47.9375rem) { .admin-root .table-scroll td[data-label] { white-space: normal; } }

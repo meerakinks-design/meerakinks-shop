@@ -6,9 +6,11 @@ import { whatsappLink } from '@/lib/shop/whatsapp';
 import { emptyZones, type PublicZones } from '@/lib/shop/zones';
 import { DEFAULT_DELAYS, NO_DELIVERY_NOTES } from '@/lib/shop/delivery-delay';
 import type { FocusProduct, LegalIdentity, PublicDelivery, PublicSettings } from '@/server/services/catalog.queries';
-import { FIXTURE_CATEGORIES, FIXTURE_DEPOSIT, FIXTURE_PRODUCTS, FIXTURE_STORE_NAME, findCategory, findProduct, imageUrl, type FixtureProduct } from '../fixtures';
+import type { FicheCardRow, ShowcaseRow } from '@/lib/shop/catalogue';
+import type { PublicTestimonial } from '@/server/services/catalog.queries';
+import { FIXTURE_CATEGORIES, FIXTURE_DEPOSIT, FIXTURE_PRODUCTS, FIXTURE_STORE_NAME, FIXTURE_TESTIMONIALS, findCategory, findProduct, imageUrl, type FixtureProduct } from '../fixtures';
 
-export type { FocusProduct, LegalIdentity, PublicDelivery, PublicSettings };
+export type { FocusProduct, LegalIdentity, PublicDelivery, PublicSettings, PublicTestimonial };
 
 const toShop = (product: FixtureProduct, now: Date): ShopProduct => {
   const category = findCategory(product.categorySlug);
@@ -131,4 +133,33 @@ export async function listSitemapEntries() {
 
 export async function getCategoryAccents(): Promise<string[]> {
   return FIXTURE_CATEGORIES.map((category) => category.accentColor);
+}
+
+const toFicheCard = (product: FixtureProduct): FicheCardRow => ({
+  id: product.id,
+  slug: product.slug,
+  name: product.name,
+  price: product.price,
+  salePrice: product.salePrice,
+  stock: product.stock,
+  characteristics: product.characteristics,
+  image: { url: imageUrl(product.slug, 0), alt: product.name },
+});
+
+export async function getShowcaseRows(): Promise<ShowcaseRow[]> {
+  return FIXTURE_PRODUCTS.map((product) => {
+    const category = findCategory(product.categorySlug);
+    return { ...toFicheCard(product), category: category ? { id: category.id, name: category.name, slug: category.slug, description: category.description, position: category.position } : null };
+  });
+}
+
+export async function getProductsBySlugs(slugs: readonly string[]): Promise<FicheCardRow[]> {
+  return slugs.flatMap((slug) => {
+    const product = findProduct(slug);
+    return product ? [toFicheCard(product)] : [];
+  });
+}
+
+export async function getPublishedTestimonials(): Promise<PublicTestimonial[]> {
+  return FIXTURE_TESTIMONIALS;
 }

@@ -13,6 +13,9 @@ export const hasPromotion = (product: Priced): boolean => product.salePrice !== 
 /** RM-02 : le client paie le prix promotionnel s'il existe (et reste inférieur au prix normal), sinon le prix. */
 export const effectivePrice = (product: Priced): number => (hasPromotion(product) ? (product.salePrice as number) : product.price);
 
+/** Économie réalisée avec le prix promotionnel, en FCFA (0 sans promotion) : « Économie : 500 FCFA » sur les offres. */
+export const savingAmount = (product: Priced): number => (hasPromotion(product) ? product.price - (product.salePrice as number) : 0);
+
 export function discountPercent(product: Priced): number | null {
   if (!hasPromotion(product)) return null;
   return Math.round((1 - (product.salePrice as number) / product.price) * 100);

@@ -6,12 +6,14 @@
  *   ADMIN_NAME (ou SEED_ADMIN_NAME), SEED_STORE_NAME, SEED_SELLER_WHATSAPP   facultatifs
  *   SEED_CONTACT_EMAIL, SEED_INSTAGRAM_URL, SEED_TIKTOK_URL, SEED_FACEBOOK_URL   facultatifs (landing, pied de page)
  *   SEED_DEMO=1             ajoute des produits de démonstration (refusé en production)
+ *   SEED_CATALOGUE=0        n'ajoute PAS le catalogue Meëra Kinks (3 catégories, 10 produits, photos chez Cloudinary : voir prisma/catalogue-seeder.ts)
  *
  * L'environnement fait foi : si le compte existe déjà avec un autre mot de passe, il est réaligné sur ADMIN_PASSWORD
  * et les sessions ouvertes sont fermées. Seul le hash bcrypt est enregistré en base.
  */
 import { PrismaClient, ZoneType } from '@prisma/client';
 import { readEnvAdminConfig, syncEnvAdmin } from '../src/server/auth/env-admin';
+import { seedCatalogue } from './catalogue-seeder';
 
 const prisma = new PrismaClient();
 
@@ -123,6 +125,8 @@ async function main() {
   const adminEmail = await seedAdmin();
   await seedSettings(adminEmail);
   await seedZones();
+  // Le catalogue Meëra Kinks (dossier produit v1.1) : crée ce qui manque, ne modifie aucun produit existant. SEED_CATALOGUE=0 pour l'ignorer.
+  if (process.env.SEED_CATALOGUE !== '0') await seedCatalogue(prisma, { sync: false, dryRun: false });
   if (process.env.SEED_DEMO === '1') await seedDemoProducts();
   console.info('Seed terminé.');
 }

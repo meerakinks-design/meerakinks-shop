@@ -142,7 +142,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
 
       <KpiTrends ariaLabel="Indicateurs de la période" items={kpis} labelFirst />
 
-      <div className="stat-grid">
+      <div className="rank-grid">
         <Ranking title="Provenance" rows={overview.sources} />
         <Ranking title="Pays" rows={overview.countries} />
         <Ranking title="Villes" rows={overview.cities} />
@@ -152,7 +152,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
         <Ranking title="Boutons les plus touchés" rows={overview.topClicks} />
       </div>
 
-      <section className="card stack" aria-label="Parcours d’achat">
+      <section className="card card-wide stack" aria-label="Parcours d’achat">
         <h2>Parcours d’achat</h2>
         <ol className="plain-list funnel">
           {overview.funnel.map((step) => (
@@ -166,7 +166,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
         <p className="help-text">Visiteurs distincts par étape. Aucun montant ni lien avec une commande ou un client.</p>
       </section>
 
-      <section className="card stack" aria-label="Derniers visiteurs">
+      <section className="card card-wide stack" aria-label="Derniers visiteurs">
         <h2>Derniers visiteurs</h2>
         {overview.recent.length === 0 ? (
           <p className="help-text">Aucun visiteur pour l’instant.</p>
@@ -189,14 +189,14 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
               <tbody>
                 {overview.recent.map((visitor) => (
                   <tr key={visitor.id}>
-                    <td>{formatAbidjanDateTime(visitor.lastSeenAt)}</td>
-                    <td>{visitor.place}</td>
-                    <td>{visitor.source}</td>
-                    <td>
+                    <td data-label="Dernière activité">{formatAbidjanDateTime(visitor.lastSeenAt)}</td>
+                    <td data-label="Zone">{visitor.place}</td>
+                    <td data-label="Provenance">{visitor.source}</td>
+                    <td data-label="Appareil">
                       {visitor.device} · {visitor.browser}
                     </td>
-                    <td>{formatDuration(visitor.durationSeconds)}</td>
-                    <td>{visitor.eventCount}</td>
+                    <td data-label="Durée">{formatDuration(visitor.durationSeconds)}</td>
+                    <td data-label="Actions">{visitor.eventCount}</td>
                     <td>
                       <Link href={`/admin/analytics?visiteur=${encodeURIComponent(visitor.id)}`}>Voir le parcours</Link>
                     </td>

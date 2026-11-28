@@ -1,31 +1,30 @@
 'use client';
 
 import { gsap } from 'gsap';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { LOADER_PRODUCTS } from '@/content/loader';
 import { INTRO_SEEN_KEY, prefersReducedMotion } from '@/lib/shop/motion';
 
 /**
  * Loader d'entrée vers la landing (référence « vrai_loader »). Une seule fois par session, sur l'accueil :
  *  1. quatre cercles concentriques (marron, jaune-orangé, orange, beige) s'ouvrent depuis le centre ;
- *  2. les « objets » de la marque — la tête aux deux puffs et des pastilles — apparaissent, flottent, puis s'envolent ;
+ *  2. les cinq soins de la gamme, chacun posé sur une tache de couleur (WebP détourés, /loader/*.webp), apparaissent, flottent, puis s'envolent ;
  *  3. le logo de la marque ferme la séquence ; le rideau se retire et la landing est là.
  * Le contenu de la page est dans le HTML depuis le début (référencement, accessibilité) : le loader n'est qu'un calque.
  * Aucun loader si l'utilisateur demande moins de mouvement, ni sur les autres pages, ni au retour dans la session.
  */
 interface IntroLoaderProps {
   logoSrc: string;
-  iconSrc: string;
+  /** Conservé pour compatibilité : la tête aux deux puffs n'est plus un objet du loader (elle est déjà dans le logo). */
+  iconSrc?: string;
   storeName: string;
+  /** Adresses des cinq WebP détourés, dans l'ordre de ITEMS (par défaut : les fichiers locaux de /loader). */
+  productSrcs?: readonly string[];
 }
 
-const ITEMS = [
-  { kind: 'icon', x: '-24vw', y: '-27vh', rotation: -18, size: 'item-lg' },
-  { kind: 'disc-orange', x: '26vw', y: '-20vh', rotation: 12, size: 'item-md' },
-  { kind: 'disc-gold', x: '-27vw', y: '25vh', rotation: 10, size: 'item-md' },
-  { kind: 'disc-peach', x: '21vw', y: '24vh', rotation: -14, size: 'item-lg' },
-] as const;
+const ITEMS = LOADER_PRODUCTS;
 
-export function IntroLoader({ logoSrc, iconSrc, storeName }: IntroLoaderProps) {
+export function IntroLoader({ logoSrc, storeName, productSrcs }: IntroLoaderProps) {
   const root = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
 
@@ -119,11 +118,11 @@ export function IntroLoader({ logoSrc, iconSrc, storeName }: IntroLoaderProps) {
       <div className="intro-revealer intro-revealer-4" />
       <div className="intro-items" aria-hidden="true">
         {ITEMS.map((item, index) => (
-          <div key={index} className={`intro-item ${item.size}`}>
-            {item.kind === 'icon' && <img src={iconSrc} alt="" width={180} height={180} />}
-            {item.kind === 'disc-peach' && <span className="intro-disc is-peach" />}
-            {item.kind === 'disc-orange' && <span className="intro-disc is-orange" />}
-            {item.kind === 'disc-gold' && <span className="intro-disc is-gold" />}
+          <div key={item.name} className="intro-item">
+            <div className="intro-product" style={{ '--lift': item.lift, '--ratio': item.width / item.height } as CSSProperties}>
+              <span className={`intro-disc is-${item.tone}`} />
+              <img className="intro-product-img" src={productSrcs?.[index] ?? `/loader/${item.name}.webp`} alt={item.alt} width={item.width} height={item.height} decoding="async" />
+            </div>
           </div>
         ))}
       </div>

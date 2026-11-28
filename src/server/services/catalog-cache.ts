@@ -21,3 +21,8 @@ export function revalidateCatalog(options: { products?: MaybeSlug[]; categories?
 export function revalidateDelivery(): void {
   revalidatePath('/', 'layout');
 }
+
+/** Rafraîchit la landing (section Témoignages, avant la FAQ) après un ajout, une modification, un rangement ou une suppression. */
+export function revalidateTestimonials(): void {
+  revalidatePath(PUBLIC_ROUTES.home);
+}

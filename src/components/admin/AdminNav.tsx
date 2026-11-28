@@ -74,6 +74,12 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M12 3.2v2.1M12 18.7v2.1M3.2 12h2.1M18.7 12h2.1M5.8 5.8l1.5 1.5M16.7 16.7l1.5 1.5M18.2 5.8l-1.5 1.5M7.3 16.7l-1.5 1.5" />
     </svg>
   ),
+  testimonials: (
+    <svg {...ICON_PROPS}>
+      <path d="M4 5.5h16v10.5H9.5L5.5 19.5V16H4V5.5Z" />
+      <path d="M9 9.5h6M9 12.5h3.5" />
+    </svg>
+  ),
   categories: (
     <svg {...ICON_PROPS}>
       <path d="m12 3.5 8.5 4.6-8.5 4.6-8.5-4.6L12 3.5Z" />
@@ -90,6 +96,7 @@ const ITEMS = [
   { href: '/admin/clients', label: 'Clients', short: 'Clients', exact: false, icon: 'customers', ownerOnly: false, group: 'Ventes' },
   { href: '/admin/produits', label: 'Produits', short: 'Produits', exact: false, icon: 'products', ownerOnly: false, group: 'Catalogue' },
   { href: '/admin/categories', label: 'Catégories', short: 'Catégories', exact: false, icon: 'categories', ownerOnly: false, group: 'Catalogue' },
+  { href: '/admin/temoignages', label: 'Témoignages', short: 'Avis', exact: false, icon: 'testimonials', ownerOnly: false, group: 'Catalogue' },
   // Zones, frais, délais et paramètres : réglages de la boutique, réservés à la propriétaire.
   { href: '/admin/livraison', label: 'Livraison', short: 'Livraison', exact: false, icon: 'delivery', ownerOnly: true, group: 'Boutique' },
   { href: '/admin/parametres', label: 'Paramètres', short: 'Réglages', exact: false, icon: 'settings', ownerOnly: true, group: 'Boutique' },

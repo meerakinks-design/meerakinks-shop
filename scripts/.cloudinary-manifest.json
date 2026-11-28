@@ -136,5 +136,35 @@
     "publicId": "meera/public/products/velvet-2",
     "resourceType": "image",
     "updatedAt": "2026-11-27T06:50:32.751Z"
+  },
+  "loader/brume.webp": {
+    "hash": "fa0bd10970042a2a6c29e7def765f2bd6c9458b682077c68ea2e17a9c129319b",
+    "publicId": "meera/public/loader/brume",
+    "resourceType": "image",
+    "updatedAt": "2026-11-28T23:09:22.320Z"
+  },
+  "loader/elixir-wunter.webp": {
+    "hash": "510e944d6d80b3290128540139fc2f0982bf53a5fbba32fea6b989bf2f2de32f",
+    "publicId": "meera/public/loader/elixir-wunter",
+    "resourceType": "image",
+    "updatedAt": "2026-11-28T23:09:23.592Z"
+  },
+  "loader/mousse-kinky.webp": {
+    "hash": "6f637b2dee18ddeda6fdab91440a992420e175df5c3f111a6196eb7df3ca428a",
+    "publicId": "meera/public/loader/mousse-kinky",
+    "resourceType": "image",
+    "updatedAt": "2026-11-28T23:09:24.656Z"
+  },
+  "loader/slik.webp": {
+    "hash": "3e2c8b4d780ad2a8c1cc02fb2f6996ae50f0b8be863a1041b947692c8021479d",
+    "publicId": "meera/public/loader/slik",
+    "resourceType": "image",
+    "updatedAt": "2026-11-28T23:09:25.690Z"
+  },
+  "loader/velvet.webp": {
+    "hash": "0c9ddd4973881e322ee7f82751cc9b0fc8ac17d4761789beca1e03213fe62f93",
+    "publicId": "meera/public/loader/velvet",
+    "resourceType": "image",
+    "updatedAt": "2026-11-28T23:09:27.009Z"
   }
 }

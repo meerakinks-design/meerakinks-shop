@@ -16,10 +16,10 @@ const bundle = await build({
 });
 
 const ACCENTS = ['#f4a6c0', '#f2c94c', '#b69bd6', '#b7d36b'];
-const KINDS = ['jar', 'pump', 'dropper', 'tube', 'bottle'];
+const KINDS = ['jar', 'dropper', 'bottle'];
 const html = `<!doctype html><meta charset="utf-8"><style>
 body{margin:0;font:12px system-ui;color:#666}
-.stage{display:grid;grid-template-columns:repeat(5,200px);gap:0;padding:16px 8px}
+.stage{display:grid;grid-template-columns:repeat(3,200px);gap:0;padding:16px 8px}
 .light{background:radial-gradient(ellipse at 50% 30%,#f3ede4,#ddd2c2)}
 .dark{background:radial-gradient(ellipse at 50% 30%,#3a342f,#211e1b)}
 .cell{position:relative;height:200px}

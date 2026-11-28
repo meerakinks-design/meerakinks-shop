@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { CLOUDINARY_UPLOAD_FOLDER, UPLOAD_SETTINGS, type UploadKind } from '@/lib/constants/images';
+import { CLOUDINARY_UPLOAD_FOLDER, UPLOAD_RESOURCE_TYPES, UPLOAD_SETTINGS, type UploadKind } from '@/lib/constants/images';
 import { getServerEnv } from '@/lib/env';
 import { HttpError } from '@/server/http';
 import { logError } from '@/server/logger';
@@ -27,7 +27,8 @@ export function signCloudinaryParams(params: Record<string, string | number>, ap
 /**
  * Signature d'un envoi direct navigateur → Cloudinary. Le secret ne quitte jamais le serveur ;
  * le navigateur ne reçoit que la signature, valable une heure, pour ce dossier et ces formats.
- * `kind` : « image » (JPG, PNG, WebP, GIF, AVIF) ou « vidéo » (WebM, MP4, MOV) ; chaque type a son dossier et ses formats.
+ * `kind` : « image » (photos de produits), « testimonial » (captures d'écran de retours clients, dossier à part) ou « video »
+ * (WebM, MP4, MOV) ; chaque type a son dossier et ses formats.
  * On envoie directement à Cloudinary : une photo de téléphone dépasse la limite de 4,5 Mo
  * du corps d'une requête sur Vercel.
  */
@@ -42,7 +43,7 @@ export function createUploadSignature(nowMs: number = Date.now(), kind: UploadKi
     timestamp,
     folder,
     allowedFormats,
-    resourceType: kind,
+    resourceType: UPLOAD_RESOURCE_TYPES[kind],
     signature,
   };
 }
@@ -51,7 +52,7 @@ export function createUploadSignature(nowMs: number = Date.now(), kind: UploadKi
  * Une image n'est acceptée que si elle vient de NOTRE compte Cloudinary et de NOTRE dossier :
  * sans cette vérification, un client pourrait enregistrer n'importe quelle URL externe comme photo.
  */
-export function isOwnCloudinaryImage(image: { url: string; publicId: string }, cloudName: string): boolean {
+export function isOwnCloudinaryImage(image: { url: string; publicId: string }, cloudName: string, folder: string = CLOUDINARY_UPLOAD_FOLDER): boolean {
   let parsed: URL;
   try {
     parsed = new URL(image.url);
@@ -61,7 +62,7 @@ export function isOwnCloudinaryImage(image: { url: string; publicId: string }, c
   if (parsed.protocol !== 'https:' || parsed.search !== '' || parsed.hash !== '') return false;
   if (!parsed.pathname.startsWith(`/${cloudName}/image/upload/`)) return false;
   if (parsed.hostname !== 'res.cloudinary.com') return false;
-  if (!image.publicId.startsWith(`${CLOUDINARY_UPLOAD_FOLDER}/`) || image.publicId.includes('..')) return false;
+  if (!image.publicId.startsWith(`${folder}/`) || image.publicId.includes('..')) return false;
   return parsed.pathname.includes(`/${image.publicId}.`) || parsed.pathname.endsWith(`/${image.publicId}`);
 }
 

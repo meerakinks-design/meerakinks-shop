@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { INSTAGRAM_POSTS, MAX_INSTAGRAM_POSTS, MIN_INSTAGRAM_POSTS } from '@/content/instagram';
 import { faqItems } from '@/content/faq';
+import { TestimonialsSlider, type TestimonialSlide } from '@/components/shop/TestimonialsSlider';
 import type { DelaySummary, DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { LANDING } from '@/content/landing';
 import { REVIEWS } from '@/content/avis';
@@ -289,6 +290,24 @@ export function Instagram({ settings }: { settings: PublicSettings }) {
           </p>
         )}
       </div>
+    </section>
+  );
+}
+
+/**
+ * Retours de clientes, juste avant la FAQ : leurs captures d'écran en slide (défilement automatique, flèches aux deux extrémités).
+ * Rien n'est affiché tant que la vendeuse n'a publié aucune capture (onglet Témoignages du back-office).
+ */
+export function Testimonials({ items }: { items: readonly TestimonialSlide[] }) {
+  if (items.length === 0) return null;
+  const copy = LANDING.testimonials;
+  return (
+    <section id="temoignages" className="section testimonials" aria-labelledby="temoignages-title">
+      <div className="container">
+        <Spaghetti as="h2" id="temoignages-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
+        <p className="lead">{copy.text}</p>
+      </div>
+      <TestimonialsSlider items={items} labels={{ region: copy.region, previous: copy.previous, next: copy.next, pause: copy.pause, play: copy.play, slide: copy.slide }} />
     </section>
   );
 }

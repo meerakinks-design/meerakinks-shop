@@ -66,17 +66,20 @@ describe('footer', () => {
   it('en trois parties : logo, signature et liens en haut · jeu pleine largeur au milieu · filigrane en texte et crédit en bas', () => {
     const html = renderToString(<Footer settings={settings()} showCollections accents={[]} />);
     const text = plain(html);
-    // Partie 1 : signature, informations (à propos, crédits, légal) puis navigation.
+    // Partie 1 : signature, navigation PUIS informations (à propos, crédits, légal).
     expect(text).toContain('Embrassez vos kinks !');
     for (const label of ['À propos', 'Crédits', 'Mentions légales', 'Conditions générales d’utilisation', 'Gérer mes cookies']) expect(text).toContain(label);
-    expect(html.indexOf('footer-brand')).toBeLessThan(html.indexOf('footer-col-info'));
-    expect(html.indexOf('footer-col-info')).toBeLessThan(html.indexOf('footer-col-nav'));
+    expect(html.indexOf('footer-brand')).toBeLessThan(html.indexOf('footer-col-nav'));
+    expect(html.indexOf('footer-col-nav')).toBeLessThan(html.indexOf('footer-col-info'));
     // Partie 2 : le jeu, entre le haut du pied de page et le filigrane.
-    expect(html.indexOf('footer-col-nav')).toBeLessThan(html.indexOf('footer-game'));
+    expect(html.indexOf('footer-col-info')).toBeLessThan(html.indexOf('footer-game'));
     expect(html.indexOf('footer-game')).toBeLessThan(html.indexOf('footer-watermark'));
     // Partie 3 : le nom de la marque est ÉCRIT (aucun logo en filigrane), décoratif ; le crédit est un lien.
     expect(html).toMatch(/<p class="footer-watermark" aria-hidden="true">MEËRA KINKS<\/p>/);
-    expect(html.match(/logo-meera-kinks-beige/g)).toHaveLength(1); // un seul logo : en haut à gauche, jamais en filigrane
+    // un seul logo, en haut à gauche, jamais en filigrane : le MÊME fichier que l'en-tête (logo-meera-kinks.png), pas la variante beige
+    expect(html.match(/logo-meera-kinks/g)).toHaveLength(1);
+    expect(html).toContain('logo-meera-kinks.png');
+    expect(html).not.toContain('logo-meera-kinks-beige');
     expect(text).toContain('Créé par');
     expect(html).toContain('href="https://akatech.vercel.app/"');
     expect(html).toContain('credit-reveal');

@@ -10,15 +10,23 @@ export const ALLOWED_VIDEO_TYPES = ['video/webm', 'video/mp4', 'video/quicktime'
 // Tout ce qui est envoyé depuis le back-office part chez Cloudinary, jamais sur le disque du serveur.
 export const CLOUDINARY_UPLOAD_FOLDER = 'boutique/products';
 export const CLOUDINARY_VIDEO_FOLDER = 'boutique/videos';
+// Captures d'écran de retours clients (onglet « Témoignages » du back-office) : un dossier à part, jamais mélangé aux photos de produits.
+export const CLOUDINARY_TESTIMONIAL_FOLDER = 'boutique/testimonials';
+export const MAX_TESTIMONIALS = 30;
 // Formats vérifiés PAR CLOUDINARY sur le contenu réel du fichier (et non sur l'extension ou le type annoncé par le navigateur).
 // SVG volontairement absent : un SVG peut embarquer du script, il n'est jamais accepté depuis le back-office.
 export const CLOUDINARY_ALLOWED_FORMATS = 'jpg,jpeg,png,webp,gif,avif';
 export const CLOUDINARY_ALLOWED_VIDEO_FORMATS = 'webm,mp4,mov';
 
-export const UPLOAD_KINDS = ['image', 'video'] as const;
+export const UPLOAD_KINDS = ['image', 'video', 'testimonial'] as const;
 export type UploadKind = (typeof UPLOAD_KINDS)[number];
 
 export const UPLOAD_SETTINGS: Record<UploadKind, { folder: string; allowedFormats: string }> = {
   image: { folder: CLOUDINARY_UPLOAD_FOLDER, allowedFormats: CLOUDINARY_ALLOWED_FORMATS },
   video: { folder: CLOUDINARY_VIDEO_FOLDER, allowedFormats: CLOUDINARY_ALLOWED_VIDEO_FORMATS },
+  testimonial: { folder: CLOUDINARY_TESTIMONIAL_FOLDER, allowedFormats: CLOUDINARY_ALLOWED_FORMATS },
 };
+
+/** Adresse d'envoi chez Cloudinary (/image/upload ou /video/upload) selon le type de média signé. */
+export type CloudinaryResourceType = 'image' | 'video';
+export const UPLOAD_RESOURCE_TYPES: Record<UploadKind, CloudinaryResourceType> = { image: 'image', video: 'video', testimonial: 'image' };

@@ -24,7 +24,7 @@ describe('réseaux de la marque', () => {
 
   it('pied de page : les quatre icônes sont sous le logo, dans la zone de marque', () => {
     const html = renderToStaticMarkup(<Footer settings={all} showCollections={false} />);
-    const brand = html.slice(html.indexOf('class="footer-brand"'), html.indexOf('footer-col-info'));
+    const brand = html.slice(html.indexOf('class="footer-brand"'), html.indexOf('footer-col-nav'));
     expect(brand).toContain('class="footer-icons"');
     for (const label of ['WhatsApp', 'Instagram', 'TikTok', 'Facebook']) expect(brand).toContain(`aria-label="${label}"`);
     expect(brand.indexOf('<img')).toBeLessThan(brand.indexOf('footer-icons'));

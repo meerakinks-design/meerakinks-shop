@@ -1,5 +1,6 @@
-// Fonctions pures autour du catalogue Meëra Kinks (src/content/catalogue.ts) : prix des offres, composition, précautions,
-// lignes à enregistrer en base, cartes de la vitrine. Aucune lecture de base ni de fichier : tout se teste sans serveur.
+// Fonctions pures autour du catalogue Meëra Kinks (src/content/catalogue.ts) : prix des offres, composition, lignes à enregistrer en
+// base (seed), cartes de la vitrine. Le catalogue (fichier) est la SOURCE DU SEED ; une fois en base, ce sont les champs du back-office
+// (onglet Produits) qui font foi. Aucune lecture de base ni de fichier ici : tout se teste sans serveur.
 
 import {
   BUNDLES,
@@ -17,6 +18,7 @@ import {
   type Gamme,
   type GammeKey,
 } from '@/content/catalogue';
+import { parseSheet } from '@/lib/shop/product-sheet';
 
 // ---------------------------------------------------------------------------
 // Recherche
@@ -71,19 +73,6 @@ export function bundlePricing(bundle: CatalogueBundle): BundlePricing {
   return { regular, price: bundle.price, saving: regular - bundle.price };
 }
 
-/** Prix tels que la fiche les affiche : un soin seul n'a qu'un prix ; une offre a un ancien prix (à barrer), le prix réel et l'économie. */
-export interface DisplayPricing {
-  price: number;
-  regular: number | null;
-  saving: number;
-}
-
-export function displayPricing(entry: CatalogueEntry): DisplayPricing {
-  if (isProduct(entry)) return { price: entry.price, regular: null, saving: 0 };
-  const { regular, price, saving } = bundlePricing(entry);
-  return { price, regular, saving };
-}
-
 // ---------------------------------------------------------------------------
 // Libellés
 // ---------------------------------------------------------------------------
@@ -98,34 +87,6 @@ export const imagePath = (image: CatalogueImage): string => `${CATALOGUE_IMAGE_D
 export const imagePublicId = (image: CatalogueImage): string => `boutique/products/${image.file.replace(/\.[a-z0-9]+$/i, '')}`;
 
 const sizeOf = (product: CatalogueProduct): string => `${product.name} (${product.size})`;
-
-// ---------------------------------------------------------------------------
-// Précautions : la matrice du dossier (« Précautions selon nos produits ») se lit dans le texte des précautions
-// ---------------------------------------------------------------------------
-
-export interface PrecautionFlags {
-  wristTest: boolean;
-  doNotSwallow: boolean;
-  heatShelter: boolean;
-  lightShelter: boolean;
-}
-
-export const PRECAUTION_COLUMNS: ReadonlyArray<{ key: keyof PrecautionFlags; label: string }> = [
-  { key: 'wristTest', label: 'Test au poignet' },
-  { key: 'doNotSwallow', label: 'Ne pas avaler' },
-  { key: 'heatShelter', label: 'Abri de la chaleur' },
-  { key: 'lightShelter', label: 'Abri de la lumière' },
-];
-
-export function precautionFlags(product: CatalogueProduct): PrecautionFlags {
-  const text = product.precautions.join(' ');
-  return {
-    wristTest: /test sur le poignet/i.test(text),
-    doNotSwallow: /ne pas avaler/i.test(text),
-    heatShelter: /abri de la chaleur/i.test(text),
-    lightShelter: /lumière/i.test(text),
-  };
-}
 
 // ---------------------------------------------------------------------------
 // Ce qui part en base (npm run db:seed:catalogue)
@@ -149,30 +110,40 @@ export interface CatalogueSeedRow {
   images: Array<{ file: string; alt: string; path: string; publicId: string }>;
 }
 
+/**
+ * Les « Caractéristiques » enregistrées en base, une par ligne, sous la forme « Libellé : valeur » : c'est ce que la vendeuse
+ * voit et modifie dans l'onglet Produits, et ce que la fiche lit (src/lib/shop/product-sheet.ts). Une ligne tient dans 600 caractères.
+ */
 export function buildCharacteristics(entry: CatalogueEntry): string[] {
+  const fabrication = `Fabrication : ${COMMON.madeIn} · ${COMMON.contactEmail}`;
+  const conservation = `Conservation : PAO : ${COMMON.shelfLife}.`;
   if (isProduct(entry)) {
     return [
+      `Sous-titre : ${entry.kind}`,
       `Contenance : ${entry.size}`,
       `Type : ${entry.productType}`,
       `Bienfaits : ${entry.benefits}`,
       `Gamme : ${GAMMES[entry.gamme].label} · ${GAMMES[entry.gamme].need}`,
-      `Conservation : PAO ${COMMON.shelfLife}`,
-      `Fabrication : ${COMMON.madeIn}`,
+      `Précautions : ${entry.precautions.join(' ')}`,
+      `Ingrédients (INCI) : ${entry.inci.join(', ')}.`,
+      conservation,
+      fabrication,
     ];
   }
-  const contents = componentsOf(entry).map(sizeOf).join(' + ');
   return [
+    `Sous-titre : ${entry.kind}`,
     `Besoin : ${entry.need}`,
-    `Contenu : ${contents}`,
+    `Contenu : ${componentsOf(entry).map(sizeOf).join(' + ')}`,
     entry.gamme ? `Gamme : ${GAMMES[entry.gamme].label} · ${GAMMES[entry.gamme].need}` : 'Couleurs : jaune, orange et marron',
-    `Fabrication : ${COMMON.madeIn}`,
+    conservation,
+    fabrication,
   ];
 }
 
-/** Mode d'emploi à plat (« 1. … 2. … ») pour le champ « conseils d'utilisation » de la base. Une offre n'en a pas : chaque soin a le sien. */
+/** Mode d'emploi pour le champ « Mode d'utilisation » : une étape par ligne (la fiche les numérote). Une offre n'en a pas : chaque soin a le sien. */
 export function buildUsageAdvice(entry: CatalogueEntry): string | null {
   if (!isProduct(entry)) return null;
-  return entry.usage.map((step, index) => `${index + 1}. ${step}`).join(' ');
+  return entry.usage.join('\n');
 }
 
 export function toSeedRow(entry: CatalogueEntry): CatalogueSeedRow {
@@ -230,49 +201,90 @@ export function canReplaceImages(existingPublicIds: readonly string[], row: Cata
 // Vitrine : les cartes de la boutique, groupées (chaque soin, puis les duos, puis la gamme complète)
 // ---------------------------------------------------------------------------
 
-export interface ShowcaseCardData {
+/** Ordre d'affichage voulu à l'installation (champ `sortOrder` du seed) : Fluffy Kinks en tête, puis les duos, puis la gamme complète. */
+export const SHOP_ORDER: readonly CatalogueEntry[] = [...CATALOGUE].sort((a, b) => a.sortOrder - b.sortOrder);
+
+/** Ce que la vitrine lit en base pour un produit publié : pas de stock, pas de variantes, pas d'ingrédients. */
+export interface FicheCardRow {
+  id: string;
   slug: string;
   name: string;
-  /** Sous-titre (étiquette) : « Shampoing ambunu & shikakai », « Mousse Kinky + Elixir Wunter »… */
-  kind: string;
-  /** Ligne discrète sous le sous-titre : la contenance d'un soin, « Offre duo · Lavage & pousse » pour une offre. */
-  meta: string;
-  /** Couleur du soin ou du duo (pastille) ; null pour la gamme complète. */
+  price: number;
+  salePrice: number | null;
+  /** Les « Caractéristiques » du back-office, une par ligne (voir product-sheet.ts). */
+  characteristics: readonly string[];
+  /** Première photo (Cloudinary), s'il y en a une. */
+  image: { url: string; alt: string } | null;
+  /** Stock suivi (null = non suivi, jamais épuisé). Absent = non suivi : sert au bouton « + » des cartes. */
+  stock?: number | null;
+}
+
+export interface ShowcaseRow extends FicheCardRow {
+  category: { id: string; name: string; slug: string; description: string | null; position: number } | null;
+}
+
+export interface ShowcaseCardData {
+  /** Identifiant en base : c'est lui que le panier, le devis et la commande utilisent (bouton « + » de la carte). */
+  id: string;
+  slug: string;
+  name: string;
+  /** Prix et prix promotionnel de la base : la carte affiche le prix réel (promotion comprise), à la place de la contenance. */
+  price: number;
+  salePrice: number | null;
+  /** Stock suivi (null = non suivi) : une carte épuisée n'a pas de bouton « + ». */
+  stock: number | null;
+  /** Sous-titre de l'étiquette ; null pour un produit ajouté sans ligne « Sous-titre ». */
+  kind: string | null;
+  /** Ligne discrète : la contenance d'un soin, « Offre duo · Lavage & pousse » pour une offre ; null si rien à dire. */
+  meta: string | null;
+  /** Couleur du soin ou du duo (pastille) ; null pour la gamme complète et les produits sans ligne « Gamme ». */
   gamme: GammeKey | null;
   isOffer: boolean;
-  /** Photo de la carte : la première de la fiche. Les autres défilent en slide sur la fiche. */
-  image: { src: string; alt: string };
+  image: { url: string; alt: string } | null;
 }
 
 export interface ShowcaseGroup {
-  key: CatalogueCategorySlug;
+  key: string;
   name: string;
-  description: string;
+  description: string | null;
   cards: ShowcaseCardData[];
 }
 
-export function toShowcaseCard(entry: CatalogueEntry): ShowcaseCardData {
-  const [first] = entry.images;
-  const image = { src: imagePath(first), alt: first.alt };
-  if (isProduct(entry)) return { slug: entry.slug, name: entry.name, kind: entry.kind, meta: entry.size, gamme: entry.gamme, isOffer: false, image };
-  const meta = entry.type === 'duo' ? `Offre duo · ${entry.need}` : `Offre · ${entry.contains.length} soins`;
-  return { slug: entry.slug, name: entry.name, kind: entry.kind, meta, gamme: entry.gamme, isOffer: true, image };
+export function toShowcaseCard(row: ShowcaseRow | FicheCardRow): ShowcaseCardData {
+  const sheet = parseSheet(row.characteristics, null);
+  const entry = findEntry(row.slug);
+  const isOffer = entry ? isBundle(entry) : row.salePrice !== null && row.salePrice < row.price;
+  let meta: string | null = sheet.size;
+  if (entry && isBundle(entry)) meta = entry.type === 'duo' ? `Offre duo · ${sheet.need ?? entry.need}` : `Offre · ${entry.contains.length} soins`;
+  else if (isOffer && sheet.need) meta = `Offre · ${sheet.need}`;
+  return { id: row.id, slug: row.slug, name: row.name, price: row.price, salePrice: row.salePrice, stock: row.stock ?? null, kind: sheet.kind ?? sheet.type, meta, gamme: sheet.gamme, isOffer, image: row.image };
 }
 
-/** Toute la boutique dans l'ordre d'affichage (champ `sortOrder`) : Fluffy Kinks en tête, puis les duos, puis la gamme complète. */
-export const SHOP_ORDER: readonly CatalogueEntry[] = [...CATALOGUE].sort((a, b) => a.sortOrder - b.sortOrder);
+/**
+ * Regroupe les produits par catégorie, dans l'ordre des catégories (nos soins, nos duos, la gamme complète), puis dans l'ordre reçu
+ * (déjà trié par la base). Une catégorie sans produit n'a pas de groupe ; les produits sans catégorie forment un dernier groupe.
+ */
+export function groupShowcase(rows: readonly ShowcaseRow[], othersName = 'Autres soins'): ShowcaseGroup[] {
+  const groups = new Map<string, { position: number; group: ShowcaseGroup }>();
+  const others: ShowcaseCardData[] = [];
+  for (const row of rows) {
+    const card = toShowcaseCard(row);
+    if (!row.category) {
+      others.push(card);
+      continue;
+    }
+    const existing = groups.get(row.category.id);
+    if (existing) existing.group.cards.push(card);
+    else groups.set(row.category.id, { position: row.category.position, group: { key: row.category.slug, name: row.category.name, description: row.category.description, cards: [card] } });
+  }
+  const ordered = [...groups.values()].sort((a, b) => a.position - b.position).map((item) => item.group);
+  return others.length > 0 ? [...ordered, { key: 'autres', name: othersName, description: null, cards: others }] : ordered;
+}
 
-/** Les trois groupes de la boutique, dans l'ordre des catégories ; un groupe sans fiche n'existe pas. */
-export function showcaseGroups(entries: readonly CatalogueEntry[] = SHOP_ORDER): ShowcaseGroup[] {
-  return [...CATALOGUE_CATEGORIES]
-    .sort((a, b) => a.position - b.position)
-    .map((category) => ({
-      key: category.slug,
-      name: category.name,
-      description: category.description,
-      cards: entries.filter((entry) => entry.category === category.slug).map(toShowcaseCard),
-    }))
-    .filter((group) => group.cards.length > 0);
+/** Les offres à proposer sur la fiche d'un produit du catalogue : le duo de sa couleur et la gamme complète (soin) ; la gamme complète (duo) ; rien (gamme). */
+export function relatedOfferSlugs(entry: CatalogueEntry): string[] {
+  if (isProduct(entry)) return [duoOf(entry).slug, COMPLETE_RANGE_SLUG];
+  return entry.type === 'duo' ? [COMPLETE_RANGE_SLUG] : [];
 }
 
 export { BUNDLES, PRODUCTS };
