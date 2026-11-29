@@ -153,7 +153,13 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     metaDescription: 'Mousse Kinky : shampoing ambunu & shikakai Meëra Kinks, nettoyant et démêlant. 250 ml, fabriqué en Côte d’Ivoire.',
     images: [{ file: 'mousse-kinky-1.webp', alt: 'Flacon pompe de Mousse Kinky, shampoing ambunu et shikakai Meëra Kinks, 250 ml.' }],
     usage: ['Appliquer sur cheveux mouillés et masser le cuir chevelu.', 'Rincer à l’eau.'],
-    precautions: ['Usage externe.', 'Éviter le contact avec les yeux.'],
+    precautions: [
+      'Usage externe.',
+      'Ne pas avaler.',
+      'Éviter le contact avec les yeux.',
+      'Faire un test sur le poignet avant la première utilisation.',
+      'Conserver à l’abri de la chaleur et de la lumière.',
+    ],
     inci: [
       'Aqua', 'Decyl Glucoside', 'Acacia Concinna Fruit Powder', 'Ceratotheca Sesamoides Leaf Extract', 'Glycerin', 'Niacinamide', 'Panthenol',
       'Hydrolyzed Silk', 'Olea Europaea Fruit Oil', 'Parfum', 'Dehydroacetic Acid', 'Benzyl Alcohol', 'Lactic Acid', 'Xanthan Gum',
@@ -218,9 +224,10 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     usage: ['Bien mélanger avant usage.', 'Appliquer sur cheveux humides, section par section.', 'Coiffer comme d’habitude.', 'Ne pas rincer.'],
     precautions: [
       'Usage externe.',
+      'Ne pas avaler.',
       'Éviter le contact avec les yeux, rincer abondamment en cas de contact.',
       'Faire un test sur le poignet avant la première utilisation.',
-      'Conserver à l’abri de la chaleur.',
+      'Conserver à l’abri de la chaleur et de la lumière.',
     ],
     inci: [
       'Aqua', 'Ceratotheca Sesamoides Leaf Extract', 'Aloe Barbadensis Leaf Juice', 'Glycerin', 'Behentrimonium Methosulfate', 'Cetyl Alcohol', 'Butylene Glycol',
@@ -246,7 +253,14 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     metaDescription: 'Brume : spray capillaire hydratant Meëra Kinks pour l’hydratation, le rafraîchissement et la souplesse. 200 ml, fabriqué en Côte d’Ivoire.',
     images: [{ file: 'brume-1.webp', alt: 'Flacon spray de Brume, spray capillaire hydratant Meëra Kinks, 200 ml.' }],
     usage: ['Agiter avant usage.', 'Vaporiser section par section sur cheveux humides ou secs.', 'Démêler.', 'Ne pas rincer.'],
-    precautions: ['Usage externe.', 'Éviter le contact avec les yeux.', 'À ne pas rincer.'],
+    precautions: [
+      'Usage externe.',
+      'Ne pas avaler.',
+      'Éviter le contact avec les yeux.',
+      'À ne pas rincer.',
+      'Faire un test sur le poignet avant la première utilisation.',
+      'Conserver à l’abri de la chaleur et de la lumière.',
+    ],
     inci: [
       'Aqua', 'Ceratotheca Sesamoides Leaf Juice', 'Glycerin', 'Aloe Barbadensis Leaf Juice', 'Panthenol', 'Hydrolyzed Silk', 'Parfum', 'Lactic Acid',
       'Dehydroacetic Acid', 'Benzyl Alcohol', 'Xanthan Gum',
@@ -317,8 +331,10 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     ],
     precautions: [
       'Usage externe.',
+      'Ne pas avaler.',
       'Éviter le contact avec les yeux, rincer abondamment en cas de contact.',
       'Faire un test sur le poignet avant la première utilisation.',
+      'Conserver à l’abri de la chaleur et de la lumière.',
     ],
     inci: [
       'Aqua', 'Hibiscus Sabdariffa Flower Extract', 'Aloe Barbadensis Leaf Juice', 'Glycerin', 'Behentrimonium Methosulfate', 'Cetyl Alcohol', 'Butylene Glycol',

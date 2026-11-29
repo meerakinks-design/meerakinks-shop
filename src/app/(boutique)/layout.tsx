@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { SEO } from '@/content/seo';
+import { LANDING } from '@/content/landing';
 import { LOADER_PRODUCTS } from '@/content/loader';
 import { SHOWCASE_ENABLED } from '@/content/vitrine';
 import { CartModal } from '@/components/shop/CartModal';
@@ -13,12 +14,16 @@ import { Header } from '@/components/shop/Header';
 import { IntroLoader } from '@/components/shop/IntroLoader';
 import { MenuModal } from '@/components/shop/MenuModal';
 import { PageTransition } from '@/components/shop/PageTransition';
+import { TranslateRuntime } from '@/components/shop/TranslateRuntime';
+import { WhatsAppFab } from '@/components/shop/WhatsAppFab';
 import { ConfirmationModal } from '@/components/shop/ConfirmationModal';
 import { ModalRouteSync } from '@/components/shop/ModalRouteSync';
 import { cld } from '@/lib/cloudinary-static';
 import { CHECKOUT_ENABLED, HOME_ANALYTICS_ENABLED } from '@/lib/constants/features';
 import { hasContactSection } from '@/lib/shop/contact';
-import { buildSocialLinks } from '@/lib/shop/socials';
+import { buildContactLinks } from '@/lib/shop/socials';
+import { fill } from '@/lib/shop/template';
+import { whatsappLink } from '@/lib/shop/whatsapp';
 import { getCategoryAccents, getPublicDelivery, getPublicSettings, getPublicZones, hasCollections } from '@/server/services/catalog.queries';
 import '@/styles/shop.css';
 import '@/styles/smash.css';
@@ -29,6 +34,7 @@ import '@/styles/fiche.css';
 import '@/styles/testimonials.css';
 import '@/styles/stage.css';
 import '@/styles/titles.css';
+import '@/styles/reading.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPublicSettings();
@@ -46,7 +52,10 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   // Vitrine photo active : il n'y a pas de section « Collections » sur la landing, donc pas de lien vers elle.
   const showCollections = SHOWCASE_ENABLED ? false : hasCollectionsInDb;
   const showContact = hasContactSection(settings);
-  const socials = buildSocialLinks(settings);
+  // Menu et pied de page : la même liste d'icônes (réseaux, puis e-mail).
+  const socials = buildContactLinks(settings);
+  // Assistance client : WhatsApp (bouton flottant en bas à droite), message prérempli.
+  const assistanceLink = whatsappLink(settings.whatsappNumber, fill(LANDING.contact.whatsappMessage, { storeName: settings.storeName }));
 
   return (
     <CartProvider>
@@ -60,6 +69,9 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         {children}
       </main>
       <Footer settings={settings} showCollections={showCollections} accents={accents} />
+      <WhatsAppFab href={assistanceLink} />
+      {/* Google Traduction : ne charge rien tant que la visiteuse reste en français (choix de langue dans le menu). */}
+      <TranslateRuntime />
       {/* Les modals (menu, panier, commande, confirmation) vivent dans le layout, entrent par la droite et partagent le même mécanisme. */}
       <MenuModal storeName={settings.storeName} showCollections={showCollections} showContact={showContact} socials={socials} />
       <CartModal depositAmount={settings.depositAmount} storeName={settings.storeName} />

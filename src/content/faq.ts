@@ -23,7 +23,7 @@ export function faqItems(depositAmount: number, storeName = 'Meëra Kinks', dela
     },
     {
       question: 'Quels sont les moyens de paiement ?',
-      answer: `À Abidjan, un acompte de ${deposit} est demandé pour confirmer la commande. Le solde est réglé à la livraison. Hors d’Abidjan et à l’international, le paiement intégral est requis avant expédition. Le paiement s’effectue par Wave au numéro communiqué par la vendeuse après confirmation.`,
+      answer: `À Abidjan, un acompte de ${deposit} est demandé pour confirmer la commande. Le solde est réglé à la livraison. Hors d’Abidjan et à l’international, le paiement intégral est requis avant expédition. Le paiement s’effectue par Wave au numéro communiqué par notre équipe après confirmation.`,
     },
     {
       question: 'Pourquoi dois-je verser un acompte à Abidjan ?',
@@ -37,7 +37,7 @@ export function faqItems(depositAmount: number, storeName = 'Meëra Kinks', dela
     {
       question: 'Quels sont les frais de livraison ?',
       answer:
-        'Les frais exacts dépendent de votre destination. Ils vous sont communiqués par la vendeuse après réception de votre commande. Pour les commandes hors d’Abidjan et à l’international, les frais d’expédition sont inclus dans le montant à régler avant l’envoi.',
+        'Les frais exacts dépendent de votre destination. Ils vous sont communiqués par notre équipe après réception de votre commande. Pour les commandes hors d’Abidjan et à l’international, les frais d’expédition sont inclus dans le montant à régler avant l’envoi.',
     },
     {
       question: 'Quels sont les délais de livraison ?',
@@ -47,7 +47,7 @@ export function faqItems(depositAmount: number, storeName = 'Meëra Kinks', dela
     {
       question: 'Puis-je modifier ou annuler ma commande ?',
       answer:
-        'Contactez rapidement notre équipe sur WhatsApp en indiquant votre référence de commande. La possibilité de modification ou d’annulation dépend de l’état de préparation de la commande. Les modalités de remboursement doivent être confirmées par la vendeuse.',
+        'Contactez rapidement notre équipe sur WhatsApp en indiquant votre référence de commande. La possibilité de modification ou d’annulation dépend de l’état de préparation de la commande. Les modalités de remboursement doivent être confirmées par notre équipe.',
     },
     {
       question: `Comment contacter ${storeName} ?`,

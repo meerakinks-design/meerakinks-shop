@@ -96,26 +96,23 @@ describe('catalogue : conformité au dossier produit v1.1', () => {
   it('reprend le nombre d’étapes, de précautions et d’ingrédients de chaque fiche', () => {
     const counts = Object.fromEntries(PRODUCTS.map((p) => [p.name, [p.usage.length, p.precautions.length, p.inci.length]]));
     expect(counts).toEqual({
-      'Mousse Kinky': [2, 2, 14],
+      'Mousse Kinky': [2, 5, 14],
       'Elixir Wunter': [5, 5, 14],
-      SLIK: [4, 4, 16],
-      Brume: [4, 3, 11],
+      SLIK: [4, 5, 16],
+      Brume: [4, 6, 11],
       'Fluffy Kinks': [4, 5, 10],
-      Velvet: [3, 3, 16],
+      Velvet: [3, 5, 16],
     });
     expect(byName('Mousse Kinky').inci[0]).toBe('Aqua');
     expect(byName('Elixir Wunter').inci[0]).toBe('Simmondsia Chinensis Seed Oil');
     expect(byName('Fluffy Kinks').inci.at(-1)).toBe('Parfum');
   });
 
-  it('retrouve la matrice « Précautions selon nos produits » (page 11 du dossier)', () => {
+  it('retrouve la matrice « Précautions selon nos produits » : toutes les cases sont cochées pour les six soins', () => {
     const flags = (name: string) => Object.values(precautionFlags(byName(name).precautions));
-    expect(flags('Mousse Kinky')).toEqual([false, false, false, false]);
-    expect(flags('Elixir Wunter')).toEqual([true, true, true, true]);
-    expect(flags('SLIK')).toEqual([true, false, true, false]);
-    expect(flags('Brume')).toEqual([false, false, false, false]);
-    expect(flags('Fluffy Kinks')).toEqual([true, true, true, true]);
-    expect(flags('Velvet')).toEqual([true, false, false, false]);
+    for (const name of ['Mousse Kinky', 'Elixir Wunter', 'SLIK', 'Brume', 'Fluffy Kinks', 'Velvet']) {
+      expect(flags(name), name).toEqual([true, true, true, true]);
+    }
   });
 
   it('applique la précaution commune (usage externe, yeux) aux six produits', () => {

@@ -115,6 +115,31 @@ html.is-intro { overflow: hidden; }
 .menu-socials { list-style: none; margin: auto 0 0; padding: 1.5rem 0 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .menu-social { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; border: 2px solid var(--color-brown); border-radius: 50%; color: var(--color-brown); text-decoration: none; }
 .menu-social:hover { background: var(--color-brown); color: var(--color-beige); }
+/* Langue (Google Traduction) : juste au-dessus des icônes, tous deux collés au bas du panneau. */
+.menu-lang { display: grid; gap: var(--space-2); margin: auto 0 0; padding: 1.5rem 0 0; }
+.menu-lang + .menu-socials { margin-top: 0; }
+.menu-lang-label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
+.menu-lang-select { width: 100%; min-height: 3.25rem; padding: 0 1rem; border: 2px solid var(--color-brown); border-radius: 12px; background: var(--color-beige); color: var(--color-brown); font: inherit; font-size: 1.125rem; font-weight: 700; cursor: pointer; }
+.menu-lang-select:focus-visible { outline: 3px solid var(--color-orange); outline-offset: 2px; }
+@media (min-width: 700px) { .menu-lang-select { max-width: 18rem; } }
+
+/* Google Traduction : le widget reste caché (l'interface est le <select> du menu) et on neutralise ce qu'il ajoute à la page :
+   bandeau « Traduit en… » (iframe), décalage du <body>, infobulle et surlignage au survol du texte traduit. */
+.gt-host { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body { top: 0 !important; }
+body > .skiptranslate, iframe.goog-te-banner-frame, .goog-te-banner-frame.skiptranslate, #goog-gt-tt, .goog-tooltip, .goog-te-balloon-frame { display: none !important; }
+.goog-text-highlight { background: none !important; box-shadow: none !important; }
+
+/* ---------- Assistance client : bouton WhatsApp flottant (bas à droite) ---------- */
+.wa-fab { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 36; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-width: 3.5rem; min-height: 3.5rem; padding: 0 0.9rem; border: 2px solid var(--color-brown); border-radius: 999px; background: var(--color-orange); color: var(--color-brown); font-weight: 800; letter-spacing: 0.01em; text-decoration: none; box-shadow: 0 0.6rem 1.5rem rgb(127 63 32 / 0.35); -webkit-tap-highlight-color: transparent; transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease; }
+.wa-fab:hover { background: var(--color-brown); color: var(--color-beige); transform: translateY(-2px); }
+.wa-fab:focus-visible { outline: 3px solid var(--color-brown); outline-offset: 3px; }
+.wa-fab-label { display: none; font-size: 1rem; }
+@media (min-width: 700px) { .wa-fab { right: 1.5rem; bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); padding: 0 1.25rem 0 1rem; } .wa-fab-label { display: inline; } }
+/* Fiche produit sur téléphone : la barre d'achat fixe passe sous le bouton, qui monte d'autant. */
+body:has(.sticky-buy.is-visible) .wa-fab { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 900px) { body:has(.sticky-buy.is-visible) .wa-fab { bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); } }
+@media (prefers-reduced-motion: reduce) { .wa-fab { transition: none; } .wa-fab:hover { transform: none; } }
 
 /* ---------- Héros ---------- */
 .hero { position: relative; padding-block: clamp(2.5rem, 8vw, 4rem) clamp(2rem, 6vw, 4rem); overflow: hidden; }
@@ -230,8 +255,8 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 /* Partie 1 : logo, signature, contact · navigation · informations */
 .footer-top { display: grid; gap: 2rem; padding-block: var(--space-8) var(--space-6); }
 .footer-brand { display: grid; justify-items: start; align-content: start; gap: var(--space-4); }
-/* Le logo de l'en-tête (orange et marron) sur une plaque beige : il se lit sur le fond marron du pied de page (les cheveux marron s'y fondraient). */
-.footer-logo { display: block; width: min(100%, 14.5rem); padding: 0.9rem 1.1rem 0.8rem; border-radius: var(--radius-blob); background: var(--color-beige); transform: rotate(-2deg); box-shadow: 0 0.9rem 1.8rem -1.1rem rgb(0 0 0 / 0.6); }
+/* Logo posé directement sur le fond marron, sans plaque ni teinte claire derrière : on utilise sa version beige (comme l'espace d'administration), car le logo orange et marron s'y fondrait. */
+.footer-logo { display: block; width: min(100%, 14.5rem); }
 .footer-logo img { display: block; width: 100%; height: auto; }
 .footer-signature { margin: 0; font-family: var(--font-brand); font-size: 2.25rem; line-height: 1; color: var(--color-peach); }
 .footer-icons { display: flex; flex-wrap: wrap; gap: var(--space-2); }

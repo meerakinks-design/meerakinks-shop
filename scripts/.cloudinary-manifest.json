@@ -166,5 +166,17 @@
     "publicId": "meera/public/loader/velvet",
     "resourceType": "image",
     "updatedAt": "2026-11-28T23:09:27.009Z"
+  },
+  "about/merveille.webp": {
+    "hash": "e9cef21802b59a10c519394797b3e0ce71ea369f943576dfbc7dc16d54f5ad61",
+    "publicId": "meera/public/about/merveille",
+    "resourceType": "image",
+    "updatedAt": "2026-11-29T11:25:42.563Z"
+  },
+  "about/mousse-kinky-sans-fond.webp": {
+    "hash": "818b77a06d48a27c278788528ec11f7a9a5c542e1f592d5fa009efae7a690770",
+    "publicId": "meera/public/about/mousse-kinky-sans-fond",
+    "resourceType": "image",
+    "updatedAt": "2026-11-29T11:25:47.040Z"
   }
 }

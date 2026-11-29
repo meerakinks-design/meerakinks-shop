@@ -68,13 +68,14 @@ describe('panier : une corbeille sur chaque produit', () => {
     expect(read('src/styles/shop.css')).not.toContain('.cart-remove');
   });
 
-  it('la corbeille garde une zone tactile de 44 px, et la barre de commande est sombre (réf. Bucks)', () => {
+  it('la corbeille garde une zone tactile de 44 px, et la barre de commande est en teinte claire, sans fond marron', () => {
     const css = read('src/styles/shop.css');
     const trash = css.split('\n').find((line) => line.startsWith('.cart-trash {')) ?? '';
     expect(trash).toContain('width: 2.75rem');
     expect(trash).toContain('height: 2.75rem');
     const bar = css.split('\n').find((line) => line.startsWith('.cart-checkout-bar {')) ?? '';
-    expect(bar).toContain('--color-brown-deep');
+    expect(bar).toContain('background: transparent');
+    expect(bar).not.toContain('--color-brown');
   });
 });
 

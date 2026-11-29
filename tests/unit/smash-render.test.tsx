@@ -76,10 +76,9 @@ describe('footer', () => {
     expect(html.indexOf('footer-game')).toBeLessThan(html.indexOf('footer-watermark'));
     // Partie 3 : le nom de la marque est ÉCRIT (aucun logo en filigrane), décoratif ; le crédit est un lien.
     expect(html).toMatch(/<p class="footer-watermark" aria-hidden="true">MEËRA KINKS<\/p>/);
-    // un seul logo, en haut à gauche, jamais en filigrane : le MÊME fichier que l'en-tête (logo-meera-kinks.png), pas la variante beige
+    // un seul logo, en haut à gauche, jamais en filigrane : la variante BEIGE, posée directement sur le fond marron (plus de plaque claire derrière)
     expect(html.match(/logo-meera-kinks/g)).toHaveLength(1);
-    expect(html).toContain('logo-meera-kinks.png');
-    expect(html).not.toContain('logo-meera-kinks-beige');
+    expect(html).toContain('logo-meera-kinks-beige.png');
     expect(text).toContain('Créé par');
     expect(html).toContain('href="https://akatech.vercel.app/"');
     expect(html).toContain('credit-reveal');

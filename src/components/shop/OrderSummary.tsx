@@ -37,7 +37,7 @@ export function OrderTotals({ subtotal, deliveryFee, total, upfrontAmount, zoneT
       </div>
       <div>
         <dt>{upfrontLabel(zoneType)}</dt>
-        <dd>{upfrontAmount === null ? 'montant confirmé par la vendeuse' : formatFcfa(upfrontAmount)}</dd>
+        <dd>{upfrontAmount === null ? 'montant confirmé par notre équipe' : formatFcfa(upfrontAmount)}</dd>
       </div>
     </dl>
   );

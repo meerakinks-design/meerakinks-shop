@@ -77,7 +77,7 @@ export function OrderConfirmation({
         <h2 id="order-next-title">Et maintenant ?</h2>
         {order.whatsappUrl ? (
           <>
-            <p>Envoyez votre commande à la vendeuse sur WhatsApp : le message est déjà rédigé, il ne reste qu’à l’envoyer.</p>
+            <p>Envoyez votre commande à notre équipe sur WhatsApp : le message est déjà rédigé, il ne reste qu’à l’envoyer.</p>
             <a className="btn btn-block" href={order.whatsappUrl} target="_blank" rel="noopener noreferrer">
               Envoyer ma commande sur WhatsApp
             </a>

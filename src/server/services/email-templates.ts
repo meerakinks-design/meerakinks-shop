@@ -95,7 +95,7 @@ export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent 
   const name = fullName(receipt);
   const contactLink = whatsappLink(receipt.customer.phone);
   const phone = formatPhoneDisplay(receipt.customer.phone);
-  const upfront = receipt.amounts.upfrontAmount === null ? 'montant confirmé par la vendeuse' : formatFcfa(receipt.amounts.upfrontAmount);
+  const upfront = receipt.amounts.upfrontAmount === null ? 'montant confirmé par notre équipe' : formatFcfa(receipt.amounts.upfrontAmount);
   const upfrontLabel = receipt.delivery.zoneType === 'ABIDJAN' ? 'Acompte pour confirmer' : 'À régler avant expédition';
   const steps = ORDER_NOTICE_CONFIRMATION_STEPS;
 

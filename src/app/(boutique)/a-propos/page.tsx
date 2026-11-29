@@ -2,45 +2,81 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import Spaghetti from '@/components/shop/Spaghetti';
 import { JsonLd } from '@/components/shop/JsonLd';
-import { LANDING } from '@/content/landing';
+import { ABOUT } from '@/content/about';
 import { SEO } from '@/content/seo';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { absoluteUrl } from '@/lib/shop/seo';
-import { fill } from '@/lib/shop/template';
 import { getPublicSettings } from '@/server/services/catalog.queries';
 
-// Page dédiée « À propos » (avant : modal « Notre histoire »). Le texte raconte la marque à partir de sa charte : il ne
-// prétend pas raconter l'histoire personnelle de la fondatrice, qui n'a pas été fournie (textes v1.0, §2.9).
+// Page dédiée « À propos » (avant : modal « Notre histoire »). Textes du PDF « Biographie » (src/content/about.ts), deux sections :
+// « La fondatrice » avec le portrait, puis « Biographie de la marque » avec le flacon Mousse Kinky détouré (juste sous le titre)
+// et le tableau couleur → besoin. Même largeur que la landing, voir src/styles/reading.css.
 export const revalidate = 3600;
 export const metadata: Metadata = { title: { absolute: SEO.about.title }, description: SEO.about.description, alternates: { canonical: PUBLIC_ROUTES.about } };
 
 export default async function AboutPage() {
   const settings = await getPublicSettings();
-  const copy = LANDING.story;
-  const vars = { storeName: settings.storeName };
+  const copy = ABOUT;
   const url = absoluteUrl(PUBLIC_ROUTES.about);
 
   return (
-    <article className="container section about-page page-narrow" aria-labelledby="about-title">
+    <article className="container reading-page about-page" aria-labelledby="about-title">
       <Spaghetti as="h1" id="about-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
-      {copy.intro.map((paragraph) => (
-        <p key={paragraph} className="lead">
-          {fill(paragraph, vars)}
-        </p>
-      ))}
 
-      <section className="about-block" aria-labelledby="about-vision">
-        <Spaghetti as="h2" id="about-vision">{copy.visionTitle}</Spaghetti>
-        <p>{copy.vision}</p>
-      </section>
-      <section className="about-block" aria-labelledby="about-commitment">
-        <Spaghetti as="h2" id="about-commitment">{copy.commitmentTitle}</Spaghetti>
-        <p>{copy.commitment}</p>
+      <section className="about-split" aria-labelledby="about-founder">
+        <Spaghetti as="h2" id="about-founder">{copy.founder.title}</Spaghetti>
+        <figure className="about-figure about-figure-portrait">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={copy.founder.portrait.src} alt={copy.founder.portrait.alt} width={copy.founder.portrait.width} height={copy.founder.portrait.height} decoding="async" />
+        </figure>
+        <div className="about-text">
+          <p className="about-lead">{copy.founder.lead}</p>
+          {copy.founder.text.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </div>
       </section>
 
-      <p className="about-cta">
+      <section className="reading-block about-split about-split-reverse" aria-labelledby="about-brand">
+        <Spaghetti as="h2" id="about-brand">{copy.brand.title}</Spaghetti>
+        <figure className="about-figure about-figure-cutout">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={copy.brand.image.src} alt={copy.brand.image.alt} width={copy.brand.image.width} height={copy.brand.image.height} loading="lazy" decoding="async" />
+        </figure>
+        <div className="about-text">
+          <p className="about-lead">{copy.brand.lead}</p>
+          {copy.brand.intro.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <table className="about-colors">
+            <thead>
+              <tr>
+                <th scope="col">{copy.brand.colorsHead.color}</th>
+                <th scope="col">{copy.brand.colorsHead.need}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {copy.brand.colors.map((color) => (
+                <tr key={color.id}>
+                  <th scope="row">
+                    <span className="about-swatch" data-color={color.id} aria-hidden="true" />
+                    {color.name}
+                  </th>
+                  <td>{color.need}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {copy.brand.outro.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <p className="about-signature">{copy.brand.signature}</p>
+        </div>
+      </section>
+
+      <p className="reading-actions">
         <Link className="btn btn-pill" href={PUBLIC_ROUTES.shop}>
-          {copy.closeCta}
+          {copy.cta}
           <span aria-hidden="true">›</span>
         </Link>
       </p>

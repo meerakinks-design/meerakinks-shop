@@ -1,30 +1,31 @@
 import { DEFAULT_DELAYS, faqDelayAnswer, type DelaySummary, type DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { formatFcfa } from '@/lib/money';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
+import { AKATECH_NAME } from '@/lib/constants/credits';
 import { PAYMENT_OUTSIDE, paymentAbidjan } from '@/content/livraison';
 import { HOST, LEGAL_DETAILS } from '@/content/legal-details';
 import { COOKIES_TITLE, type LegalSection } from '@/content/cookies';
 import { PRIVACY_TITLE } from '@/content/privacy';
 
 // CGV, CGU et mentions légales (MD « Textes du site » §9, cahier §14, Module 8 du Juriste AKATech v8).
-// 🟡 TEXTES PROPOSÉS, rédigés à partir de ce que le site fait réellement et de ce que la cliente a confirmé : à valider
-// par la cliente ET par un professionnel avant publication — ceci n'est pas un avis juridique. Aucune raison sociale,
-// aucune adresse, aucun identifiant n'est inventé : ils viennent des paramètres (`legalName`, `address`) ou de
-// `legal-details.ts`, et une information absente n'est pas affichée. Les règles de paiement et les délais viennent de
-// la source unique (`livraison.ts`, `delivery-delay.ts`) : ces pages ne peuvent pas contredire la FAQ ni le formulaire.
-// Ce qui dépend d'un choix de la vendeuse (retours, remboursement de l'acompte) n'est PAS inventé : le texte le dit.
+// 🟡 TEXTES PROPOSÉS, rédigés à partir de ce que le site fait réellement : à valider par notre équipe ET par un professionnel
+// avant publication — ceci n'est pas un avis juridique. Réécrits le 28 novembre 2026 en langage simple (phrases courtes, aucun mot
+// technique). Aucune raison sociale, aucune adresse, aucun identifiant n'est inventé : ils viennent des paramètres (`legalName`,
+// `address`) ou de `legal-details.ts`, et une information absente n'est pas affichée. Les règles de paiement et les délais viennent
+// de la source unique (`livraison.ts`, `delivery-delay.ts`) : ces pages ne peuvent pas contredire la FAQ ni le formulaire.
+// Ce qui dépend d'un choix de notre équipe (retours, remboursement de l'acompte) n'est PAS inventé : le texte le dit.
 
 export const CGV_TITLE = 'Conditions générales de vente';
 export const CGU_TITLE = 'Conditions générales d’utilisation';
 export const LEGAL_NOTICE_TITLE = 'Mentions légales';
 
 export const cgvIntro = (storeName: string) =>
-  `Les présentes conditions précisent les modalités de commande, de paiement et de livraison des produits proposés par ${storeName}. Elles doivent être lues avant toute commande.`;
+  `Cette page explique comment commander chez ${storeName}, comment payer et comment être livré. Merci de la lire avant de passer commande.`;
 
 export const cguIntro = (storeName: string) =>
-  `Ces conditions encadrent l’accès et l’utilisation du site ${storeName}. En naviguant sur le site, vous acceptez les règles applicables à son utilisation.`;
+  `Ces règles encadrent l’accès au site ${storeName} et son utilisation. En naviguant sur le site, vous les acceptez.`;
 
-export const legalNoticeIntro = (storeName: string) => `Informations légales relatives au site ${storeName}.`;
+export const legalNoticeIntro = (storeName: string) => `Les informations légales du site ${storeName}.`;
 
 export interface CgvOptions {
   storeName: string;
@@ -38,7 +39,7 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
     {
       id: 'vendeur',
       title: '1. Qui vend ?',
-      paragraphs: [`Les produits sont vendus par ${storeName}, dont les coordonnées figurent ci-dessous et dans les mentions légales.`],
+      paragraphs: [`Les produits sont vendus par ${storeName}. Nos coordonnées sont ci-dessous et dans les mentions légales.`],
       showIdentity: true,
       link: { href: PUBLIC_ROUTES.legalNotice, label: LEGAL_NOTICE_TITLE },
     },
@@ -47,28 +48,28 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
       title: '2. Produits et informations affichées',
       paragraphs: [
         'Chaque fiche produit présente le nom, la description, le prix et, lorsqu’elles existent, les variantes du produit. Ces informations sont fournies par la boutique.',
-        'La disponibilité est confirmée par l’équipe avant la validation de votre commande. Les descriptions présentent les caractéristiques des produits : elles ne constituent ni un avis médical ni la garantie d’un résultat.',
+        'Les descriptions ne constituent ni un avis médical ni la garantie d’un résultat.',
       ],
     },
     {
       id: 'prix',
       title: '3. Prix et frais',
       paragraphs: [
-        'Les prix sont indiqués en francs CFA (FCFA), tels qu’affichés sur le site au moment de votre commande.',
-        'Le montant affiché dans le panier est une estimation : le total définitif, avec les frais de livraison, vous est communiqué par la boutique après réception de votre commande.',
-        'Les frais de livraison dépendent de votre destination. Pour les commandes hors d’Abidjan et à l’international, les frais d’expédition sont inclus dans le montant à régler avant l’envoi.',
+        'Les prix sont en francs CFA (FCFA), tels qu’ils s’affichent sur le site au moment de votre commande.',
+        'Le montant du panier est une estimation. Notre équipe vous donne le total définitif, avec les frais de livraison, après avoir reçu votre commande.',
+        'Les frais de livraison dépendent de votre destination. Hors d’Abidjan et à l’international, les frais d’expédition sont inclus dans le montant à payer avant l’envoi.',
       ],
     },
     {
       id: 'commande',
       title: '4. Passer et confirmer une commande',
-      paragraphs: ['La commande se fait en français, en quelques étapes :'],
+      paragraphs: ['Commander se fait en français, en quelques étapes :'],
       items: [
         'Vous ajoutez les produits au panier, puis vous remplissez le formulaire de commande.',
-        'Avant l’envoi, vous pouvez modifier votre panier et vos informations, et relire la note sur le paiement et la livraison.',
-        'À l’envoi, votre commande est enregistrée et reçoit une référence. Une page de confirmation s’affiche, avec un reçu à télécharger ; si vous avez indiqué une adresse email, un accusé de réception vous y est aussi envoyé.',
-        'L’équipe vous contacte ensuite sur WhatsApp pour vérifier les informations, confirmer la disponibilité des produits, préciser les frais de livraison et communiquer les modalités de paiement.',
-        'Votre commande est confirmée une fois ces points validés et le paiement demandé reçu (voir ci-dessous).',
+        'Avant d’envoyer, vous pouvez modifier votre panier et vos informations, et relire la note sur le paiement et la livraison.',
+        'Une fois la commande envoyée, elle reçoit une référence. Une page de confirmation s’affiche, avec un reçu à télécharger. Si vous avez donné votre adresse email, vous recevez aussi un message de confirmation.',
+        'Notre équipe vous écrit ensuite sur WhatsApp pour vérifier les informations que vous avez données, confirmer la disponibilité des produits, préciser les frais de livraison et vous indiquer comment payer.',
+        'Votre commande est confirmée quand tout est validé et que le paiement demandé est reçu.',
       ],
     },
     {
@@ -76,48 +77,49 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
       title: '5. Paiement',
       paragraphs: [
         paymentAbidjan(depositAmount),
+        'L’acompte est une première partie du prix, payée pour confirmer la commande.',
         PAYMENT_OUTSIDE,
-        'Le paiement s’effectue par Wave, au numéro communiqué par la vendeuse après confirmation de la commande. Le site ne collecte aucun numéro de carte bancaire.',
+        'Le paiement se fait par Wave, au numéro que notre équipe vous communique après la confirmation de la commande. Le site ne demande jamais de numéro de carte bancaire.',
       ],
     },
     {
       id: 'livraison',
       title: '6. Livraison',
       paragraphs: [
-        'Les zones desservies sont celles proposées dans le formulaire de commande. Les commandes de l’intérieur du pays et de l’étranger sont étudiées : l’équipe vérifie votre destination, la disponibilité des produits et les modalités d’expédition avant de confirmer.',
+        'Nous livrons les zones proposées dans le formulaire de commande. Pour l’intérieur du pays et pour l’étranger, notre équipe vérifie d’abord votre destination, la disponibilité des produits et la façon d’expédier, puis confirme.',
         faqDelayAnswer(delays),
         'Un délai indicatif n’est pas une date garantie : il peut varier selon votre destination et votre commande.',
         ...(notes?.leadTimeNote ? [notes.leadTimeNote] : []),
         ...(notes?.rules ? [notes.rules] : []),
-        'Pour que la livraison se passe bien, indiquez une adresse précise et un numéro de téléphone sur lequel on peut vous joindre.',
+        'Pour que la livraison se passe bien, indiquez une adresse précise et un numéro de téléphone où l’on peut vous joindre.',
       ],
     },
     {
       id: 'annulation',
-      title: '7. Modification, annulation, retours et remboursements',
+      title: '7. Modifier ou annuler une commande, retours et remboursements',
       paragraphs: [
-        'Pour modifier ou annuler une commande, contactez rapidement l’équipe sur WhatsApp en indiquant votre référence de commande. La possibilité de modification ou d’annulation dépend de l’état de préparation de la commande.',
-        `Les modalités de retour et de remboursement, notamment pour l’acompte de ${formatFcfa(depositAmount)}, sont confirmées par la vendeuse selon la situation de votre commande.`,
+        'Pour modifier ou annuler une commande, écrivez vite à notre équipe sur WhatsApp en indiquant votre référence de commande. C’est possible ou non selon l’avancement de la préparation.',
+        `Les retours et les remboursements, y compris celui de l’acompte de ${formatFcfa(depositAmount)}, sont confirmés par notre équipe selon la situation de votre commande.`,
       ],
     },
     {
       id: 'reclamations',
-      title: '8. Réclamations et contact',
-      paragraphs: ['Pour une question ou une réclamation, contactez la boutique en indiquant votre référence de commande.'],
+      title: '8. Une question ou une réclamation ?',
+      paragraphs: ['Contactez-nous en indiquant votre référence de commande.'],
       showContact: true,
     },
     {
       id: 'droit',
-      title: '9. Droit applicable et règlement des différends',
+      title: '9. En cas de désaccord',
       paragraphs: [
-        'Les présentes conditions sont soumises au droit ivoirien, y compris les actes uniformes de l’OHADA applicables au commerce.',
-        'En cas de difficulté, nous vous invitons d’abord à contacter la boutique pour chercher une solution amiable. À défaut, le litige relève des juridictions compétentes.',
+        'Ces conditions sont soumises au droit ivoirien et aux règles communes du commerce de l’OHADA.',
+        'En cas de difficulté, contactez-nous d’abord : nous cherchons une solution à l’amiable. Si aucun accord n’est trouvé, le litige est porté devant les tribunaux compétents.',
       ],
     },
     {
       id: 'donnees',
       title: '10. Vos données',
-      paragraphs: ['Les données de votre commande sont traitées comme l’explique la politique de confidentialité.'],
+      paragraphs: ['Ce que nous faisons des informations de votre commande est expliqué dans la politique de confidentialité.'],
       link: { href: PUBLIC_ROUTES.privacy, label: PRIVACY_TITLE },
     },
   ];
@@ -127,61 +129,61 @@ export function cguSections({ storeName }: { storeName: string }): LegalSection[
   return [
     {
       id: 'service',
-      title: '1. Présentation du service',
+      title: '1. À quoi sert le site ?',
       paragraphs: [
-        `Le site ${storeName} présente une sélection de produits de beauté et d’accessoires et permet d’envoyer une commande à la boutique. Le mini-jeu Cosmetic Smash, au bas des pages, est un simple divertissement : il est gratuit, sans lot ni gain, et vos scores ne sont pas enregistrés.`,
+        `Le site ${storeName} présente nos soins pour cheveux crépus et vous permet d’envoyer une commande à notre équipe. Le mini-jeu Cosmetic Smash, au bas des pages, est un simple divertissement : il est gratuit, sans lot ni gain, et vos scores ne sont pas enregistrés.`,
       ],
     },
     {
       id: 'acces',
-      title: '2. Accès au site et disponibilité',
+      title: '2. Accès au site',
       paragraphs: [
-        'Le site est accessible gratuitement depuis un navigateur. La boutique s’efforce de le maintenir disponible, sans garantir l’absence d’interruption (maintenance, incident technique, indisponibilité d’un prestataire).',
-        'Cela ne limite pas les droits que vous tenez de la loi lorsque vous passez une commande.',
+        'Le site est gratuit et s’ouvre depuis un navigateur. Nous faisons le maximum pour qu’il reste disponible, mais il peut parfois être interrompu (maintenance, panne, problème chez l’un de nos prestataires).',
+        'Cela ne limite pas les droits que la loi vous donne quand vous passez une commande.',
       ],
     },
     {
       id: 'catalogue',
-      title: '3. Utilisation du catalogue et des contenus',
-      paragraphs: ['Le catalogue, les fiches produits et les textes du site sont destinés à votre usage personnel. Vous vous engagez à ne pas :'],
+      title: '3. Bien utiliser le site',
+      paragraphs: ['Le catalogue, les fiches produits et les textes du site sont destinés à votre usage personnel. Merci de ne pas :'],
       items: [
-        'perturber le fonctionnement du site ou chercher à en contourner les protections ;',
-        'utiliser des moyens automatisés pour passer des commandes ou copier le catalogue ;',
+        'gêner le fonctionnement du site ou chercher à contourner ses protections ;',
+        'utiliser des outils automatiques pour passer des commandes ou copier le catalogue ;',
         'envoyer de fausses commandes ou des informations qui ne sont pas les vôtres.',
       ],
     },
     {
       id: 'exactitude',
-      title: '4. Exactitude des informations que vous transmettez',
+      title: '4. Des informations exactes',
       paragraphs: [
-        'Les informations saisies dans le formulaire de commande (nom, téléphone, destination, adresse) doivent être exactes : elles servent à vous contacter et à vous livrer. Une information erronée peut retarder ou empêcher la livraison.',
+        'Les informations du formulaire de commande (nom, téléphone, destination, adresse) doivent être exactes : elles servent à vous contacter et à vous livrer. Une information fausse peut retarder ou empêcher la livraison.',
       ],
     },
     {
       id: 'propriete',
-      title: '5. Propriété intellectuelle',
+      title: '5. Propriété des contenus',
       paragraphs: [
-        `Sauf mention contraire, le nom ${storeName}, le logo, les textes, les photographies et les visuels du site appartiennent à la boutique ou sont utilisés avec l’accord de leurs titulaires. Toute reproduction ou réutilisation sans autorisation écrite est interdite.`,
+        `Sauf mention contraire, le nom ${storeName}, le logo, les textes, les photos et les visuels du site appartiennent à la boutique ou sont utilisés avec l’accord de leurs propriétaires. Les copier ou les réutiliser sans autorisation écrite est interdit.`,
       ],
     },
     {
       id: 'responsabilite',
-      title: '6. Responsabilité',
+      title: '6. Erreurs et liens vers d’autres sites',
       paragraphs: [
-        'La boutique apporte le plus grand soin aux informations du site, mais ne garantit pas qu’il soit exempt d’erreurs. En cas d’erreur manifeste sur une fiche produit, l’équipe vous en informe avant de confirmer votre commande.',
-        'Les liens vers d’autres services (WhatsApp, Instagram, TikTok, Facebook) mènent à des sites que la boutique ne contrôle pas ; leurs conditions leur sont propres.',
+        'Nous apportons le plus grand soin aux informations du site, mais nous ne pouvons pas garantir qu’il ne contienne aucune erreur. En cas d’erreur évidente sur une fiche produit, notre équipe vous prévient avant de confirmer votre commande.',
+        'Les liens vers d’autres services (WhatsApp, Instagram, TikTok, Facebook) mènent à des sites que nous ne contrôlons pas : leurs règles leur sont propres.',
       ],
     },
     {
       id: 'donnees',
       title: '7. Données personnelles et cookies',
-      paragraphs: ['Les données collectées et vos choix de mesure d’audience sont expliqués dans deux pages dédiées.'],
+      paragraphs: ['Ce que nous collectons, et vos choix sur la mesure d’audience, sont expliqués dans deux pages dédiées.'],
       link: { href: PUBLIC_ROUTES.privacy, label: PRIVACY_TITLE },
     },
     {
       id: 'droit',
-      title: '8. Contact et droit applicable',
-      paragraphs: ['Pour toute question sur l’utilisation du site, contactez la boutique. Ces conditions sont soumises au droit ivoirien.'],
+      title: '8. Contact et loi applicable',
+      paragraphs: ['Pour toute question sur l’utilisation du site, contactez-nous. Ces conditions sont soumises au droit ivoirien.'],
       showContact: true,
       link: { href: PUBLIC_ROUTES.cookies, label: COOKIES_TITLE },
     },
@@ -193,35 +195,41 @@ export function legalNoticeSections({ storeName }: { storeName: string }): Legal
   return [
     {
       id: 'editeur',
-      title: 'Éditeur du site',
-      paragraphs: [`Le site ${storeName} est édité par le vendeur dont l’identité figure ci-dessous.`],
+      title: 'Qui publie ce site ?',
+      paragraphs: [`Le site ${storeName} est publié par la boutique dont l’identité figure ci-dessous.`],
       showIdentity: true,
     },
     ...(publicationDirector
-      ? [{ id: 'publication', title: 'Directeur de la publication', paragraphs: [publicationDirector] } satisfies LegalSection]
+      ? [{ id: 'publication', title: 'Responsable de la publication', paragraphs: [publicationDirector] } satisfies LegalSection]
       : []),
     {
       id: 'contact',
-      title: 'Contact',
+      title: 'Nous contacter',
       paragraphs: [],
       showContact: true,
     },
     {
       id: 'hebergeur',
-      title: 'Hébergeur',
-      paragraphs: [`Le site est hébergé par ${HOST.name}, ${HOST.address}. Site web : ${HOST.website.replace('https://', '')}.`],
+      title: 'Où le site est-il hébergé ?',
+      paragraphs: [`Le site est hébergé par ${HOST.name}, l’entreprise qui le garde accessible sur internet. Adresse : ${HOST.address}. Site web : ${HOST.website.replace('https://', '')}.`],
+    },
+    {
+      id: 'conception',
+      title: 'Qui a conçu le site ?',
+      paragraphs: [`Le site, le jeu et les images en 3D ont été conçus par ${AKATECH_NAME}.`],
+      link: { href: PUBLIC_ROUTES.credits, label: 'Voir les crédits' },
     },
     {
       id: 'propriete',
-      title: 'Propriété intellectuelle',
+      title: 'Propriété des contenus',
       paragraphs: [
-        `Sauf mention contraire, le nom ${storeName}, le logo, les textes, les photographies et les visuels du site appartiennent à la boutique ou sont utilisés avec l’accord de leurs titulaires. Toute reproduction sans autorisation écrite est interdite.`,
+        `Sauf mention contraire, le nom ${storeName}, le logo, les textes, les photos et les visuels du site appartiennent à la boutique ou sont utilisés avec l’accord de leurs propriétaires. Les copier sans autorisation écrite est interdit.`,
       ],
     },
     {
       id: 'donnees',
-      title: 'Données personnelles',
-      paragraphs: ['Le traitement de vos données et vos choix de mesure d’audience sont expliqués dans la politique de confidentialité et sur la page de gestion des cookies.'],
+      title: 'Vos données personnelles',
+      paragraphs: ['Ce que nous faisons de vos informations et vos choix de mesure d’audience sont expliqués dans la politique de confidentialité et sur la page de gestion des cookies.'],
       link: { href: PUBLIC_ROUTES.privacy, label: PRIVACY_TITLE },
     },
   ];

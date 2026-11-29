@@ -10,13 +10,13 @@ import type { ContactSettings } from '@/lib/shop/contact';
 function ContactLines({ settings }: { settings: Pick<ContactSettings, 'whatsappLink' | 'contactEmail'> }) {
   const { whatsappLink, contactEmail } = settings;
   if (!whatsappLink && !contactEmail) {
-    return <p>Les moyens de contact de la boutique seront indiqués ici dès leur confirmation.</p>;
+    return <p>Les moyens de nous contacter seront indiqués ici dès qu’ils seront confirmés.</p>;
   }
   return (
     <ul>
       {whatsappLink && (
         <li>
-          WhatsApp : <a href={whatsappLink} target="_blank" rel="noopener noreferrer">écrire à la boutique</a>
+          WhatsApp : <a href={whatsappLink} target="_blank" rel="noopener noreferrer">nous écrire</a>
         </li>
       )}
       {contactEmail && (
@@ -28,7 +28,7 @@ function ContactLines({ settings }: { settings: Pick<ContactSettings, 'whatsappL
   );
 }
 
-/** Identité légale du vendeur telle que les paramètres la confirment (jamais inventée). */
+/** Identité légale de la boutique telle que les paramètres la confirment (jamais inventée). */
 export interface LegalIdentityProps {
   storeName: string;
   legalName: string | null;
@@ -56,12 +56,12 @@ function IdentityLines({ identity }: { identity: LegalIdentityProps }) {
           <li key={line}>{line}</li>
         ))}
       </ul>
-      {!complete && <p>Les informations légales complètes du vendeur (identité, adresse, immatriculation) seront indiquées ici dès leur confirmation.</p>}
+      {!complete && <p>Les informations complètes sur la boutique (nom légal, adresse, numéro d’enregistrement) seront ajoutées ici dès que notre équipe les aura confirmées.</p>}
     </>
   );
 }
 
-/** Page de texte légal : titre, bandeau « provisoire » tant que le texte n'est pas validé, sections. */
+/** Page de texte légal : titre, mention « provisoire » tant que le texte n'est pas validé, sections. Mise en page : `.reading-page` (src/styles/reading.css). */
 export function LegalDocument({
   title,
   intro,
@@ -74,16 +74,16 @@ export function LegalDocument({
   intro: string;
   sections: LegalSection[];
   settings: Pick<ContactSettings, 'whatsappLink' | 'contactEmail'>;
-  /** Nécessaire pour les sections qui affichent l'identité du vendeur (`showIdentity`). */
+  /** Nécessaire pour les sections qui affichent l'identité de la boutique (`showIdentity`). */
   identity?: LegalIdentityProps;
   /** Affiché entre l'introduction et les sections (ex. le choix de consentement). */
   children?: ReactNode;
 }) {
   return (
-    <div className="container page-narrow legal-document">
+    <div className="container reading-page legal-document">
       <h1>{title}</h1>
       {!PRIVACY_TEXTS_VALIDATED && <p className="legal-notice" role="note">{PROVISIONAL_NOTICE}</p>}
-      <p>{intro}</p>
+      <p className="lead">{intro}</p>
       <p className="help-text">Dernière mise à jour : {LEGAL_LAST_UPDATED}.</p>
       {children}
       {sections.map((section) => (
@@ -108,7 +108,7 @@ export function LegalDocument({
           )}
         </section>
       ))}
-      <p>
+      <p className="reading-actions">
         <Link className="btn" href={PUBLIC_ROUTES.home}>
           Retour à l’accueil
         </Link>

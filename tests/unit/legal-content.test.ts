@@ -27,26 +27,25 @@ describe('textes de confidentialité', () => {
   it('ne décrivent que ce qui est mesuré : tant que l’analytique maison n’existe pas, seul Vercel est cité', () => {
     const [without, withHome] = variants as [(typeof variants)[number], (typeof variants)[number]];
     for (const text of [without.cookies, without.privacy, bannerText(false)]) {
-      expect(text).not.toMatch(/boutons touchés|durée de visite|identifiant aléatoire|nouveau visiteur/);
+      expect(text).not.toMatch(/boutons touchés|durée de visite|numéro de visiteur choisi au hasard|nouveau visiteur/);
     }
     expect(without.cookies).toContain('Vercel Web Analytics');
     expect(withHome.cookies).toMatch(/boutons touchés/);
-    expect(withHome.cookies).toContain('identifiant aléatoire');
-    expect(withHome.cookies).toContain('boutique_vid');
-    expect(withHome.cookies).toContain('boutique_arrival');
+    expect(withHome.cookies).toContain('numéro de visiteur choisi au hasard');
     expect(withHome.cookies).toContain('déduits de votre connexion par l’hébergeur');
     expect(withHome.cookies).not.toMatch(/seuls des compteurs/);
-    expect(without.cookies).not.toMatch(/boutique_vid|boutique_arrival/);
+    expect(without.cookies).not.toContain('choisi au hasard');
     expect(withHome.cookies).toContain(`${ANALYTICS_DETAIL_RETENTION_DAYS} jours`);
     expect(without.cookies).not.toContain(`${ANALYTICS_DETAIL_RETENTION_DAYS} jours`);
   });
 
-  it('listent ce que le site enregistre réellement dans le navigateur, avec les vraies valeurs', () => {
+  it('listent ce que le site enregistre réellement dans le navigateur, avec les vraies durées et sans nom technique', () => {
     for (const { cookies } of variants) {
-      expect(cookies).toContain(CONSENT_COOKIE_NAME);
       expect(cookies).toContain(`${CONSENT_COOKIE_DAYS} jours`);
-      expect(cookies).toContain(CART_STORAGE_KEY);
       expect(cookies).toContain('30 jours'); // durée du panier (CART_TTL_MS)
+      expect(cookies).not.toContain(CONSENT_COOKIE_NAME);
+      expect(cookies).not.toContain(CART_STORAGE_KEY);
+      expect(cookies).not.toMatch(/boutique_vid|boutique_arrival/);
     }
   });
 

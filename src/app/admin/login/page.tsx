@@ -29,7 +29,7 @@ export default async function AdminLoginPage() {
         <div className="card login-card">
           <h1>Connexion</h1>
           <p className="help-text" style={{ marginBottom: 'var(--space-4)' }}>
-            Réservé à la vendeuse et à son équipe.
+            Réservé à notre équipe.
           </p>
           {envConfig && envConfig.status !== 'ok' && (
             <p className="alert-note" role="note">

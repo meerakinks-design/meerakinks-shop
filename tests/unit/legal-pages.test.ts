@@ -56,16 +56,41 @@ describe('CGV, CGU et mentions légales', () => {
     expect(custom).toContain('Le délai court dès la confirmation.');
   });
 
-  it('n’inventent ni retour, ni remboursement, ni tribunal : ce que la vendeuse n’a pas confirmé est dit comme tel', () => {
+  it('n’inventent ni retour, ni remboursement, ni tribunal : ce que notre équipe n’a pas confirmé est dit comme tel', () => {
     const text = flatten(cgv);
-    expect(text).toContain('sont confirmées par la vendeuse');
-    expect(text).toContain('juridictions compétentes');
+    expect(text).toContain('sont confirmés par notre équipe');
+    expect(text).toContain('tribunaux compétents');
     expect(text).not.toMatch(/\b\d+ jours? pour (retourner|vous rétracter|être remboursé)|droit de rétractation|tribunal de commerce d’/i);
   });
 
   it('la commande décrit les étapes réelles (formulaire, référence, reçu, contact WhatsApp, paiement)', () => {
     const text = flatten(cgv);
     for (const expected of ['référence', 'reçu', 'WhatsApp', 'vérifier les informations', 'disponibilité', 'modifier votre panier']) expect(text).toContain(expected);
+  });
+
+  it('la section « Produits et informations affichées » ne parle plus de disponibilité et garde la mention sur l’avis médical', () => {
+    const section = cgv.find((item) => item.id === 'produits');
+    const text = [section?.title, ...(section?.paragraphs ?? [])].join('\n');
+    expect(text).toContain('Les descriptions ne constituent ni un avis médical ni la garantie d’un résultat.');
+    expect(text).not.toMatch(/disponibilit|caractéristiques des produits/);
+  });
+
+  it('parlent de « notre équipe » et plus de « la vendeuse » ni du « vendeur »', () => {
+    for (const text of [flatten(cgv), flatten(cgu), flatten(notice), flatten(privacySections({ homeAnalytics: true }))]) {
+      expect(text).not.toMatch(/vendeuse|\bvendeur\b/i);
+    }
+    expect(flatten(cgv)).toContain('notre équipe');
+  });
+
+  it('sont écrites en langage simple : aucun mot technique ni juridique inutile', () => {
+    const all = [flatten(cgv), flatten(cgu), flatten(notice), flatten(privacySections({ homeAnalytics: true })), flatten(privacySections({ homeAnalytics: false }))].join('\n');
+    expect(all).not.toMatch(/\bHTTPS\b|empreinte|juridictions|à titre|susmentionn|nonobstant|\bIP\b/i);
+  });
+
+  it('les mentions légales disent qui a conçu le site et renvoient vers les crédits', () => {
+    const design = notice.find((section) => section.id === 'conception');
+    expect(design?.paragraphs.join(' ')).toContain('AKATech Studio');
+    expect(design?.link?.href).toBe('/credits');
   });
 
   it('les mentions légales n’inventent aucune identité : tout ce qui n’est pas confirmé reste absent', () => {
@@ -116,6 +141,6 @@ describe('politique de confidentialité mise à jour', () => {
 
   it('ne promet pas ce que le site ne fait pas : pas d’autorisation de transfert affirmée, pas de vente de données', () => {
     expect(base).not.toMatch(/autoris(é|ation) (par|de) l’ARTCI|déclaré auprès|certifié/i);
-    expect(base).toContain('ne vend pas vos données');
+    expect(base).toContain('Nous ne vendons pas vos informations');
   });
 });

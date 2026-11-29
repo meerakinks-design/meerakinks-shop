@@ -57,13 +57,20 @@ Les écrans de gestion des commandes (statuts, paiements, annulation) arrivent �
 | Fiche produit | `/produit/[slug]` |
 | CGV, CGU, mentions légales, confidentialité | pages **provisoires, non indexées** : le texte doit venir de la cliente |
 | Plan du site, robots | `/sitemap.xml`, `/robots.txt` |
+| Présentation pour les assistants IA (format llmstxt.org) | `/llms.txt` |
+| Manifeste de l'appli installable (PWA) | `/manifest.webmanifest` |
 
 - **Section Boutique de la landing** : s'il y a des catégories actives avec des produits publiés → une section sticky par catégorie avec carrousel ; sinon → grille asymétrique stable. Les produits sans catégorie vont dans « Autres produits ».
-- **Panier** : modal natif `#panier`, identifiants et quantités seulement dans le navigateur, **prix toujours relus par le serveur** (`POST /api/v1/cart/quote`). Le bouton « Commander » est **désactivé** tant que `NEXT_PUBLIC_CHECKOUT_ENABLED` n'est pas à `1` (voir « Commande »).
+- **Panier** : modal natif `#panier`, identifiants et quantités seulement dans le navigateur, **prix toujours relus par le serveur** (`POST /api/v1/cart/quote`). Le bouton « Passer commande » est **actif par défaut** ; il n'est grisé que si `NEXT_PUBLIC_CHECKOUT_ENABLED=0` (voir « Commande »).
 - **Aucun lien mort** : « Collections », « Contact » et le lien « best-sellers » n'apparaissent que si leur section existe. Une section sans données n'est pas affichée (avis, Instagram, focus produit, contact).
 - **Aucun contenu inventé** : listes d'avis et de publications Instagram **vides** ; un test échoue si un champ entre crochets reste dans `src/content/`.
 - **Pour voir la vitrine remplie en local** : `SEED_DEMO=1 npm run db:seed` (3 produits de démo dont un « focus ») puis `npm run dev`. Les liens de contact se règlent par `SEED_*` : **il n'existe pas encore d'écran Paramètres** (étape 10).
 - **Build sans base (CI)** : `SKIP_DB_AT_BUILD=1 npm run build`. Les listes sont alors vides. **Jamais pour la production.**
+
+## llms.txt et nom de l'appli installable (v0.12)
+
+- **`/llms.txt`** (`src/app/llms.txt/route.ts`, texte construit dans `src/lib/shop/llms-txt.ts`) : même plan que le llms.txt d'AKATech (nom, résumé, à propos, offre, tarifs, pages, contact, notes pour les assistants IA). Tout vient des sources du site : catalogue (produits, duos, gamme complète, prix, économie calculée), textes de la page À propos (`BRAND_FACTS`), règles de paiement et de livraison (`livraison.ts`). Liens absolus avec `NEXT_PUBLIC_SITE_URL` (relatifs si elle est vide) ; contact = les liens déjà exposés par le site, plus l'e-mail de la marque s'il n'y est pas ; aucun numéro de paiement. Régénéré toutes les heures. Tests : `tests/unit/llms-txt.test.ts`.
+- **Nom de l'appli (PWA)** : « meerakinks », sous l'icône de l'écran d'accueil (`short_name` et `name` de `src/app/manifest.ts`, valeur dans `src/lib/constants/pwa.ts`). Une appli déjà installée garde l'ancien nom tant qu'elle n'est pas désinstallée puis réinstallée (Android la met parfois à jour seule après quelques jours). Test : `tests/unit/pwa-manifest.test.ts`.
 
 ## Changements de la v0.4 (à connaître avant de migrer)
 
@@ -72,7 +79,7 @@ Statuts de livraison et de paiement séparés (7 statuts de paiement), produit a
 
 ## Commande (v0.6)
 
-- **Activation** : `NEXT_PUBLIC_CHECKOUT_ENABLED=1` ouvre le bouton « Commander » **et** `POST /api/v1/orders` (qui répond 503 sinon). À activer après les vérifications « Commande » ci-dessous.
+- **Activation** : la commande est **ouverte par défaut** (variable vide ou absente). `NEXT_PUBLIC_CHECKOUT_ENABLED=0` ferme le bouton « Passer commande » **et** `POST /api/v1/orders` (qui répond 503). Variable figée au build : publier à nouveau après un changement. Vérifiez la commande (points ci-dessous) après chaque mise en ligne.
 - **Parcours** : panier → « Commander » → modal `#commande` (coordonnées, livraison, note de paiement visible avant l'envoi) → `POST /api/v1/orders` → page `/commande/confirmation?ref=CMD-…` avec le bouton WhatsApp. Le panier n'est vidé qu'après succès ; un échec réseau garde toutes les informations saisies.
 - **Dans une seule transaction**, le serveur : relit les produits **publiés** (aucun prix reçu n'est utilisé), réserve le stock de façon atomique (`stock ≥ quantité` dans l'UPDATE), retrouve ou crée le client par téléphone, résout la zone et les frais, calcule sous-total, frais, total et acompte, puis crée commande + lignes figées + historique + reçu figé + lignes d'envoi d'email. Une erreur annule tout, réservations de stock comprises.
 - **Idempotence** : une clé par tentative (créée à l'envoi, conservée si le réseau échoue, changée si le panier change). Le même envoi rejoué renvoie la même commande (200) ; la même clé avec un autre téléphone ou d'autres articles est refusée (409).
@@ -187,7 +194,7 @@ Limite connue : un média envoyé puis retiré **avant** d'enregistrer le produi
 7. Supprimer un produit sans commande → OK. (Le refus pour produit déjà commandé se testera avec les commandes.)
 8. Ouvrir `/admin/produits` sur téléphone : boutons de 44 px, liste lisible.
 
-**Commande** (avant d'activer `NEXT_PUBLIC_CHECKOUT_ENABLED=1` en production ; la migration doit être appliquée) :
+**Commande** (à vérifier après la mise en ligne ; la migration doit être appliquée, sinon la commande échoue) :
 
 9. Commander depuis un téléphone (Abidjan) : page de confirmation avec une référence `CMD-…`, panier vidé, bouton WhatsApp qui ouvre le message prérempli (référence, articles, montants, « à confirmer » pour les frais).
 10. En base : une `Order` (statut `PENDING`, paiement `DEPOSIT_DUE`, acompte = paramètre), ses `OrderItem` (nom et prix figés), 2 lignes d'`OrderStatusHistory`, un `Receipt` `REC-…`, 1 ou 2 `EmailNotification` en `PENDING`, un `Customer` au téléphone `+225…`.

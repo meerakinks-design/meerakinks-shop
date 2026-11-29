@@ -33,8 +33,8 @@ function TrashIcon() {
 
 /**
  * Panier (réf. Bucks Sauce) : logo à gauche et ✕ à droite ; chaque ligne = photo arrondie, nom en gras, quantité dans une boîte
- * « − 1 + » et prix à droite, séparées par des pointillés ; une corbeille retire la ligne. Pied : livraison, sous-total, puis une barre
- * sombre portant le grand bouton « Passer commande ».
+ * « − 1 + » et prix à droite, séparées par des pointillés ; une corbeille retire la ligne. Pied : livraison, sous-total, puis le grand
+ * bouton orange « Passer commande » (tout le panier est en teinte claire, sans barre sombre).
  */
 export function CartModal({ depositAmount, storeName }: { depositAmount: number; storeName?: string }) {
   const { cart, quote, quoteIsCurrent, quoteStatus, setQuantity, remove, retryQuote } = useCart();

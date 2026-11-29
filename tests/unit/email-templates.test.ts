@@ -86,7 +86,7 @@ describe('alerte à la vendeuse', () => {
     const email = seller(outside);
     expect(email.text).toContain('Lyon, France');
     expect(email.text).toContain('paiement intégral');
-    expect(email.text).toContain('À régler avant expédition : montant confirmé par la vendeuse');
+    expect(email.text).toContain('À régler avant expédition : montant confirmé par notre équipe');
     for (const content of [email.html, email.text]) expect(content).not.toMatch(/wave\s*:?\s*\+?\d/i);
   });
 });

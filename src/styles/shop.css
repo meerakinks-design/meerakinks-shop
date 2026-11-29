@@ -308,11 +308,12 @@ body:has(dialog[open]) { overflow: hidden; }
 .cart-summary .help-text { margin: 0; }
 .cart-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin: 0; font-size: 1.0625rem; }
 .cart-subtotal { font-size: 1.375rem; font-weight: 800; }
-.cart-checkout-bar { padding: var(--space-3); background: var(--color-brown-deep); }
-.cart-checkout { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); width: 100%; min-height: 4rem; padding: 0 var(--space-4); border: 0; border-radius: 14px; background: var(--color-bg); color: var(--color-brown-deep); font: inherit; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase; cursor: pointer; }
+/* Pied du panier : même teinte claire que le reste du panier (plus de barre marron) ; seul le bouton est orange. */
+.cart-checkout-bar { padding: var(--space-3) var(--space-4) var(--space-4); background: transparent; }
+.cart-checkout { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); width: 100%; min-height: 4rem; padding: 0 var(--space-4); border: 0; border-radius: 14px; background: var(--color-primary); color: var(--color-brown-deep); font: inherit; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase; cursor: pointer; }
 .cart-checkout:active:not(:disabled) { transform: translateY(1px); }
 .cart-checkout:disabled { opacity: 0.55; cursor: not-allowed; }
-.cart-soon { margin: var(--space-2) 0 0; color: var(--color-beige); text-align: center; }
+.cart-soon { margin: var(--space-2) 0 0; color: var(--color-text-muted); text-align: center; }
 
 /* ---------- Commande (modal) et confirmation ---------- */
 .checkout-form { display: grid; gap: var(--space-4); }

@@ -127,7 +127,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
           <input type="text" autoComplete="name" placeholder="Votre nom et prénom" maxLength={ORDER_LIMITS.fullName} {...text('fullName')} {...a11y(id('fullName'), errors.fullName)} />
         </Field>
 
-        <Field id={id('phone')} label="Téléphone (WhatsApp)" error={phoneError} help="La vendeuse vous contactera sur ce numéro. Votre pays n’est pas dans la liste ? Tapez simplement son indicatif.">
+        <Field id={id('phone')} label="Téléphone (WhatsApp)" error={phoneError} help="Notre équipe vous contactera sur ce numéro. Votre pays n’est pas dans la liste ? Tapez simplement son indicatif.">
           <PhoneInput
             id={id('phone')}
             dialCode={values.dialCode}
@@ -195,7 +195,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
         </Field>
       </fieldset>
 
-      <Field id={id('customerNote')} label="Note pour la vendeuse" optional error={errors.customerNote}>
+      <Field id={id('customerNote')} label="Note pour notre équipe" optional error={errors.customerNote}>
         <textarea rows={3} maxLength={ORDER_LIMITS.note} {...text('customerNote')} {...a11y(id('customerNote'), errors.customerNote)} />
       </Field>
 

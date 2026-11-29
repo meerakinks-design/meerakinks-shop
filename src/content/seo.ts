@@ -14,12 +14,12 @@ export const SEO = {
     description: 'Parcourez les familles de soins Meëra Kinks et choisissez les produits qui correspondent aux besoins de vos cheveux crépus.',
   },
   about: {
-    title: 'Notre histoire – Meëra Kinks',
-    description: 'Meëra Kinks est née d’une conviction : les cheveux crépus méritent des soins pensés pour leurs besoins et une routine que l’on comprend facilement.',
+    title: 'Biographie – Meëra Kinks',
+    description: 'Yappi Akouassi, fondatrice de Meëra Kinks, et l’histoire de la marque : des soins capillaires simples et efficaces, faits en Côte d’Ivoire.',
   },
   credits: {
     title: 'Crédits – Meëra Kinks',
-    description: 'Les personnes et les studios derrière le site Meëra Kinks.',
+    description: 'Qui a conçu le site Meëra Kinks : le site web, le jeu et les images en 3D.',
   },
   /** Fiche produit sans description fournie : texte de repli validé. */
   productFallback: (name: string) => `Découvrez ${name}, ses caractéristiques, ses conseils d’utilisation et les informations utiles avant votre commande.`,

@@ -1,0 +1,78 @@
+/* Pages de lecture : crédits, à propos, mentions légales, CGV, CGU, politique de confidentialité et cookies.
+   Elles suivent la même marche que la landing :
+   - mêmes marges latérales (la gouttière de `.container`, voir ui.css) : le texte occupe toute la largeur, il n'est plus enfermé dans une colonne étroite ;
+   - un seul fond : le beige clair du site (celui du body), sans bloc coloré ni carte ;
+   - grands titres dans la police des titres de section de la landing (Modak, `--font-logo`), à la même taille (`--text-title`) ;
+   - texte courant à la taille des descriptions de la landing (`--text-desc`).
+   Chargée EN DERNIER (après titles.css) : à spécificité égale, ces règles remplacent celles des feuilles précédentes. */
+
+.reading-page { padding-block: clamp(2.5rem, 7vw, 5rem) clamp(3.5rem, 11vw, 8rem); background: none; }
+
+/* Grand titre de la page : même police, même taille et même alignement que les titres de section de la landing. */
+.reading-page > h1 {
+  max-width: 20ch; margin: 0 auto var(--space-4); text-align: center; text-wrap: balance;
+  font-family: var(--font-logo); font-weight: 400; font-synthesis: none; letter-spacing: 0;
+  font-size: var(--text-title); line-height: 1;
+}
+
+/* Phrase d'introduction, centrée sous le titre comme les textes d'accroche de la landing. */
+.reading-page > .lead {
+  max-width: 52rem; margin: 0 auto var(--space-4); text-align: center; text-wrap: balance;
+  font-size: clamp(1.25rem, 3.4vw, 1.875rem); line-height: 1.3; font-weight: 400;
+}
+.reading-page > .help-text { text-align: center; }
+
+/* Mention « version provisoire » : une simple ligne de texte, sans fond. */
+.reading-page .legal-notice { max-width: 52rem; margin: 0 auto var(--space-4); text-align: center; font-weight: 600; color: var(--color-text-muted); }
+
+/* Titres de sections : Modak aussi, plus petits que le titre de la page. */
+.reading-page h2 {
+  margin: clamp(2.5rem, 6vw, 4rem) 0 var(--space-3); text-wrap: balance;
+  font-family: var(--font-logo); font-weight: 400; font-synthesis: none; letter-spacing: 0;
+  font-size: var(--text-section); line-height: 1.05;
+}
+.reading-page h3 { margin: 0 0 var(--space-2); font-size: clamp(1.25rem, 3vw, 1.625rem); font-weight: 700; line-height: 1.2; }
+
+/* Texte courant : toute la largeur de la page, à la taille des descriptions de la landing. */
+.reading-page :is(p, li, dd) { max-width: none; font-size: var(--text-desc); line-height: 1.45; }
+.reading-page p { margin: 0 0 var(--space-4); }
+.reading-page ul { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); padding-left: 1.25rem; }
+.reading-page a { text-underline-offset: 3px; }
+.reading-page > .help-text { font-size: 0.9375rem; }
+
+/* Blocs séparés par un trait pointillé (à propos, crédits), comme la page « À propos » d'origine. */
+.reading-block { margin-top: clamp(2rem, 5vw, 3.5rem); padding-top: var(--space-4); border-top: 2px dashed color-mix(in srgb, var(--color-brown) 30%, transparent); }
+.reading-block > h2 { margin-top: 0; }
+.reading-block > :last-child { margin-bottom: 0; }
+
+/* Boutons en bas de page. */
+.reading-actions { margin: clamp(2.5rem, 6vw, 4rem) 0 0; }
+.reading-actions .btn { margin-right: var(--space-3); margin-bottom: var(--space-3); }
+
+/* Page « À propos » : texte et image côte à côte sur grand écran ; sur téléphone, le titre, puis l'image, puis le texte.
+   La première section (« La fondatrice ») met l'image à droite, la seconde (« Biographie de la marque ») à gauche. Aucun fond : l'image détourée est posée sur le beige du site. */
+.about-split { display: grid; gap: var(--space-4) clamp(1.5rem, 4vw, 3.5rem); align-items: start; margin-top: clamp(1.5rem, 4vw, 2.5rem); }
+.about-split > h2 { grid-column: 1 / -1; margin: 0; }
+.about-split.reading-block { margin-top: clamp(2rem, 5vw, 3.5rem); }
+.about-figure { margin: 0; }
+.about-figure img { display: block; width: 100%; height: auto; }
+.about-figure-portrait img { border-radius: 1.5rem; }
+.about-figure-cutout img { max-width: 34rem; margin-inline: auto; }
+.about-text > :last-child { margin-bottom: 0; }
+/* « Biographie » : phrase d'accroche en terracotta (couleur d'accent du site), signature en script (Great Vibes, comme le pied de page). */
+.reading-page .about-lead { font-size: calc(var(--text-desc) * 1.1); font-weight: 700; line-height: 1.3; color: var(--color-terracotta); }
+.reading-page .about-signature { margin: var(--space-4) 0 0; font-family: var(--font-brand); font-synthesis: none; font-size: clamp(2rem, 6vw, 3rem); font-weight: 400; line-height: 1; color: var(--color-terracotta); }
+/* Tableau couleur → besoin : pas de fond coloré (règle des pages de lecture), la couleur est montrée par une petite pastille. */
+.about-colors { width: 100%; max-width: 32rem; margin: 0 0 var(--space-4); border-collapse: collapse; }
+.about-colors :is(th, td) { padding: 0.65rem 0.9rem; text-align: left; font-size: var(--text-desc); line-height: 1.3; border-bottom: 1px solid color-mix(in srgb, var(--color-brown) 30%, transparent); }
+.about-colors thead th { font-weight: 700; border-bottom: 2px solid var(--color-brown); }
+.about-colors tbody th { font-weight: 700; }
+.about-swatch { display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.6em; border-radius: 50%; vertical-align: -0.05em; background: var(--swatch); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.about-swatch[data-color='orange'] { --swatch: var(--color-orange); }
+.about-swatch[data-color='marron'] { --swatch: var(--color-brown); }
+.about-swatch[data-color='jaune'] { --swatch: var(--color-gold-orange); }
+@media (min-width: 900px) {
+  .about-split { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .about-split > .about-figure-portrait { order: 2; }
+  .about-split-reverse { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+}

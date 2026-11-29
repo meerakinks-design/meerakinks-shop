@@ -55,7 +55,7 @@ describe('formulaire de commande — champs', () => {
   const html = form();
 
   it('affiche les champs du cahier §6.2, chacun avec son libellé', () => {
-    for (const label of ['Nom complet', 'Téléphone (WhatsApp)', 'Email', 'Adresse précise', 'Précisions', 'Note pour la vendeuse']) {
+    for (const label of ['Nom complet', 'Téléphone (WhatsApp)', 'Email', 'Adresse précise', 'Précisions', 'Note pour notre équipe']) {
       expect(html).toContain(label);
     }
     expect(html).toContain('(facultatif)');
@@ -194,10 +194,10 @@ describe('formulaire de commande — montants et note de paiement', () => {
   it('hors Abidjan : paiement intégral par Wave, sans numéro (RM-08)', () => {
     const html = form({ amounts: { deliveryFee: null, total: null, upfrontAmount: null } }, { zoneType: 'INTERNATIONAL' });
     expect(html).toContain('le paiement intégral de la commande est requis avant l’expédition');
-    expect(html).toContain('le paiement s’effectue par Wave au numéro communiqué par la vendeuse après confirmation de la commande.');
+    expect(html).toContain('le paiement s’effectue par Wave au numéro communiqué par notre équipe après confirmation de la commande.');
     expect(html).not.toContain('Pour les commandes dans les communes d’Abidjan');
     expect(html).toContain('À régler avant expédition');
-    expect(html).toContain('montant confirmé par la vendeuse');
+    expect(html).toContain('montant confirmé par notre équipe');
   });
 
   it('frais connus : affiche frais et total estimé', () => {
