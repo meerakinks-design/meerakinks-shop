@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildSocialLinks } from '@/lib/shop/socials';
+import { buildContactLinks, buildSocialLinks, contactLinkTarget } from '@/lib/shop/socials';
 import { Footer } from '@/components/shop/Footer';
 import type { PublicSettings } from '@/server/services/catalog.queries';
 
@@ -20,6 +20,18 @@ describe('réseaux de la marque', () => {
     expect(buildSocialLinks(all).map((link) => link.name)).toEqual(['whatsapp', 'instagram', 'tiktok', 'facebook']);
     expect(buildSocialLinks({ ...all, tiktokUrl: null, whatsappLink: null }).map((link) => link.name)).toEqual(['instagram', 'facebook']);
     expect(buildSocialLinks(base)).toEqual([]);
+  });
+
+  it('ajoute seulement l’e-mail configuré et ouvre les réseaux dans un nouvel onglet', () => {
+    const links = buildContactLinks({ ...all, contactEmail: 'bonjour@meerakinks.com' });
+    const whatsapp = links.find((link) => link.name === 'whatsapp');
+    const email = links.find((link) => link.name === 'mail');
+    expect(links.map((link) => link.name)).toEqual(['whatsapp', 'instagram', 'tiktok', 'facebook', 'mail']);
+    expect(email).toMatchObject({ label: 'E-mail', href: 'mailto:bonjour@meerakinks.com' });
+    if (!whatsapp || !email) throw new Error('Les liens de contact configurés sont absents.');
+    expect(contactLinkTarget(whatsapp)).toEqual({ target: '_blank', rel: 'noopener noreferrer' });
+    expect(contactLinkTarget(email)).toEqual({});
+    expect(buildContactLinks(base)).toEqual([]);
   });
 
   it('pied de page : les quatre icônes sont sous le logo, dans la zone de marque', () => {

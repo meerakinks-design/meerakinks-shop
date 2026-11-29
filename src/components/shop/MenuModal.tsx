@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { cld } from '@/lib/cloudinary-static';
 import { MODAL_HASHES, PUBLIC_ROUTES } from '@/lib/constants/routes';
-import type { SocialLink } from '@/lib/shop/socials';
+import { contactLinkTarget, type ContactLink } from '@/lib/shop/socials';
 import { useCart } from './CartProvider';
 import { CurtainModal } from './CurtainModal';
 import { ModalLink } from './ModalLink';
@@ -14,13 +14,13 @@ interface MenuModalProps {
   storeName: string;
   showCollections: boolean;
   showContact: boolean;
-  socials: readonly SocialLink[];
+  socials: readonly ContactLink[];
 }
 
 /**
  * Menu en modal : même mécanisme que le panier, la commande et la confirmation (CurtainModal) : deux rideaux de
  * couleur glissent depuis la droite, puis le panneau beige ; le logo de la marque est à gauche de l'en-tête, les liens montent un à un. Le panneau reste collé à droite
- * sur ordinateur, et occupe tout l'écran sur téléphone. Au pied du menu : les icônes WhatsApp, Instagram, TikTok et Facebook.
+ * sur ordinateur, et occupe tout l'écran sur téléphone. Au pied du menu : les liens de contact configurés.
  */
 export function MenuModal({ storeName, showCollections, showContact, socials }: MenuModalProps) {
   const { close } = useModal(MODAL_HASHES.menu);
@@ -68,7 +68,7 @@ export function MenuModal({ storeName, showCollections, showContact, socials }: 
         <ul className="menu-socials" aria-label="Réseaux sociaux">
           {socials.map((social) => (
             <li key={social.name} data-rise="">
-              <a className="menu-social" href={social.href} aria-label={social.label} target="_blank" rel="noopener noreferrer">
+              <a className="menu-social" href={social.href} aria-label={social.label} {...contactLinkTarget(social)}>
                 <SocialIcon name={social.name} size={26} />
               </a>
             </li>

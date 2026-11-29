@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { cld } from '@/lib/cloudinary-static';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { hasContactSection } from '@/lib/shop/contact';
-import { buildContactLinks, contactLinkTarget } from '@/lib/shop/socials';
+import { buildContactLinks, contactLinkTarget, type ContactLink } from '@/lib/shop/socials';
 import type { PublicSettings } from '@/server/services/catalog.queries';
 import { FooterCredit } from './FooterCredit';
 import { SmashGame } from './SmashGame';
@@ -20,7 +20,7 @@ const SIGNATURE = 'Embrassez vos kinks !';
 export function Footer({ settings, showCollections, accents = [] }: { settings: PublicSettings; showCollections: boolean; accents?: readonly string[] }) {
   const { storeName } = settings;
   // WhatsApp, Instagram, TikTok, Facebook, puis l'e-mail : la MÊME liste que le menu hamburger.
-  const icons = buildContactLinks(settings);
+  const icons: ContactLink[] = buildContactLinks(settings);
   const showContact = hasContactSection(settings);
 
   return (
