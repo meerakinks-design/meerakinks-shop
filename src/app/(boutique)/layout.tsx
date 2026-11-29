@@ -14,7 +14,6 @@ import { Header } from '@/components/shop/Header';
 import { IntroLoader } from '@/components/shop/IntroLoader';
 import { MenuModal } from '@/components/shop/MenuModal';
 import { PageTransition } from '@/components/shop/PageTransition';
-import { TranslateRuntime } from '@/components/shop/TranslateRuntime';
 import { WhatsAppFab } from '@/components/shop/WhatsAppFab';
 import { ConfirmationModal } from '@/components/shop/ConfirmationModal';
 import { ModalRouteSync } from '@/components/shop/ModalRouteSync';
@@ -70,8 +69,6 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       </main>
       <Footer settings={settings} showCollections={showCollections} accents={accents} />
       <WhatsAppFab href={assistanceLink} />
-      {/* Google Traduction : ne charge rien tant que la visiteuse reste en français (choix de langue dans le menu). */}
-      <TranslateRuntime />
       {/* Les modals (menu, panier, commande, confirmation) vivent dans le layout, entrent par la droite et partagent le même mécanisme. */}
       <MenuModal storeName={settings.storeName} showCollections={showCollections} showContact={showContact} socials={socials} />
       <CartModal depositAmount={settings.depositAmount} storeName={settings.storeName} />
