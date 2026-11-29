@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { CookieChoice } from '@/components/shop/CookieChoice';
+import { CurrencyChoice } from '@/components/shop/CurrencyChoice';
 import { LegalDocument } from '@/components/shop/LegalDocument';
 import { COOKIES_INTRO, COOKIES_TITLE, cookiesSections } from '@/content/cookies';
 import { HOME_ANALYTICS_ENABLED } from '@/lib/constants/features';
@@ -18,6 +19,7 @@ export default async function CookiesPage() {
   return (
     <LegalDocument title={COOKIES_TITLE} intro={COOKIES_INTRO} sections={cookiesSections({ homeAnalytics: HOME_ANALYTICS_ENABLED })} settings={settings}>
       <CookieChoice />
+      <CurrencyChoice />
     </LegalDocument>
   );
 }

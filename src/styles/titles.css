@@ -26,6 +26,7 @@
 .container.section > h2,
 .section-head h2,
 .contact-intro h2,
+.faq-intro h2,
 .category-title,
 .focus-grid h2,
 .about-block h2,
@@ -38,5 +39,5 @@
 }
 .hero-title { line-height: 0.95; }
 .hero-title-script { margin-top: -0.02em; line-height: 0.9; }
-.section > .container > h2, .container.section > h2, .section-head h2, .contact-intro h2 { line-height: 1; }
+.section > .container > h2, .container.section > h2, .section-head h2, .contact-intro h2, .faq-intro h2 { line-height: 1; }
 .cta-body h2 { line-height: 1; }

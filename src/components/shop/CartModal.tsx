@@ -5,7 +5,7 @@ import { cld } from '@/lib/cloudinary-static';
 import { PUBLIC_ROUTES, MODAL_HASHES, productPath } from '@/lib/constants/routes';
 import { CHECKOUT_ENABLED } from '@/lib/constants/features';
 import { cloudinaryThumbnail } from '@/lib/cloudinary-url';
-import { formatFcfa } from '@/lib/money';
+import { CurrencyNote, Price } from './Price';
 import type { QuoteLine } from '@/lib/shop/quote-types';
 import { useCart } from './CartProvider';
 import { CurtainModal } from './CurtainModal';
@@ -94,7 +94,7 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
                           <TrashIcon />
                         </button>
                       </div>
-                      {!unavailable && <span className="cart-line-meta">{formatFcfa(line.unitPrice)} l’unité</span>}
+                      {!unavailable && <span className="cart-line-meta"><Price amount={line.unitPrice} /> l’unité</span>}
                       {note && (
                         <span className="field-error" role="status">
                           {note}
@@ -106,8 +106,8 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
                         )}
                         {!unavailable && (
                           <p className="cart-line-price">
-                            {line.regularPrice !== null && <s>{formatFcfa(line.regularPrice * line.quantity)}</s>}
-                            <strong>{formatFcfa(line.lineTotal)}</strong>
+                            {line.regularPrice !== null && <s><Price amount={line.regularPrice * line.quantity} /></s>}
+                            <strong><Price amount={line.lineTotal} /></strong>
                           </p>
                         )}
                       </div>
@@ -133,8 +133,9 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
               </p>
               <p className="cart-row cart-subtotal">
                 <span>Sous-total</span>
-                <strong>{quoteIsCurrent ? formatFcfa(quote.subtotal) : 'Mise à jour…'}</strong>
+                <strong>{quoteIsCurrent ? <Price amount={quote.subtotal} /> : 'Mise à jour…'}</strong>
               </p>
+              <CurrencyNote variant="cart" totalFcfa={quoteIsCurrent ? quote.subtotal : null} />
             </div>
 
             <div className="cart-checkout-bar">

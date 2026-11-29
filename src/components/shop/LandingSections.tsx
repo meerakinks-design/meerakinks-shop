@@ -327,28 +327,29 @@ export function Faq({ settings, delays, notes }: { settings: PublicSettings; del
   const items = faqItems(settings.depositAmount, settings.storeName, delays, notes);
   const askLink = whatsappLink(settings.whatsappNumber, fill(LANDING.contact.whatsappMessage, { storeName: settings.storeName }));
   return (
-    <section id="faq" className="section" aria-labelledby="faq-title">
-      <div className="container">
-        <Spaghetti as="h2" id="faq-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
-        <p className="lead">{copy.text}</p>
-        <div>
-          <div>
-            <div className="faq-list">
-              {items.map((item) => (
-                <details key={item.question}>
-                  <summary>{item.question}</summary>
-                  <p>{item.answer}</p>
-                </details>
-              ))}
-            </div>
-            {askLink && (
-              <p>
-                <a className="btn btn-quiet" href={askLink} target="_blank" rel="noopener noreferrer">
-                  {copy.cta}
-                </a>
-              </p>
-            )}
+    <section id="faq" className="section faq-section" aria-labelledby="faq-title">
+      {/* Deux colonnes sur ordinateur : titre et texte FIXES à gauche (sticky), accordéons qui DÉFILENT à droite. Empilé sur téléphone. */}
+      <div className="container faq-split">
+        <div className="faq-intro">
+          <Spaghetti as="h2" id="faq-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
+          <p className="lead">{copy.text}</p>
+        </div>
+        <div className="faq-col">
+          <div className="faq-list">
+            {items.map((item) => (
+              <details key={item.question}>
+                <summary>{item.question}</summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
           </div>
+          {askLink && (
+            <p className="faq-ask">
+              <a className="btn btn-quiet" href={askLink} target="_blank" rel="noopener noreferrer">
+                {copy.cta}
+              </a>
+            </p>
+          )}
         </div>
       </div>
       <JsonLd

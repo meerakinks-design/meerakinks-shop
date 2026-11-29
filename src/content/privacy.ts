@@ -33,6 +33,7 @@ export function privacySections(options: { homeAnalytics: boolean }): LegalSecti
         'Ensuite, nous notons le suivi de votre commande : son état, les paiements reçus (montants et dates) et nos notes de suivi.',
         'Le site ne demande aucun numéro de carte bancaire.',
         `Quand vous visitez le site : l’hébergeur voit des informations de base (l’adresse de votre connexion, la date, la page demandée) pour afficher le site et le protéger. Pour éviter les abus (commandes répétées, tentatives de connexion), le site compte vos demandes pendant 10 minutes à 1 heure, à partir d’une version brouillée de votre connexion et de votre numéro de téléphone, et non des valeurs elles-mêmes. Cette version brouillée est effacée automatiquement au plus tard ${RATE_LIMIT_FINGERPRINT_MAX_DAYS} jours après.`,
+        'Pour vous proposer vos prix dans votre devise (euro, dollar, dirham…), le pays approximatif deviné par l’hébergeur à partir de votre connexion est lu une seule fois, sans rien garder. Cela ne dépend pas de votre choix sur la mesure d’audience.',
         homeAnalytics
           ? 'Si vous l’acceptez : des statistiques de visite (pays, région et ville approximatifs, type d’appareil et navigateur, provenance de la visite, pages vues, boutons touchés, durée de visite). L’hébergeur devine le lieu à partir de votre connexion : nous ne gardons pas l’adresse de votre connexion. Ces statistiques ne sont pas reliées à votre commande ni à votre identité.'
           : 'Si vous l’acceptez : des statistiques de visite (pays, ville approximative, pages vues, provenance de la visite). Nous ne gardons pas l’adresse de votre connexion.',
@@ -69,6 +70,8 @@ export function privacySections(options: { homeAnalytics: boolean }): LegalSecti
         'Neon : le service où sont enregistrées les commandes.',
         'Resend : il envoie les emails (confirmation de commande si vous avez donné votre adresse email, alertes pour notre équipe).',
         'Cloudinary : il affiche les photos des produits.',
+        'Google Traduction : seulement si vous choisissez une autre langue que le français dans le menu. Google traduit alors les textes de la page et reçoit votre demande, comme tout site que vous visitez, selon ses propres règles. En français, rien n’est envoyé à Google.',
+        'ExchangeRate-API : il fournit les taux de change pour afficher les prix dans votre devise. C’est le serveur du site qui les demande : rien sur vous ne lui est transmis.',
         'WhatsApp : si vous nous écrivez par WhatsApp, votre message passe par ce service, selon ses propres règles.',
         'Wave : vous payez avec Wave, selon ses propres règles.',
         'Nous ne vendons pas vos informations et nous ne les donnons pas à des sociétés de publicité.',

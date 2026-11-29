@@ -2,12 +2,12 @@ import Link from 'next/link';
 import { COMMON, GAMMES, type CatalogueEntry } from '@/content/catalogue';
 import { FICHE } from '@/content/fiche-produit';
 import { productPath } from '@/lib/constants/routes';
-import { formatFcfa } from '@/lib/money';
 import { isBundle } from '@/lib/shop/catalogue';
 import type { FicheCardRow } from '@/lib/shop/catalogue';
 import { effectivePrice } from '@/lib/shop/product-display';
 import { PRECAUTION_COLUMNS, parseSheet, precautionFlags, splitEmails, type ProductSheet } from '@/lib/shop/product-sheet';
 import { FichePrice } from './FichePrice';
+import { Price } from './Price';
 import { GammeDot } from './ShowcaseCard';
 
 const gammeLabel = (key: keyof typeof GAMMES) => `Gamme ${GAMMES[key].label.toLowerCase()} · ${GAMMES[key].need}`;
@@ -148,7 +148,7 @@ function ContentCard({ row }: { row: FicheCardRow }) {
           <span className="fiche-content-name">{row.name}</span>
           {sheet.kind && <span className="fiche-content-kind">{sheet.kind}</span>}
           <span className="fiche-content-meta">
-            {sheet.gamme && <GammeDot gamme={sheet.gamme} />} {[sheet.size, formatFcfa(effectivePrice(row))].filter(Boolean).join(' · ')}
+            {sheet.gamme && <GammeDot gamme={sheet.gamme} />} {sheet.size ? `${sheet.size} · ` : ''}<Price amount={effectivePrice(row)} />
           </span>
           <span className="fiche-cta">{FICHE.contents.seeSheet} →</span>
         </span>

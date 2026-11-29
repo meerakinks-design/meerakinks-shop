@@ -9,6 +9,8 @@ import { CheckoutModal } from '@/components/shop/CheckoutModal';
 import { AnalyticsTracker } from '@/components/shop/AnalyticsTracker';
 import { ConsentGatedAnalytics } from '@/components/shop/ConsentGatedAnalytics';
 import { CookieBanner } from '@/components/shop/CookieBanner';
+import { CurrencyBanner } from '@/components/shop/CurrencyBanner';
+import { CurrencyProvider } from '@/components/shop/CurrencyProvider';
 import { Footer } from '@/components/shop/Footer';
 import { Header } from '@/components/shop/Header';
 import { IntroLoader } from '@/components/shop/IntroLoader';
@@ -58,35 +60,41 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   const assistanceLink = whatsappLink(settings.whatsappNumber, fill(LANDING.contact.whatsappMessage, { storeName: settings.storeName }));
 
   return (
-    <CartProvider>
-      {/* Modak (titres et grand titre du héros) : chargée tout de suite pour éviter le saut de police au premier affichage. */}
-      <link rel="preload" href="/fonts/modak-latin-400.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-      <a className="skip-link" href="#contenu">
-        Aller au contenu
-      </a>
-      <Header storeName={settings.storeName} />
-      <main id="contenu" tabIndex={-1}>
-        {children}
-      </main>
-      <Footer settings={settings} showCollections={showCollections} accents={accents} />
-      <WhatsAppFab href={assistanceLink} />
-      {/* Google Traduction : ne charge rien tant que la visiteuse reste en français (choix de langue dans le menu). */}
-      <TranslateRuntime />
-      {/* Les modals (menu, panier, commande, confirmation) vivent dans le layout, entrent par la droite et partagent le même mécanisme. */}
-      <MenuModal storeName={settings.storeName} showCollections={showCollections} showContact={showContact} socials={socials} />
-      <CartModal depositAmount={settings.depositAmount} storeName={settings.storeName} />
-      {CHECKOUT_ENABLED && <CheckoutModal depositAmount={settings.depositAmount} zones={zones} deliveryNotes={delivery.notes} />}
-      <ConfirmationModal depositAmount={settings.depositAmount} storeName={settings.storeName} deliveryNotes={delivery.notes} />
-      <ModalRouteSync />
-      <PageTransition />
-      <IntroLoader
-        logoSrc={cld('/brand/logo-meera-kinks.png', { width: 500 })}
-        productSrcs={LOADER_PRODUCTS.map((product) => cld(`/loader/${product.name}.webp`))}
-        storeName={settings.storeName}
-      />
-      <CookieBanner homeAnalytics={HOME_ANALYTICS_ENABLED} />
-      <ConsentGatedAnalytics />
-      {HOME_ANALYTICS_ENABLED && <AnalyticsTracker />}
-    </CartProvider>
+    <CurrencyProvider>
+      <CartProvider>
+        {/* Modak (titres et grand titre du héros) : chargée tout de suite pour éviter le saut de police au premier affichage. */}
+        <link rel="preload" href="/fonts/modak-latin-400.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <a className="skip-link" href="#contenu">
+          Aller au contenu
+        </a>
+        <Header storeName={settings.storeName} />
+        <main id="contenu" tabIndex={-1}>
+          {children}
+        </main>
+        <Footer settings={settings} showCollections={showCollections} accents={accents} />
+        <WhatsAppFab href={assistanceLink} />
+        {/* Google Traduction : ne charge rien tant que la visiteuse reste en français (choix de langue dans le menu). */}
+        <TranslateRuntime />
+        {/* Les modals (menu, panier, commande, confirmation) vivent dans le layout, entrent par la droite et partagent le même mécanisme. */}
+        <MenuModal storeName={settings.storeName} showCollections={showCollections} showContact={showContact} socials={socials} />
+        <CartModal depositAmount={settings.depositAmount} storeName={settings.storeName} />
+        {CHECKOUT_ENABLED && <CheckoutModal depositAmount={settings.depositAmount} zones={zones} deliveryNotes={delivery.notes} />}
+        <ConfirmationModal depositAmount={settings.depositAmount} storeName={settings.storeName} deliveryNotes={delivery.notes} />
+        <ModalRouteSync />
+        <PageTransition />
+        <IntroLoader
+          logoSrc={cld('/brand/logo-meera-kinks.png', { width: 500 })}
+          productSrcs={LOADER_PRODUCTS.map((product) => cld(`/loader/${product.name}.webp`))}
+          storeName={settings.storeName}
+        />
+        {/* Proposition de devise (selon le pays) et bannière des cookies : empilées dans le même cadre, la devise au-dessus. */}
+        <div className="banner-stack">
+          <CurrencyBanner />
+          <CookieBanner homeAnalytics={HOME_ANALYTICS_ENABLED} />
+        </div>
+        <ConsentGatedAnalytics />
+        {HOME_ANALYTICS_ENABLED && <AnalyticsTracker />}
+      </CartProvider>
+    </CurrencyProvider>
   );
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { cld } from '@/lib/cloudinary-static';
 import { MODAL_HASHES, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { contactLinkTarget, type ContactLink } from '@/lib/shop/socials';
+import { CurrencySelect } from './CurrencySelect';
 import { CurtainModal } from './CurtainModal';
 import { LanguageSelect } from './LanguageSelect';
 import { SocialIcon } from './SocialIcons';
@@ -21,7 +22,7 @@ interface MenuModalProps {
  * Menu en modal : même mécanisme que le panier, la commande et la confirmation (CurtainModal) : deux rideaux de
  * couleur glissent depuis la droite, puis le panneau beige ; le logo de la marque est à gauche de l'en-tête, les liens montent un à un. Le panneau reste collé à droite
  * sur ordinateur, et occupe tout l'écran sur téléphone. Les liens : Boutique, Collections, Notre histoire, Contact (le panier n'y figure plus : il a son bouton dans l'en-tête).
- * Au pied du menu, sur UNE ligne : le choix de la langue (Google Traduction) puis les icônes WhatsApp, Instagram, TikTok, Facebook et e-mail (celles qui sont configurées).
+ * Au pied du menu : le choix de la langue (Google Traduction), celui de la devise d'affichage des prix, puis les icônes WhatsApp, Instagram, TikTok, Facebook et e-mail (celles qui sont configurées) ; le tout passe à la ligne si l'écran est étroit.
  */
 export function MenuModal({ storeName, showCollections, showContact, socials }: MenuModalProps) {
   const { close } = useModal(MODAL_HASHES.menu);
@@ -58,9 +59,10 @@ export function MenuModal({ storeName, showCollections, showContact, socials }: 
         </ul>
       </nav>
 
-      {/* Langue et réseaux sur la même ligne (le panier a son propre bouton dans l'en-tête du site). */}
+      {/* Langue, devise et réseaux : une même rangée qui passe à la ligne si l'écran est étroit (le panier a son propre bouton dans l'en-tête du site). */}
       <div className="menu-foot">
         <LanguageSelect />
+        <CurrencySelect />
 
         {socials.length > 0 && (
           <ul className="menu-socials" aria-label="Nous joindre et réseaux sociaux">

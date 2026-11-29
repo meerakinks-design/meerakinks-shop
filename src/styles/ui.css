@@ -126,6 +126,11 @@ html.is-intro { overflow: hidden; }
 .menu-lang-select { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 0.5rem 0 2.5rem; border: 2px solid var(--color-brown); border-radius: 12px; background: var(--color-beige); color: var(--color-brown); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
 .menu-lang-select:focus-visible { outline: 3px solid var(--color-orange); outline-offset: 2px; }
 @media (min-width: 700px) { .menu-lang { flex: 0 1 14rem; } }
+/* Devise d'affichage (menu et page « Gérer mes cookies ») : même présentation compacte que la langue (pièces à gauche du champ ; le libellé n'est lu que par les lecteurs d'écran). */
+.menu-currency .menu-lang-label, .currency-select-page .menu-lang-label { position: absolute; left: 0.8rem; top: 1.375rem; display: inline-grid; place-items: center; transform: translateY(-50%); color: var(--color-brown); pointer-events: none; }
+.menu-currency .menu-lang-label > span, .currency-select-page .menu-lang-label > span { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.menu-lang-note { margin: var(--space-2) 0 0; font-size: 0.875rem; line-height: 1.4; }
+.currency-select-page { max-width: 18rem; }
 
 /* Google Traduction : le widget reste caché (l'interface est le <select> du menu) et on neutralise ce qu'il ajoute à la page :
    bandeau « Traduit en… » (iframe), décalage du <body>, infobulle et surlignage au survol du texte traduit. */
@@ -313,6 +318,11 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 .cookie-banner a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .cookie-banner-actions { display: flex; gap: var(--space-2); }
 .cookie-banner-actions .btn { flex: 1; min-height: 3rem; font-size: 1.0625rem; }
+/* Bannière des cookies et proposition de devise : empilées dans le même cadre fixe, jamais l'une sur l'autre (la devise au-dessus). */
+.banner-stack { position: fixed; inset: auto 0.75rem 0.75rem; z-index: 60; display: flex; flex-direction: column; gap: 0.5rem; max-width: 40rem; margin-inline: auto; pointer-events: none; }
+.banner-stack > .cookie-banner { position: static; inset: auto; z-index: auto; width: 100%; max-width: none; margin: 0; pointer-events: auto; }
+@media (max-width: 639px) { .currency-banner { padding: 0.875rem 1rem; } .currency-banner p { margin-bottom: var(--space-2); font-size: 0.875rem; line-height: 1.4; } .currency-banner .cookie-banner-actions .btn { min-height: 2.75rem; font-size: 1rem; } }
+.currency-note { margin: var(--space-3) 0 0; font-size: 0.875rem; line-height: 1.45; text-align: left; }
 
 /* ---------- Retouches après contrôle visuel ---------- */
 .carousel-track { padding: var(--space-2) 0.35rem; }
@@ -425,6 +435,20 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
   .contact-split { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: clamp(2rem, 6vw, 6rem); }
   /* Fixe pendant que le formulaire défile : le texte reste sous les yeux jusqu'à la fin du formulaire (en-tête transparent de 5 rem). */
   .contact-intro { position: sticky; top: 7rem; }
+}
+
+/* ---------- FAQ : titre et texte fixes à gauche, accordéons à droite qui défilent (même mise en page que le Contact) ---------- */
+.faq-split { display: grid; gap: var(--space-8); align-items: start; }
+.faq-intro { display: grid; gap: var(--space-4); align-content: start; text-align: left; }
+.faq-intro h2 { max-width: 13ch; margin: 0; text-align: left; text-wrap: balance; }
+.section .faq-intro .lead { max-width: 28rem; margin: 0; font-size: var(--text-desc); line-height: 1.45; text-align: left; }
+.faq-col { min-width: 0; }
+.faq-col .faq-list { margin-block: 0; }
+.faq-ask { margin: var(--space-6) 0 0; text-align: left; }
+@media (min-width: 900px) {
+  .faq-split { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: clamp(2rem, 6vw, 6rem); }
+  /* Fixe pendant que les questions défilent (en-tête transparent de 5 rem). */
+  .faq-intro { position: sticky; top: 7rem; }
 }
 
 /* ---------- Boutons principaux : la forme « déformée » du bouton « Découvrir les soins » du héros ----------

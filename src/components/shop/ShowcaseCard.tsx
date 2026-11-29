@@ -4,9 +4,9 @@ import { GAMMES, type GammeKey } from '@/content/catalogue';
 import { SHOWCASE, SHOWCASE_CART } from '@/content/vitrine';
 import { cloudinaryResponsive } from '@/lib/cloudinary-url';
 import { productPath } from '@/lib/constants/routes';
-import { formatFcfa } from '@/lib/money';
 import type { ShowcaseCardData } from '@/lib/shop/catalogue';
 import { effectivePrice } from '@/lib/shop/product-display';
+import { Price } from './Price';
 import { ShowcaseAdd } from './ShowcaseAdd';
 
 interface ShowcaseCardProps {
@@ -57,7 +57,7 @@ export function ShowcaseCard({ card, slot, priority = false }: ShowcaseCardProps
           <h4 className="showcase-name">{card.name}</h4>
           {card.kind && <span className="showcase-kind">{card.kind}</span>}
           <span className="showcase-size showcase-price">
-            {card.gamme ? <GammeDot gamme={card.gamme} /> : <span className="dot" aria-hidden="true" />} {formatFcfa(effectivePrice(card))}
+            {card.gamme ? <GammeDot gamme={card.gamme} /> : <span className="dot" aria-hidden="true" />} <Price amount={effectivePrice(card)} />
           </span>
         </Link>
         {SHOWCASE_CART && <ShowcaseAdd product={card} />}

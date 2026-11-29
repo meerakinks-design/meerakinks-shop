@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { cld } from '@/lib/cloudinary-static';
 import { MODAL_HASHES, PUBLIC_ROUTES } from '@/lib/constants/routes';
-import { formatFcfa } from '@/lib/money';
 import { useCart } from './CartProvider';
+import { useCurrency } from './CurrencyProvider';
 import { ModalLink } from './ModalLink';
 
 function MenuIcon() {
@@ -36,9 +36,10 @@ interface HeaderProps {
 
 export function Header({ storeName }: HeaderProps) {
   const { hydrated, itemCount, estimatedTotal } = useCart();
+  const { format } = useCurrency();
   const count = hydrated ? itemCount : 0;
   const total = hydrated && count > 0 && estimatedTotal !== null ? estimatedTotal : null;
-  const cartLabel = count === 0 ? 'Panier : vide' : `Panier : ${count} article${count > 1 ? 's' : ''}${total !== null ? `, ${formatFcfa(total)}` : ''}`;
+  const cartLabel = count === 0 ? 'Panier : vide' : `Panier : ${count} article${count > 1 ? 's' : ''}${total !== null ? `, ${format(total)}` : ''}`;
 
   return (
     <header className="site-header">

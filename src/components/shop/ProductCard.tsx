@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { productPath } from '@/lib/constants/routes';
-import { formatFcfa } from '@/lib/money';
 import { effectivePrice, hasPromotion, isOutOfStock } from '@/lib/shop/product-display';
 import type { ShopProduct } from '@/lib/shop/sections';
 import { CardCartControl } from './CardCartControl';
+import { OldPrice, Price } from './Price';
 import { ProductImage } from './ProductImage';
 
 interface ProductCardProps {
@@ -31,7 +31,7 @@ export function ProductCard({ product, showCategory = false, priority = false, s
         <Link href={productPath(product.slug)}>{product.name}</Link>
       </h3>
       <p className="product-card-price">
-        {hasPromotion(product) && <s aria-label={`Ancien prix ${formatFcfa(product.price)}`}>{formatFcfa(product.price)}</s>} <strong>{formatFcfa(price)}</strong>
+        {hasPromotion(product) && <OldPrice amount={product.price} />} <strong><Price amount={price} /></strong>
       </p>
       {showCategory && product.category && (
         <p className="product-card-category">

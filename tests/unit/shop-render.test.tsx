@@ -265,6 +265,19 @@ describe('sections de la landing', () => {
     expect(html).not.toContain('2 000 FCFA');
     expect(html).not.toMatch(/<script[^>]*>[^<]*<[^/]/); // rien de non échappé dans le JSON-LD
   });
+
+  it('FAQ : titre et texte dans la colonne gauche fixe, les accordéons dans la colonne droite qui défile', () => {
+    const html = renderToStaticMarkup(<Faq settings={settings({ depositAmount: 3500 })} />);
+    const left = html.indexOf('class="faq-intro"');
+    const right = html.indexOf('class="faq-col"');
+    expect(left).toBeGreaterThan(-1);
+    expect(right).toBeGreaterThan(left);
+    const intro = html.slice(left, right);
+    expect(intro).toContain('aria-label="Tout ce qu’il faut savoir avant de commander."');
+    expect(intro).toContain('Retrouvez les réponses aux questions fréquentes sur les produits, les commandes, le paiement et la livraison.');
+    expect(intro).not.toContain('<details');
+    expect(html.slice(right).match(/<details/g)).toHaveLength(9);
+  });
 });
 
 describe('produit mis en avant de la landing', () => {

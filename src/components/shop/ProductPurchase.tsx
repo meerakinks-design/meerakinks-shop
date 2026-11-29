@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { PRODUCT_TEXT } from '@/content/product-page';
-import { formatFcfa } from '@/lib/money';
 import { isOutOfStock, maxOrderableQuantity } from '@/lib/shop/product-display';
 import { useCart } from './CartProvider';
+import { useCurrency } from './CurrencyProvider';
 import { QuantityStepper } from './QuantityStepper';
 
 interface ProductPurchaseProps {
@@ -21,6 +21,7 @@ interface ProductPurchaseProps {
  */
 export function ProductPurchase({ product, stickyBar = true }: ProductPurchaseProps) {
   const { add, quantityOf, hydrated } = useCart();
+  const { format } = useCurrency();
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const [barVisible, setBarVisible] = useState(false);
@@ -71,7 +72,7 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
   }
 
   const chosen = Math.max(1, Math.min(quantity, max));
-  const total = formatFcfa(currentPrice * chosen);
+  const total = format(currentPrice * chosen);
 
   function handleAdd() {
     add({ ...product, price: currentPrice, stock: currentStock, variantId }, chosen);

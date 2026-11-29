@@ -1,5 +1,6 @@
 import { CART_TTL_MS } from '@/lib/shop/cart';
 import { CONSENT_COOKIE_DAYS, type ConsentState } from '@/lib/consent';
+import { CURRENCY_COOKIE_DAYS } from '@/lib/currency';
 import { ANALYTICS_DETAIL_RETENTION_DAYS, ANALYTICS_VISITOR_COOKIE_DAYS } from '@/lib/constants/retention';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 
@@ -84,6 +85,9 @@ export function cookiesSections(options: { homeAnalytics: boolean }): LegalSecti
       `Votre choix (accepter ou refuser) : gardé ${CONSENT_COOKIE_DAYS} jours.`,
       `Votre panier : les produits et les quantités, gardés ${days(CART_TTL_MS)} jours pour que vous les retrouviez. Il est nécessaire au fonctionnement de la boutique et ne dépend pas de votre choix.`,
       'Un repère temporaire, effacé quand vous fermez l’onglet, qui permet de télécharger votre reçu juste après la commande.',
+      `Votre devise d’affichage des prix (FCFA, euro, dollar…), seulement si vous la choisissez : gardée ${CURRENCY_COOKIE_DAYS} jours. Elle ne dépend pas de votre choix sur la mesure d’audience. Les paiements restent toujours en FCFA.`,
+      'Un repère temporaire, effacé quand vous fermez l’onglet, qui évite de vous reproposer une devise à chaque page.',
+      'Votre langue, seulement si vous choisissez une autre langue que le français dans le menu : un repère nommé « googtrans », lu par Google Traduction et effacé quand vous fermez le navigateur. Tant que vous restez en français, le site ne contacte pas Google.',
       ...(homeAnalytics
         ? [
             `Si vous acceptez : un numéro de visiteur choisi au hasard, gardé ${ANALYTICS_VISITOR_COOKIE_DAYS} jours, qui permet de reconnaître un navigateur qui revient. Il est effacé si vous refusez.`,

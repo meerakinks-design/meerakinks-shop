@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { useRef, useState, type CSSProperties } from 'react';
 import { cloudinaryTransform } from '@/lib/cloudinary-url';
 import { categoryPath, productPath } from '@/lib/constants/routes';
-import { formatFcfa } from '@/lib/money';
 import { effectivePrice, hasPromotion } from '@/lib/shop/product-display';
 import type { CategorySection } from '@/lib/shop/sections';
 import { CardCartControl } from './CardCartControl';
+import { OldPrice, Price } from './Price';
 import { ProductImage } from './ProductImage';
 
 /**
@@ -64,7 +64,7 @@ function CategoryBlock({ section, index }: { section: CategorySection; index: nu
                   </span>
                   <span className="pill-text">
                     <strong>{item.name}</strong>
-                    <small>{formatFcfa(effectivePrice(item))}</small>
+                    <small><Price amount={effectivePrice(item)} /></small>
                   </span>
                 </button>
               </li>
@@ -84,7 +84,7 @@ function CategoryBlock({ section, index }: { section: CategorySection; index: nu
               <Link href={productPath(product.slug)}>{product.name}</Link>
             </h3>
             <p className="product-card-price">
-              {hasPromotion(product) && <s>{formatFcfa(product.price)}</s>} <strong>{formatFcfa(effectivePrice(product))}</strong>
+              {hasPromotion(product) && <OldPrice amount={product.price} />} <strong><Price amount={effectivePrice(product)} /></strong>
             </p>
             <CardCartControl product={{ id: product.id, name: product.name, price: effectivePrice(product), stock: product.stock }} />
             <Link className="section-link" href={productPath(product.slug)}>
