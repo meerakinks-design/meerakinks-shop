@@ -7,7 +7,7 @@ import type { Material } from './effects';
 
 export type Voice =
   | { kind: 'noise'; at: number; duration: number; gain: number; filter: 'bandpass' | 'lowpass' | 'highpass'; from: number; to: number; q: number }
-  | { kind: 'tone'; at: number; duration: number; gain: number; wave: 'sine' | 'triangle' | 'square'; from: number; to: number };
+  | { kind: 'tone'; at: number; duration: number; gain: number; wave: 'sine' | 'triangle' | 'square' | 'sawtooth'; from: number; to: number };
 
 type Random = () => number;
 const between = (random: Random, min: number, max: number) => min + (max - min) * random();
@@ -60,6 +60,39 @@ export function planCut({ material, combo, radius }: CutSound, random: Random): 
   // Petite note de récompense à partir de la deuxième coupe du geste.
   if (combo >= 1) voices.push({ kind: 'tone', at: 0.05, duration: 0.15, gain: 0.06, wave: 'sine', from: 880 * comboRatio(combo), to: 880 * comboRatio(combo) });
   return voices;
+}
+
+/**
+ * Le bocal piège qui éclate : un verre qui se brise sur un son FAUX (deux notes graves en quarte augmentée qui retombent, un
+ * « bwomp » sourd), puis le grouillement des bêtes — un bourdonnement et une grêle de petits crépitements de pattes.
+ */
+export function planTrap({ radius }: { radius: number }, random: Random): Voice[] {
+  const pitch = (36 / Math.max(20, radius)) ** 0.25;
+  const voices: Voice[] = [
+    { kind: 'noise', at: 0, duration: 0.08, gain: 0.2, filter: 'highpass', from: 2800, to: 6000, q: 0.7 },
+    { kind: 'tone', at: 0, duration: 0.34, gain: 0.34, wave: 'sine', from: 150 * pitch, to: 42 },
+    { kind: 'tone', at: 0.01, duration: 0.5, gain: 0.13, wave: 'sawtooth', from: 233 * pitch, to: 66 },
+    { kind: 'tone', at: 0.01, duration: 0.5, gain: 0.11, wave: 'sawtooth', from: 165 * pitch, to: 47 },
+    { kind: 'noise', at: 0.02, duration: 0.24, gain: 0.26, filter: 'lowpass', from: 900, to: 180, q: 0.8 },
+    // Bourdonnement du grouillement.
+    { kind: 'tone', at: 0.12, duration: 0.8, gain: 0.05, wave: 'sawtooth', from: 96, to: 84 },
+    { kind: 'noise', at: 0.1, duration: 0.85, gain: 0.05, filter: 'bandpass', from: 1500, to: 2600, q: 2.2 },
+  ];
+  const pings = 4 + Math.floor(random() * 3);
+  for (let index = 0; index < pings; index += 1) {
+    const frequency = between(random, 1700, 4300) * pitch;
+    voices.push({ kind: 'tone', at: 0.012 + random() * 0.15, duration: between(random, 0.1, 0.26), gain: between(random, 0.03, 0.07), wave: 'triangle', from: frequency, to: frequency * 0.98 });
+  }
+  // Crépitements de pattes : une quinzaine de tout petits clics aigus, éparpillés sur près d'une seconde.
+  for (let index = 0; index < 15; index += 1) {
+    voices.push({ kind: 'noise', at: 0.18 + random() * 0.8, duration: between(random, 0.018, 0.05), gain: between(random, 0.03, 0.075), filter: 'highpass', from: between(random, 3200, 7200), to: 2400, q: 0.9 });
+  }
+  return voices;
+}
+
+/** Nouveau niveau : deux notes qui montent, brèves. */
+export function planLevelUp(): Voice[] {
+  return [0, 5].map((semitones, index) => ({ kind: 'tone', at: index * 0.09, duration: 0.2, gain: 0.08, wave: 'triangle', from: NOTE(semitones, 659.25), to: NOTE(semitones, 659.25) }) as Voice);
 }
 
 const NOTE = (semitones: number, base = 523.25) => base * 2 ** (semitones / 12);
@@ -143,6 +176,15 @@ export class SmashAudio {
 
   cut(sound: CutSound): void {
     this.play(planCut(sound, this.random));
+  }
+
+  /** Le pot piège éclate. */
+  trap(radius: number): void {
+    this.play(planTrap({ radius }, this.random));
+  }
+
+  levelUp(): void {
+    this.play(planLevelUp());
   }
 
   start(): void {

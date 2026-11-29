@@ -19,8 +19,8 @@ export interface TicketLine {
   /** « 2 × Sérum éclat » */
   label: string;
   total: string;
-  /** « 10 000 FCFA l’unité », seulement si la quantité dépasse 1. */
-  unitNote: string | null;
+  /** « 10 000 FCFA l’unité » : le prix unitaire figure sur chaque ligne, quelle que soit la quantité. */
+  unitNote: string;
 }
 
 export interface TicketTotal {
@@ -84,7 +84,7 @@ export function buildTicketModel(order: OrderRecap, options: { shopName?: string
     lines: order.lines.map((line) => ({
       label: plain(`${line.quantity} × ${line.name}`),
       total: money(line.lineTotal),
-      unitNote: line.quantity > 1 ? `${money(line.unitPrice)} l’unité` : null,
+      unitNote: `${money(line.unitPrice)} l’unité`,
     })),
     totals,
     stamp: RECEIPT_TEXT.stamp,
@@ -342,10 +342,8 @@ function paintTicket(p: Painter, model: TicketModel, theme: TicketTheme): number
     nameLines.forEach((text, index) => paintText(p, text, PAD, y + index * 17, 13, 400, theme.ink));
     paintText(p, line.total, TICKET_WIDTH - PAD, y, 13, 700, theme.ink, 'right');
     y += (nameLines.length - 1) * 17;
-    if (line.unitNote) {
-      y += 15;
-      paintText(p, line.unitNote, PAD + 18, y, 10.5, 400, theme.muted);
-    }
+    y += 15;
+    paintText(p, line.unitNote, PAD + 18, y, 10.5, 400, theme.muted);
     y += 24;
   }
   y -= 6;

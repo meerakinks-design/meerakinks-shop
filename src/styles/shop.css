@@ -279,6 +279,19 @@ body:has(dialog[open]) { overflow: hidden; }
 .cart-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--color-brown); }
 .cart-intro { margin: 0 0 var(--space-3); }
 .cart-continue { margin: var(--space-3) 0 0; }
+/* Infos livraison : l'accordéon de la FAQ (fiche.css), un peu plus compact dans le panneau du panier. */
+.cart-info.faq-list { margin-block: var(--space-2) 0; }
+.cart-info.faq-list summary { padding: var(--space-3) var(--space-4); font-size: clamp(1.0625rem, 4.2vw, 1.25rem); }
+.cart-info.faq-list details p { padding: 0 var(--space-4) var(--space-3); font-size: 0.9375rem; line-height: 1.5; }
+.cart-info.faq-list details p:last-child { padding-bottom: var(--space-4); }
+.cart-zone-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3); }
+.cart-zone-pill { min-height: 2.5rem; padding: 0 0.9rem; border: 2px solid var(--color-brown); border-radius: 999px; background: transparent; color: var(--color-brown); font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer; }
+.cart-zone-pill[aria-pressed='true'] { background: var(--color-brown); color: var(--color-beige); }
+.cart-zone-pill:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.cart-info.faq-list details p.cart-zone-fee { display: grid; gap: 0.15rem; font-size: 1rem; }
+.cart-zone-fee strong { font-weight: 800; }
+.cart-zone-fee span { font-size: 1.25rem; font-weight: 800; color: var(--color-terracotta); }
+.cart-info-more .link-button { display: inline-flex; align-items: center; font-weight: 700; }
 .cart-lines { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; }
 .cart-line { display: grid; grid-template-columns: 5.5rem 1fr; gap: var(--space-3); padding-block: var(--space-4); border-bottom: 1px dashed var(--line-strong); }
 .cart-line:first-child { padding-top: 0; }

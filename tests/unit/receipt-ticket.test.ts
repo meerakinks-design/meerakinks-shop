@@ -87,10 +87,10 @@ describe('modèle du reçu', () => {
     expect(buildTicketModel(order(), { issuedAt: ISSUED }).steps).toEqual([...ORDER_NOTICE_CONFIRMATION_STEPS]);
   });
 
-  it('n’imprime que la quantité et l’unité des lignes multiples, sans espace insécable (polices monospace)', () => {
+  it('imprime sur chaque ligne la quantité et le prix unitaire (même pour une seule unité), sans espace insécable (polices monospace)', () => {
     const model = buildTicketModel(order(), { issuedAt: ISSUED });
     expect(model.lines[0]).toMatchObject({ label: '2 × Sérum éclat', total: '20 000 FCFA', unitNote: '10 000 FCFA l’unité' });
-    expect(model.lines[1]?.unitNote).toBeNull();
+    expect(model.lines[1]).toMatchObject({ label: '1 × Savon noir', total: '4 000 FCFA', unitNote: '4 000 FCFA l’unité' });
     expect(JSON.stringify(model)).not.toMatch(/[\u202f\u00a0]/);
     expect(plain('12\u202f500\u00a0FCFA')).toBe('12 500 FCFA');
   });

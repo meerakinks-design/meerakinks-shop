@@ -60,9 +60,10 @@ describe('modals à rideaux (même mécanisme partout)', () => {
     expect(modals.confirmation).not.toContain('receipt');
   });
 
-  it('le menu mène à la page « À propos » ; le panier ouvre le modal du panier', () => {
+  it('le menu mène à la page « À propos » ; le panier n’y figure plus (il a son bouton dans l’en-tête)', () => {
     expect(modals.menu).toContain('href="/a-propos"');
-    expect(modals.menu).toContain('href="#panier"');
+    expect(modals.menu).not.toContain('href="#panier"');
+    expect(modals.menu).not.toContain('Mon panier');
   });
 });
 

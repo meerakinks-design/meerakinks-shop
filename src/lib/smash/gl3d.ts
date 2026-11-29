@@ -14,7 +14,7 @@ import { chain, pixelProjection, rotationPart, rotationX, rotationY, rotationZ, 
 export type Rgb = readonly [number, number, number];
 
 /** Nom du fichier .glb de chaque contenant : les produits de la boutique, allégés pour le jeu (tools/optimize-product-glb.py). */
-export const POT_MODEL_FILES: Record<PotKind, string> = { jar: 'jar', dropper: 'dropper', bottle: 'bottle' };
+export const POT_MODEL_FILES: Record<PotKind, string> = { jar: 'jar', dropper: 'dropper', bottle: 'bottle', trap: 'trap' };
 
 /**
  * Matériaux ré-colorés par la couleur de la catégorie, et à quel point. Les produits sont texturés (étiquette, couleurs
@@ -24,6 +24,8 @@ export const TINT_CONFIG: Record<PotKind, { materials: readonly number[]; amount
   jar: { materials: [0], amount: 0.22 },
   dropper: { materials: [0], amount: 0.22 },
   bottle: { materials: [0], amount: 0.22 },
+  // Le bocal piège n'a pas de couleur de catégorie : aucun teint, ni sur le verre ni sur l'intérieur.
+  trap: { materials: [], amount: 0 },
 };
 
 export interface Pose {
@@ -207,7 +209,7 @@ export class Pots3D {
     });
   }
 
-  /** null si WebGL est indisponible ou si un fichier manque : le jeu garde alors ses pots dessinés. */
+  /** null si WebGL est indisponible ou si AUCUN modèle ne se charge : le jeu garde alors ses pots dessinés. */
   static async create(options: Pots3DOptions): Promise<Pots3D | null> {
     try {
       const canvas = options.makeCanvas ? options.makeCanvas() : document.createElement('canvas');
@@ -219,13 +221,23 @@ export class Pots3D {
       const renderer = new Pots3D(canvas, gl, program);
       const fetcher: FetchLike = options.fetcher ?? ((url) => fetch(url));
       const base = options.baseUrl.replace(/\/+$/, '');
+      // Chaque contenant se charge SEUL : un fichier manquant ou illisible (par exemple le bocal piège) ne prive pas les
+      // autres de leur 3D. Un contenant sans modèle garde son dessin 2D (le rendu le décide pot par pot : `hasModel`).
       await Promise.all(
         options.kinds.map(async (kind) => {
-          const file = POT_MODEL_FILES[kind];
-          const [whole, cut] = await Promise.all([fetchBuffer(fetcher, `${base}/${file}.glb`), fetchBuffer(fetcher, `${base}/${file}-cut.glb`)]);
-          renderer.models.set(kind, await renderer.upload(kind, parseGlb(whole), parseGlb(cut)));
+          try {
+            const file = POT_MODEL_FILES[kind];
+            const [whole, cut] = await Promise.all([fetchBuffer(fetcher, `${base}/${file}.glb`), fetchBuffer(fetcher, `${base}/${file}-cut.glb`)]);
+            renderer.models.set(kind, await renderer.upload(kind, parseGlb(whole), parseGlb(cut)));
+          } catch {
+            /* ce contenant reste en 2D */
+          }
         }),
       );
+      if (renderer.models.size === 0) {
+        renderer.dispose();
+        return null;
+      }
       return renderer;
     } catch {
       return null;

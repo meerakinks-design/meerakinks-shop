@@ -17,6 +17,10 @@ export const SEO = {
     title: 'Biographie – Meëra Kinks',
     description: 'Yappi Akouassi, fondatrice de Meëra Kinks, et l’histoire de la marque : des soins capillaires simples et efficaces, faits en Côte d’Ivoire.',
   },
+  help: {
+    title: 'Aide et livraison – Meëra Kinks',
+    description: 'Le parcours d’une commande Meëra Kinks, le paiement et l’organisation des livraisons : à Abidjan, en Côte d’Ivoire et à l’international.',
+  },
   credits: {
     title: 'Crédits – Meëra Kinks',
     description: 'Qui a conçu le site Meëra Kinks : le site web, le jeu et les images en 3D.',

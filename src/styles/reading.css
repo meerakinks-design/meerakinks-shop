@@ -76,3 +76,32 @@
   .about-split > .about-figure-portrait { order: 2; }
   .about-split-reverse { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
 }
+
+/* ---------- Page « Aide et livraison » ----------
+   Le parcours d'une commande reprend les cartes qui se posent les unes sur les autres de la section « guide » (classes why-*, ui.css),
+   en colonne centrée. Dessous : les trois destinations côte à côte sur grand écran, empilées sur téléphone. */
+.aide-page .aide-intro { max-width: 52rem; margin: 0 auto var(--space-6); text-align: center; text-wrap: balance; }
+.aide-page .aide-journey > h2, .aide-page .aide-delivery > h2 { margin-top: 0; text-align: center; }
+.aide-page .aide-journey { margin-top: clamp(2.5rem, 6vw, 4rem); }
+.aide-page .aide-steps { max-width: 46rem; margin-inline: auto; }
+.aide-page .why-step-tab { margin: 0; font-size: clamp(0.9rem, 3.8vw, 1.6rem); font-weight: 800; line-height: 1.05; }
+.aide-page .why-step-card p { margin: 0; font-size: 1.0625rem; text-align: center; }
+.aide-page .aide-list { width: 100%; max-width: 28rem; margin: 0; padding-left: 1.25rem; text-align: left; }
+.aide-page .aide-list li { font-size: 1.0625rem; line-height: 1.4; }
+
+/* « En savoir plus » du panier arrive ici : la section reste sous l'en-tête fixe. */
+.aide-page .aide-delivery { scroll-margin-top: 6.5rem; }
+.aide-page .aide-zones { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-6); }
+@media (min-width: 900px) { .aide-page .aide-zones { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } }
+.aide-page .aide-zone { display: grid; gap: var(--space-3); align-content: start; padding: clamp(1.25rem, 3vw, 1.75rem); border: 2px solid var(--color-brown); border-radius: 1.4rem; background: var(--color-surface); }
+.aide-page .aide-zone h3 { margin: 0; }
+.aide-page .aide-zone-facts { display: grid; gap: var(--space-3); margin: 0; }
+.aide-page .aide-zone-facts dt { font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-terracotta); }
+.aide-page .aide-zone-facts dd { margin: 0; font-size: 1rem; line-height: 1.45; }
+.aide-page .aide-zone-steps-title { margin: 0; font-size: 1rem; font-weight: 800; }
+.aide-page .aide-zone-steps { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.5rem; }
+.aide-page .aide-zone-steps li { font-size: 1rem; line-height: 1.4; }
+.aide-page .aide-services { display: grid; gap: var(--space-2); margin-top: var(--space-8); }
+.aide-page .aide-services h3, .aide-page .aide-services p { margin: 0; }
+.aide-page .aide-service-list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; padding: 0; list-style: none; }
+.aide-page .aide-service-list li { padding: 0.4rem 1rem; border: 2px solid var(--color-brown); border-radius: 999px; font-size: 1rem; font-weight: 700; }

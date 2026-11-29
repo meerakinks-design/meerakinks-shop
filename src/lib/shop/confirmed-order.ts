@@ -30,7 +30,8 @@ export function parseConfirmedOrder(raw: string | null): OrderCreated | null {
     if (typeof data !== 'object' || data === null) return null;
     if (typeof data.reference !== 'string' || data.reference === '') return null;
     if (data.zoneType !== 'ABIDJAN' && data.zoneType !== 'INTERIOR' && data.zoneType !== 'INTERNATIONAL') return null;
-    if (typeof data.placeLabel !== 'string' || !Array.isArray(data.lines)) return null;
+    // Une commande sans article n'existe pas : c'est la réponse « leurre » du champ piège, jamais un reçu à montrer.
+    if (typeof data.placeLabel !== 'string' || !Array.isArray(data.lines) || data.lines.length === 0) return null;
     if (!isNumber(data.subtotal) || !isNumberOrNull(data.deliveryFee) || !isNumberOrNull(data.total) || !isNumberOrNull(data.upfrontAmount)) return null;
     const linesOk = data.lines.every(
       (line) => typeof line === 'object' && line !== null && typeof line.name === 'string' && isNumber(line.quantity) && isNumber(line.unitPrice) && isNumber(line.lineTotal),

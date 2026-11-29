@@ -16,9 +16,9 @@ const load = (file: string) => {
 };
 
 describe('lecteur GLB', () => {
-  it('lit les six fichiers livrés avec le jeu (entier + découpé pour chacun des trois produits)', () => {
+  it('lit les huit fichiers livrés avec le jeu (entier + découpé pour chacun des trois produits, puis pour le bocal piège)', () => {
     const files = readdirSync(ASSETS).filter((file) => file.endsWith('.glb'));
-    expect(files.sort()).toEqual(['bottle-cut.glb', 'bottle.glb', 'dropper-cut.glb', 'dropper.glb', 'jar-cut.glb', 'jar.glb']);
+    expect(files.sort()).toEqual(['bottle-cut.glb', 'bottle.glb', 'dropper-cut.glb', 'dropper.glb', 'jar-cut.glb', 'jar.glb', 'trap-cut.glb', 'trap.glb']);
     for (const kind of POT_KINDS) {
       const base = POT_MODEL_FILES[kind];
       const whole = parseGlb(load(`${base}.glb`));
@@ -82,14 +82,61 @@ describe('lecteur GLB', () => {
     }
   });
 
-  it('les modèles sont allégés : moins de 800 Ko en tout, moins de 6 000 triangles par pot', () => {
-    const glbs = readdirSync(ASSETS).filter((file) => file.endsWith('.glb'));
+  it('les modèles des produits sont allégés : moins de 800 Ko en tout, moins de 6 000 triangles par pot', () => {
+    const glbs = readdirSync(ASSETS).filter((file) => file.endsWith('.glb') && !file.startsWith('trap'));
     expect(glbs.reduce((sum, file) => sum + readFileSync(path.join(ASSETS, file)).length, 0)).toBeLessThan(800_000);
     for (const kind of POT_KINDS) {
       const whole = parseGlb(load(`${POT_MODEL_FILES[kind]}.glb`));
       const triangles = whole.nodes.reduce((sum, node) => sum + node.primitives.reduce((count, primitive) => count + primitive.indices.length / 3, 0), 0);
       expect(triangles).toBeLessThan(6000);
     }
+  });
+
+  it('le bocal piège : entier + découpé, mêmes proportions, coupé au plan x = 0, face de coupe rangée avec sa moitié', () => {
+    expect(POT_MODEL_FILES.trap).toBe('trap');
+    const whole = parseGlb(load('trap.glb'));
+    const cut = parseGlb(load('trap-cut.glb'));
+    const size = whole.bounds.max.map((value, index) => value - (whole.bounds.min[index] as number));
+    expect(size[1] as number).toBeGreaterThan((size[0] as number) * 0.5);
+    for (const axis of [0, 1, 2]) {
+      expect(cut.bounds.max[axis] as number).toBeCloseTo(whole.bounds.max[axis] as number, 2);
+      expect(cut.bounds.min[axis] as number).toBeCloseTo(whole.bounds.min[axis] as number, 2);
+    }
+    // Le disque porte un nom qui finit par « cream_core » (convention du chargeur) ; le reste, ce sont les moitiés.
+    expect(cut.nodes.filter((node) => node.name.endsWith('cream_core'))).toHaveLength(1);
+    const halves = cut.nodes.filter((node) => !node.name.endsWith('cream_core'));
+    expect(halves.length).toBeGreaterThanOrEqual(2);
+    // Chaque nœud d'une moitié « pos » est du côté x ≥ 0, chaque nœud « neg » du côté x ≤ 0 — y compris les faces de coupe, décalées d'un rien.
+    for (const node of halves) {
+      let min = Infinity;
+      let max = -Infinity;
+      for (const primitive of node.primitives) for (let vertex = 0; vertex < primitive.positions.length; vertex += 3) {
+        const [x] = transformPoint(node.matrix, primitive.positions[vertex] as number, primitive.positions[vertex + 1] as number, primitive.positions[vertex + 2] as number);
+        min = Math.min(min, x);
+        max = Math.max(max, x);
+      }
+      const centre = (min + max) / 2;
+      if (node.name.includes('_pos_')) expect(centre).toBeGreaterThanOrEqual(0);
+      else expect(centre).toBeLessThan(0);
+    }
+  });
+
+  it('le bocal piège : verre fumé texturé en JPEG, intérieur « Bug interior » (jamais teinté comme de la crème), léger', () => {
+    const whole = parseGlb(load('trap.glb'));
+    const cut = parseGlb(load('trap-cut.glb'));
+    expect(whole.images).toHaveLength(1);
+    expect(cut.images).toHaveLength(2);
+    for (const image of [...whole.images, ...cut.images]) {
+      expect(image.mimeType).toBe('image/jpeg');
+      expect(image.bytes.length).toBeLessThan(80_000);
+    }
+    expect(cut.materials.map((material) => material.name)).toContain('Bug interior');
+    expect(cut.materials.some((material) => material.name === 'Cream interior')).toBe(false);
+    expect(TINT_CONFIG.trap).toEqual({ materials: [], amount: 0 });
+    const triangles = whole.nodes.reduce((sum, node) => sum + node.primitives.reduce((count, primitive) => count + primitive.indices.length / 3, 0), 0);
+    expect(triangles).toBeLessThan(6000);
+    const weight = ['trap.glb', 'trap-cut.glb'].reduce((sum, file) => sum + readFileSync(path.join(ASSETS, file)).length, 0);
+    expect(weight).toBeLessThan(250_000);
   });
 
   it('accepte KHR_mesh_quantization (le nœud porte l’échelle) mais refuse toute autre extension requise', () => {

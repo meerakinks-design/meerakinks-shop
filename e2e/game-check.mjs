@@ -1,4 +1,8 @@
 // Scénario Chromium du mini-jeu « Cosmetic Smash » (cahier §4.6, D-19), appelé par visual-check.mjs.
+// ⚠️ Mode « durer » (28 nov. 2026) : le chronomètre part de 4 s, pas de 30. Le début et la fin du scénario sont adaptés ; les étapes 2 à 6
+// (éclatement, pause, clavier, défilement) ont été écrites pour une partie de 30 s : si l'une d'elles échoue parce que la partie s'est
+// terminée entre-temps, faites jouer le clavier (Espace) pendant les attentes. Le parcours complet du jeu réel (composant + modèles 3D,
+// niveaux, bocal piège, fin de partie) est vérifié par `node e2e/smash-play.mjs`.
 // Contexte neuf : le code du jeu ne doit PAS être déjà en cache pour vérifier le chargement différé.
 import path from 'node:path';
 import { mkdir } from 'node:fs/promises';
@@ -33,10 +37,11 @@ export async function scenarioGame({ page: parentPage, context: parentContext, d
   const section = page.locator('.smash');
   const shotSection = (name) => section.screenshot({ path: path.join(dir, `${name}.png`) });
   const state = () => section.getAttribute('data-smash');
-  const hud = async () => ({
-    score: digits(await page.locator('.smash-stat').nth(0).innerText()),
-    seconds: digits(await page.locator('.smash-stat').nth(1).innerText()),
-  });
+  // Mode « durer » : trois mesures (Temps, Durée, Score), lues par leur libellé et non par leur rang.
+  const hud = async () => {
+    const stats = await page.locator('.smash-stat').evaluateAll((nodes) => Object.fromEntries(nodes.map((node) => [node.querySelector('.smash-stat-label')?.textContent?.trim() ?? '', node.querySelector('strong')?.textContent ?? ''])));
+    return { score: digits(stats['Score'] ?? ''), seconds: digits(stats['Temps'] ?? ''), duration: stats['Durée'] ?? '' };
+  };
   const waitState = (expected, timeout = 8000) => page.waitForFunction((value) => document.querySelector('.smash')?.getAttribute('data-smash') === value, expected, { timeout }).then(() => true, () => false);
 
   // 1. Chargement différé -----------------------------------------------------------------------------------------
@@ -70,7 +75,7 @@ export async function scenarioGame({ page: parentPage, context: parentContext, d
   await page.waitForSelector('.smash canvas');
   await sleep(250);
   const initial = await hud();
-  check(scope, 'score 0, chronomètre à 30 s au départ', initial.score === 0 && initial.seconds >= 29, `Score ${initial.score}, Temps ${initial.seconds} s`);
+  check(scope, 'score 0, chronomètre à 4 s au départ', initial.score === 0 && initial.seconds >= 3 && initial.seconds <= 4, `Score ${initial.score}, Temps ${initial.seconds} s`);
   const canvasInfo = await page.evaluate(() => {
     const canvas = document.querySelector('.smash canvas');
     const rect = canvas.getBoundingClientRect();
@@ -258,19 +263,21 @@ export async function scenarioGame({ page: parentPage, context: parentContext, d
   await page.getByRole('button', { name: 'Recommencer' }).click();
   await sleep(300);
   const restarted = await hud();
-  check(scope, 'Recommencer : score à 0 et chronomètre à 30 s', (await state()) === 'running' && restarted.score === 0 && restarted.seconds >= 29, `Score ${restarted.score}, Temps ${restarted.seconds} s`);
+  check(scope, 'Recommencer : score à 0 et chronomètre à 4 s', (await state()) === 'running' && restarted.score === 0 && restarted.seconds >= 3 && restarted.seconds <= 4, `Score ${restarted.score}, Temps ${restarted.seconds} s`);
 
-  // 20 secondes de jeu sans toucher : les pots tombent, la partie va au bout, aucun point gagné tout seul.
-  await sleep(12_000);
+  // Sans rien trancher : le chronomètre de 4 s se vide et la partie se termine d'elle-même, sans aucun point gagné tout seul.
+  await sleep(1500);
   await shotSection('24-jeu-mi-partie');
   const idleScore = (await hud()).score;
   check(scope, 'sans toucher, aucun point n’est gagné', idleScore === 0, `Score ${idleScore}`);
-  const ended = await waitState('over', 25_000);
-  check(scope, 'la partie se termine d’elle-même au bout de 30 s', ended);
+  const ended = await waitState('over', 8_000);
+  check(scope, 'la partie se termine d’elle-même quand le chronomètre de 4 s est vide', ended);
   const finalHud = await hud();
   check(scope, 'fin : chronomètre à 0 s', finalHud.seconds === 0, `Temps ${finalHud.seconds} s`);
   await sleep(1500);
-  const overText = (await page.locator('.smash-over p').innerText()).trim();
+  const overText = (await page.locator('.smash-over p:not(.smash-recap)').innerText()).trim();
+  const heldText = (await page.locator('.smash-final').innerText()).replace(/\s+/g, ' ').trim();
+  check(scope, 'fin : « Vous avez tenu » suivi de la durée de la partie', /^Vous avez tenu \d+ s$/.test(heldText) || /^Vous avez tenu \d+ min/.test(heldText), heldText);
   check(scope, 'fin : message « Bien joué ! Envie de refaire une partie ? »', overText === 'Bien joué ! Envie de refaire une partie ?', overText);
   check(scope, 'fin : bouton « Rejouer » visible et au focus (clavier)', (await page.getByRole('button', { name: 'Rejouer' }).isVisible()) && (await page.evaluate(() => document.activeElement?.textContent?.trim() === 'Rejouer')));
   check(scope, 'fin : « Pause » inactif', await page.getByRole('button', { name: 'Pause' }).isDisabled());
@@ -278,7 +285,7 @@ export async function scenarioGame({ page: parentPage, context: parentContext, d
   await page.getByRole('button', { name: 'Rejouer' }).click();
   await sleep(400);
   const replayed = await hud();
-  check(scope, 'Rejouer : nouvelle partie à 0 point', (await state()) === 'running' && replayed.score === 0 && replayed.seconds >= 29, `Score ${replayed.score}, Temps ${replayed.seconds} s`);
+  check(scope, 'Rejouer : nouvelle partie à 0 point', (await state()) === 'running' && replayed.score === 0 && replayed.seconds >= 3 && replayed.seconds <= 4, `Score ${replayed.score}, Temps ${replayed.seconds} s`);
 
   check(scope, 'aucune erreur de console, de page ni de réseau pendant le jeu', problems.length === 0, problems.slice(0, 4).join(' | '));
   await context.close();

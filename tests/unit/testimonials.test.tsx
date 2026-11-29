@@ -55,8 +55,15 @@ describe('défilement du slide', () => {
 describe('section Témoignages de la landing', () => {
   const items = [1, 2, 3, 4].map((n) => ({ id: `t${n}`, url: `https://res.cloudinary.com/demo/image/upload/v1/boutique/testimonials/c${n}.png`, alt: `Capture ${n}` }));
 
-  it('n’affiche rien tant qu’aucune capture n’est publiée', () => {
-    expect(renderToStaticMarkup(<Testimonials items={[]} />)).toBe('');
+  it('n’affiche rien tant qu’aucune capture n’est publiée ET qu’aucun retour écrit n’existe', () => {
+    expect(renderToStaticMarkup(<Testimonials items={[]} feedback={[]} />)).toBe('');
+  });
+
+  it('affiche les retours écrits même sans aucune capture publiée (ils ne dépendent pas de l’envoi des captures)', () => {
+    const html = renderToStaticMarkup(<Testimonials items={[]} />);
+    expect(html).toContain('id="temoignages"');
+    expect(html).toContain('class="voice-card"');
+    expect(html).not.toContain('testi-track');
   });
 
   it('affiche un titre, un slide accessible avec une diapositive par capture, et les flèches gauche et droite', () => {

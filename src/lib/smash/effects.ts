@@ -1,3 +1,4 @@
+import { BUG_VARIANTS, type BugSpecies } from './bugs';
 import type { SmashEvent } from './engine';
 import { CUT, potYaw } from './pose';
 
@@ -29,6 +30,8 @@ export interface Drop {
   life: number;
   maxLife: number;
   paletteIndex: number;
+  /** Goutte du pot piège : un liquide sombre et trouble, pas de la crème. */
+  goo?: boolean;
 }
 
 export interface Splat {
@@ -39,6 +42,8 @@ export interface Splat {
   maxLife: number;
   paletteIndex: number;
   petals: ReadonlyArray<{ angle: number; length: number; width: number }>;
+  /** Éclaboussure du pot piège : sombre et trouble. */
+  goo?: boolean;
 }
 
 export interface Ring {
@@ -47,12 +52,54 @@ export interface Ring {
   radius: number;
   life: number;
   maxLife: number;
+  /** Onde du pot piège : rouge au lieu de blanche. */
+  danger?: boolean;
 }
+
+/** `gain` : temps gagné ; `penalty` : temps perdu (pot piège) ; `info` : annonce (nouveau niveau). */
+export type PopupTone = 'gain' | 'penalty' | 'info';
 
 export interface Popup {
   x: number;
   y: number;
   text: string;
+  /** Deuxième ligne, plus petite (les points du pot). */
+  sub?: string;
+  tone: PopupTone;
+  life: number;
+  maxLife: number;
+}
+
+/**
+ * Une bête échappée du pot piège. Elle est d'abord LANCÉE (elle culbute en l'air, pattes agitées), puis retombe sur la
+ * table et DÉTALE : elle court par à-coups (courses et pauses), s'éloigne du point d'impact, et finit par disparaître.
+ */
+export interface Bug {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Rotation à l'écran en radians (0 = tête vers le haut). En l'air elle culbute ; au sol elle suit son cap. */
+  angle: number;
+  spin: number;
+  /** Direction de la course au sol (0 = vers la droite, π/2 = vers le bas). */
+  heading: number;
+  /** Longueur du corps en pixels. */
+  size: number;
+  species: BugSpecies;
+  variant: number;
+  /** Phase du cycle de marche (radians). */
+  phase: number;
+  state: 'air' | 'crawl';
+  /** Ordonnée où elle atterrit (la table, en bas du plateau). */
+  floorY: number;
+  /** Abscisse de l'éclatement : elle s'en éloigne. */
+  originX: number;
+  /** Vitesse de course au sol, en pixels par seconde. */
+  speed: number;
+  /** Temps restant de la course ou de la pause en cours (ms) ; `running` dit laquelle. */
+  phaseMs: number;
+  running: boolean;
   life: number;
   maxLife: number;
 }
@@ -80,8 +127,16 @@ export interface Flash {
 
 export type Material = 'glass' | 'plastic';
 
+/** Opacité d'une bête : pleine presque tout du long, fondue sur la dernière demi-seconde. */
+export const bugAlpha = (life: number, maxLife: number): number => Math.max(0, Math.min(1, (maxLife - life) / BUG_FADE_MS));
+
 /** Gravité des éclats, en multiples de la hauteur du terrain par seconde² (un peu plus forte que celle des pots : ils sont petits). */
 const SHARD_GRAVITY = 2.6;
+
+/** Bêtes à l'écran au plus (deux pièges au maximum à la fois, un peu plus quand les précédentes s'enfuient encore). */
+export const MAX_BUGS = 110;
+/** Durée du fondu final d'une bête, en ms. */
+const BUG_FADE_MS = 450;
 
 export class Effects {
   shards: Shard[] = [];
@@ -92,18 +147,29 @@ export class Effects {
   cutHalves: CutHalf[] = [];
   cores: CutCore[] = [];
   flashes: Flash[] = [];
+  bugs: Bug[] = [];
   /** Amplitude (px) de la secousse de l'écran, qui décroît seule. Décor : sans effet sur le jeu. */
   shake = 0;
+  /** Voile rouge sur les bords du plateau après le pot piège (1 → 0). Décor : sans effet sur le jeu. */
+  alarm = 0;
+  /** Taille du terrain, pour faire atterrir les bêtes sur la table (renseignée par `setField`, puis par `update`). */
+  private field = { width: 0, height: 0 };
 
   constructor(private readonly random: () => number = Math.random) {}
 
   get active(): boolean {
-    return this.shards.length + this.drops.length + this.splats.length + this.rings.length + this.popups.length + this.cutHalves.length + this.cores.length + this.flashes.length > 0 || this.shake > 0.05;
+    return this.shards.length + this.drops.length + this.splats.length + this.rings.length + this.popups.length + this.cutHalves.length + this.cores.length + this.flashes.length + this.bugs.length > 0 || this.shake > 0.05 || this.alarm > 0.01;
+  }
+
+  /** Taille du terrain en pixels (à appeler au démarrage et à chaque redimensionnement). */
+  setField(width: number, height: number): void {
+    this.field = { width, height };
   }
 
   /** Éclatement d'un pot : le verre donne beaucoup d'éclats fins et brillants, le plastique peu de gros morceaux mats. */
   burst(event: SmashEvent, material: Material): void {
     const { x, y, radius, paletteIndex } = event;
+    const trap = event.trap;
     const yaw0 = potYaw(event.potId, event.angle);
     for (const side of ['left', 'right'] as const) {
       const direction = side === 'left' ? -1 : 1;
@@ -111,8 +177,8 @@ export class Effects {
     }
     this.cores.push({ x, y, vx: event.vx * 0.25, vy: event.vy * 0.2 - 20, angle: event.angle, life: 0, maxLife: CUT.coreOutMs, radius, paletteIndex, kind: event.kind });
     this.flashes.push({ x, y, angle: event.angle, radius, life: 0, maxLife: CUT.flashMs });
-    // Un petit coup à l'écran, plus fort pour les petits pots (qui rapportent le plus).
-    this.shake = Math.max(this.shake, 2 + 36 / Math.max(20, radius) * 1.6);
+    // Un petit coup à l'écran, plus fort pour les petits pots (qui rapportent le plus) et bien plus fort pour le piège.
+    this.shake = Math.max(this.shake, trap ? 9 : 2 + 36 / Math.max(20, radius) * 1.6);
     const scale = radius / 36;
     const shardCount = Math.round((material === 'glass' ? 18 : 10) * (0.8 + 0.4 * this.random()));
     for (let index = 0; index < shardCount; index += 1) {
@@ -147,6 +213,7 @@ export class Effects {
         life: 0,
         maxLife: 700 + this.random() * 500,
         paletteIndex,
+        ...(trap ? { goo: true } : {}),
       });
     }
     const petalCount = 9 + Math.floor(this.random() * 4);
@@ -155,21 +222,83 @@ export class Effects {
       y,
       radius: radius * 0.95,
       life: 0,
-      maxLife: 700,
+      maxLife: trap ? 1400 : 700,
       paletteIndex,
+      ...(trap ? { goo: true } : {}),
       petals: Array.from({ length: petalCount }, (_, index) => ({
         angle: (index / petalCount) * Math.PI * 2 + (this.random() - 0.5) * 0.4,
         length: radius * (0.6 + this.random() * 0.7),
         width: radius * (0.17 + this.random() * 0.15),
       })),
     });
-    this.rings.push({ x, y, radius: radius * 1.5, life: 0, maxLife: 320 });
-    this.popups.push({ x, y: y - radius * 0.4, text: `+${event.points}`, life: 0, maxLife: 800 });
+    this.rings.push({ x, y, radius: radius * (trap ? 2.1 : 1.5), life: 0, maxLife: trap ? 460 : 320, ...(trap ? { danger: true } : {}) });
+    const seconds = Math.abs(event.timeDeltaMs) / 1000;
+    this.popups.push({
+      x,
+      y: y - radius * 0.4,
+      text: `${event.timeDeltaMs < 0 ? '−' : '+'}${seconds} s`,
+      ...(event.points > 0 ? { sub: `+${event.points}` } : {}),
+      tone: trap ? 'penalty' : 'gain',
+      life: 0,
+      maxLife: trap ? 1100 : 800,
+    });
+    if (trap) {
+      this.alarm = 1;
+      this.spillBugs(event);
+    }
   }
 
-  update(dtMs: number, fieldHeight: number): void {
+  /** Annonce centrée (nouveau niveau) : un grand texte qui monte et s'efface. */
+  announce(text: string, x: number, y: number): void {
+    this.popups.push({ x, y, text, tone: 'info', life: 0, maxLife: 1200 });
+  }
+
+  /**
+   * Le bocal éclate : une nuée de bêtes en jaillit. Elles retombent sur la table puis détalent chacune de son côté.
+   * Leur nombre suit la taille du pot (une trentaine pour un grand bocal).
+   */
+  private spillBugs(event: SmashEvent): void {
+    const { x, y, radius } = event;
+    const scale = radius / 36;
+    const count = Math.round((22 + radius * 0.4) * (0.85 + 0.3 * this.random()));
+    const height = this.field.height > 0 ? this.field.height : y + radius * 4;
+    for (let index = 0; index < count; index += 1) {
+      const roll = this.random();
+      const species: BugSpecies = roll < 0.5 ? 'punaise' : roll < 0.8 ? 'pou' : 'cafard';
+      const length = { punaise: 19 + this.random() * 6, pou: 10 + this.random() * 3.5, cafard: 24 + this.random() * 7 }[species] * Math.min(1.3, Math.max(0.8, scale));
+      const angle = this.random() * Math.PI * 2;
+      const speed = (130 + this.random() * 420) * scale;
+      const bandTop = height * 0.84;
+      const floorY = Math.min(height - 6, Math.max(bandTop + this.random() * height * 0.12, y + 4));
+      this.bugs.push({
+        x: x + Math.cos(angle) * radius * 0.35,
+        y: y + Math.sin(angle) * radius * 0.35,
+        vx: Math.cos(angle) * speed + event.vx * 0.25,
+        vy: Math.sin(angle) * speed - 160 * scale + event.vy * 0.25,
+        angle: this.random() * Math.PI * 2,
+        spin: (this.random() - 0.5) * 16,
+        heading: 0,
+        size: length,
+        species,
+        variant: Math.floor(this.random() * BUG_VARIANTS),
+        phase: this.random() * Math.PI * 2,
+        state: 'air',
+        floorY,
+        originX: x,
+        speed: (70 + this.random() * 110) * Math.max(0.8, scale) * (species === 'pou' ? 0.7 : species === 'cafard' ? 1.35 : 1),
+        phaseMs: 0,
+        running: true,
+        life: 0,
+        maxLife: 2600 + this.random() * 1800,
+      });
+    }
+    if (this.bugs.length > MAX_BUGS) this.bugs.splice(0, this.bugs.length - MAX_BUGS);
+  }
+
+  update(dtMs: number, fieldHeight: number, fieldWidth = this.field.width): void {
     const seconds = Math.min(dtMs, 50) / 1000;
     const gravity = SHARD_GRAVITY * fieldHeight;
+    this.field = { width: fieldWidth, height: fieldHeight };
     for (const shard of this.shards) {
       shard.life += dtMs;
       shard.vy += gravity * seconds;
@@ -205,7 +334,9 @@ export class Effects {
       core.y += core.vy * seconds;
     }
     for (const flash of this.flashes) flash.life += dtMs;
+    for (const bug of this.bugs) this.moveBug(bug, dtMs, seconds, gravity, fieldHeight);
     this.shake = this.shake > 0.05 ? this.shake * Math.max(0, 1 - 9 * seconds) : 0;
+    this.alarm = this.alarm > 0.01 ? Math.max(0, this.alarm - dtMs / 700) : 0;
     this.shards = this.shards.filter((shard) => shard.life < shard.maxLife);
     this.drops = this.drops.filter((drop) => drop.life < drop.maxLife);
     this.splats = this.splats.filter((splat) => splat.life < splat.maxLife);
@@ -214,6 +345,57 @@ export class Effects {
     this.cutHalves = this.cutHalves.filter((half) => half.life < half.maxLife);
     this.cores = this.cores.filter((core) => core.life < core.maxLife);
     this.flashes = this.flashes.filter((flash) => flash.life < flash.maxLife);
+    this.bugs = this.bugs.filter((bug) => bug.life < bug.maxLife && (fieldWidth <= 0 || (bug.x > -bug.size * 2 && bug.x < fieldWidth + bug.size * 2)));
+  }
+
+  /** Une bête : vol balistique, atterrissage sur la table, puis course par à-coups loin du point d'impact. */
+  private moveBug(bug: Bug, dtMs: number, seconds: number, gravity: number, fieldHeight: number): void {
+    bug.life += dtMs;
+    if (bug.state === 'air') {
+      bug.vy += gravity * seconds;
+      bug.vx *= 1 - 0.35 * seconds;
+      bug.x += bug.vx * seconds;
+      bug.y += bug.vy * seconds;
+      bug.angle += bug.spin * seconds;
+      bug.phase += 30 * seconds; // elle se débat en l'air
+      if (bug.vy > 0 && bug.y >= bug.floorY) {
+        bug.y = bug.floorY;
+        bug.state = 'crawl';
+        // Elle détale en s'éloignant de l'éclatement, avec un peu d'écart ; vers le haut ou le bas de la table au hasard.
+        const away = bug.x >= bug.originX ? 0 : Math.PI;
+        bug.heading = away + (this.random() - 0.5) * 1.5;
+        bug.running = this.random() < 0.8;
+        bug.phaseMs = 120 + this.random() * 380;
+      }
+      return;
+    }
+    // Au sol : alternance de courses (pattes en pleine démarche) et de pauses (antennes qui frétillent).
+    bug.phaseMs -= dtMs;
+    if (bug.phaseMs <= 0) {
+      bug.running = !bug.running;
+      bug.phaseMs = bug.running ? 260 + this.random() * 520 : 70 + this.random() * 300;
+      if (bug.running) bug.heading += (this.random() - 0.5) * 1.1; // elle change un peu de cap en repartant
+    }
+    const bandTop = fieldHeight * 0.83;
+    if (bug.running) {
+      const gait = 0.75 + 0.25 * Math.sin(bug.life * 0.02 + bug.originX); // la vitesse ondule avec les foulées
+      bug.x += Math.cos(bug.heading) * bug.speed * gait * seconds;
+      bug.y += Math.sin(bug.heading) * bug.speed * gait * seconds * 0.55;
+      bug.phase += (9 + bug.speed * 0.07) * seconds * 2.2;
+      // La table s'arrête en haut et en bas : elle rebondit sur ces bords en inversant sa composante verticale.
+      if (bug.y < bandTop || bug.y > fieldHeight - 4) {
+        bug.y = Math.min(fieldHeight - 4, Math.max(bandTop, bug.y));
+        bug.heading = -bug.heading;
+      }
+    } else {
+      bug.phase += 3 * seconds; // pause : seules les antennes bougent
+    }
+    // Le corps se tourne vers sa course, en douceur.
+    const target = bug.heading + Math.PI / 2;
+    let delta = (target - bug.angle) % (Math.PI * 2);
+    if (delta > Math.PI) delta -= Math.PI * 2;
+    if (delta < -Math.PI) delta += Math.PI * 2;
+    bug.angle += delta * Math.min(1, 14 * seconds);
   }
 
   clear(): void {
@@ -225,7 +407,9 @@ export class Effects {
     this.cutHalves = [];
     this.cores = [];
     this.flashes = [];
+    this.bugs = [];
     this.shake = 0;
+    this.alarm = 0;
   }
 
   /** Un morceau de verre : polygone irrégulier à 3 ou 4 sommets, plutôt allongé. */

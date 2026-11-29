@@ -103,6 +103,10 @@ export const LANDING = {
     play: 'Lecture',
     // Modèle de texte (une fonction ne peut pas passer d'un composant serveur à un composant client).
     slide: 'Témoignage {position} sur {total}',
+    // 🟡 Retours écrits des clientes (28 nov. 2026) : À VALIDER.
+    textWritten: 'Quelques-uns de leurs messages, tels qu’elles nous les ont envoyés.',
+    feedbackRegion: 'Retours de clientes, par écrit. Faites défiler pour les lire.',
+    capturesTitle: 'Et en capture d’écran',
   },
   faq: {
     title: 'Tout ce qu’il faut savoir avant de commander.',
@@ -178,8 +182,16 @@ export const LANDING = {
     controls: 'Commandes du jeu',
     // 🟡 Libellés techniques ajoutés par le code, absents des textes v1.0 : À VALIDER.
     boardLabel: 'Zone de jeu Cosmetic Smash',
-    hint: 'Tranchez les pots avec le doigt ou la souris : un slash les coupe en deux. Au clavier : Espace ou Entrée.',
+    hint: 'Tranchez les pots avec le doigt ou la souris : +2 s chacun. Évitez le bocal aux bêtes : −4 s. Au clavier : Espace ou Entrée (le bocal piège n’est jamais touché).',
     livePaused: 'Partie en pause.',
     liveResumed: 'Partie reprise.',
+    // 🟡 Mode « durer » (28 nov. 2026) : À VALIDER. Les chiffres (4 s au départ, +2 s, −4 s) sont vérifiés par un test contre les réglages du jeu.
+    rules: 'Vous partez avec 4 s. Chaque pot tranché vous en rend 2 ; le bocal aux bêtes vous en retire 4. Tenez le plus longtemps possible.',
+    duration: 'Durée',
+    level: 'Niveau',
+    held: 'Vous avez tenu',
+    best: 'Meilleure durée',
+    liveTrap: 'Bocal piège : moins 4 secondes.',
+    liveLevel: 'Niveau',
   },
 } as const;

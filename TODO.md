@@ -70,7 +70,10 @@ _État au 25 novembre 2026 (boutique-4 relue dans le code + mise à jour du 25 n
 
 ## Mini-jeu Cosmetic Smash
 
-- [x] (présent dans le code, à essayer sur appareil) Garder slash tactile/souris, clavier, défilement vertical et durée 30 s.
+- [x] (présent dans le code, à essayer sur appareil) Garder slash tactile/souris, clavier et défilement vertical.
+- [x] Mode « durer » (28 nov. 2026) : 4 s au départ, +2 s par pot, bocal piège −4 s (bêtes réalistes), vitesse croissante, durée tenue en résultat. Voir `docs/JEU-ENDURANCE.md`.
+- [ ] **À essayer sur téléphone** : sentir la montée de la vitesse (niveau 4 à 6) et l'équilibre du piège ; ajuster `SMASH` si besoin (`npx tsx tools/simulate-smash.ts` donne des ordres de grandeur).
+- [ ] **À valider** : les textes ajoutés au jeu (`LANDING.smash` : règles, « Vous avez tenu », « Meilleure durée », « Niveau ») et le plafond de 12 s du chronomètre.
 - [x] (présent dans le code, à essayer sur appareil) Afficher une traînée de coupe; tout pot croisé est séparé en deux moitiés avec tranche crème, chute et éclaboussure.
 - [x] (présent dans le code, à essayer sur appareil) Ajouter son de coupe et assets GLB de pots génériques documentés dans `public/assets/smash/`.
 - [x] (présent dans le code, à essayer sur appareil) Afficher effets, score 10/20/30 et état de fin/rejouer.

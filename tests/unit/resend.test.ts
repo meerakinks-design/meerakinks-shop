@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EmailSendError, createResendTransport, isRetryableStatus, scrubError, type OutgoingEmail } from '@/server/integrations/resend';
+import { EmailSendError, createResendTransport, isRetryableStatus, scrubError, senderHint, type OutgoingEmail } from '@/server/integrations/resend';
 
 const email = (overrides: Partial<OutgoingEmail> = {}): OutgoingEmail => ({
   from: 'Awa Beauty <commandes@awa.example>',
@@ -111,7 +111,7 @@ describe('transport Resend — erreurs', () => {
   it('scrubError masque les clés, aplatit les espaces et borne la longueur', () => {
     expect(scrubError('clé re_live_ABC123 invalide')).toBe('clé [clé masquée] invalide');
     expect(scrubError('a\n\n  b')).toBe('a b');
-    expect(scrubError('x'.repeat(1000))).toHaveLength(300);
+    expect(scrubError('x'.repeat(1000))).toHaveLength(420);
   });
 });
 
@@ -135,5 +135,22 @@ describe('configuration', () => {
   it('accepte « adresse » et « Nom <adresse> »', async () => {
     expect(await load({ RESEND_API_KEY: 're_k', EMAIL_FROM: 'commandes@awa.example' })).toEqual({ apiKey: 're_k', from: 'commandes@awa.example' });
     expect(await load({ RESEND_API_KEY: 're_k', EMAIL_FROM: '  Awa Beauty <commandes@awa.example> ' })).toEqual({ apiKey: 're_k', from: 'Awa Beauty <commandes@awa.example>' });
+  });
+});
+
+describe('senderHint : expéditeur non vérifié (gmail.com…)', () => {
+  it('explique la cause probable en français pour un domaine non vérifié', () => {
+    const hint = senderHint(403, 'The gmail.com domain is not verified. Please, add and verify your domain on https://resend.com/domains');
+    expect(hint).toContain('EMAIL_FROM');
+    expect(hint).toContain('onboarding@resend.dev');
+  });
+  it('ne dit rien pour les autres erreurs', () => {
+    expect(senderHint(500, 'domain')).toBe('');
+    expect(senderHint(403, 'Invalid API key')).toBe('');
+  });
+  it('apparaît dans l’erreur du transport', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(403, { name: 'validation_error', message: 'The gmail.com domain is not verified.' }));
+    const failure = await failureOf(createResendTransport('re_test_key', fetchMock as unknown as typeof fetch).send(email()));
+    expect(failure.message).toContain('EMAIL_FROM');
   });
 });

@@ -7,7 +7,7 @@ import { getServerEnv } from '@/lib/env';
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const USER_AGENT = 'boutique-ecommerce/0.7 (AKATech)';
 const DEFAULT_TIMEOUT_MS = 10_000;
-const MAX_ERROR_LENGTH = 300;
+const MAX_ERROR_LENGTH = 420;
 
 /** « contact@domaine.com » ou « Nom <contact@domaine.com> » : ce que Resend accepte comme expéditeur. */
 const FROM_PATTERN = /^(?:[^<>@]+<[^<>@\s]+@[^<>@\s]+\.[^<>@\s]+>|[^<>@\s]+@[^<>@\s]+\.[^<>@\s]+)$/;
@@ -65,6 +65,16 @@ export function scrubError(message: string): string {
   return message.replace(/\bre_[A-Za-z0-9_]+/g, '[clé masquée]').replace(/\s+/g, ' ').trim().slice(0, MAX_ERROR_LENGTH);
 }
 
+/**
+ * Resend refuse tout expéditeur dont le domaine n'est pas vérifié chez lui : une adresse gmail.com, yahoo.fr… ne passera jamais.
+ * C'est la cause n°1 de « les e-mails ne partent pas » : on l'écrit en clair dans l'erreur affichée dans l'admin.
+ */
+export function senderHint(status: number, detail: string): string {
+  if (status !== 403 && status !== 422) return '';
+  if (!/domain|verif|from|sender/i.test(detail)) return '';
+  return ' → Cause probable : l’adresse d’expédition (EMAIL_FROM) doit utiliser un domaine vérifié dans Resend (gmail.com, yahoo… sont impossibles). Pour tester sans domaine : EMAIL_FROM=onboarding@resend.dev, qui n’envoie qu’à l’e-mail du compte Resend.';
+}
+
 export function createResendTransport(apiKey: string, fetchImpl: typeof fetch = fetch): EmailTransport {
   return {
     async send(email, options = {}) {
@@ -106,7 +116,7 @@ export function createResendTransport(apiKey: string, fetchImpl: typeof fetch = 
       const error = (await response.json().catch(() => null)) as { name?: unknown; message?: unknown } | null;
       const code = typeof error?.name === 'string' ? error.name : null;
       const detail = typeof error?.message === 'string' ? error.message : `HTTP ${response.status}`;
-      throw new EmailSendError(scrubError(`Resend ${response.status}${code ? ` (${code})` : ''} : ${detail}`), isRetryableStatus(response.status), response.status, code);
+      throw new EmailSendError(scrubError(`Resend ${response.status}${code ? ` (${code})` : ''} : ${detail}${senderHint(response.status, detail)}`), isRetryableStatus(response.status), response.status, code);
     },
   };
 }

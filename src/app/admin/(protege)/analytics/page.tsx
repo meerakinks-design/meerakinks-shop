@@ -1,14 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KpiTrends, type KpiItem } from '@/components/admin/charts/KpiTrends';
-import { UtmLinkBuilder } from '@/components/admin/UtmLinkBuilder';
 import { PERIOD_CHOICES, parsePeriod, type Counted } from '@/lib/analytics/aggregate';
 import { formatAbidjanDateTime, formatDuration } from '@/lib/analytics/classify';
 import { EVENT_LABELS, TARGET_LABELS, isTrackTarget, type StoredEventType } from '@/lib/analytics/events';
 import { ADMIN_HOME_PATH } from '@/lib/constants/auth';
 import { HOME_ANALYTICS_ENABLED } from '@/lib/constants/features';
 import { ANALYTICS_DETAIL_RETENTION_DAYS } from '@/lib/constants/retention';
-import { absoluteUrl } from '@/lib/shop/seo';
 import { requireAdminPage } from '@/server/auth/guards';
 import { getAnalyticsOverview, getVisitorJourney } from '@/server/services/analytics-stats.service';
 
@@ -207,8 +205,6 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
           </div>
         )}
       </section>
-
-      <UtmLinkBuilder siteUrl={absoluteUrl('/')?.replace(/\/$/, '') ?? ''} />
     </main>
   );
 }

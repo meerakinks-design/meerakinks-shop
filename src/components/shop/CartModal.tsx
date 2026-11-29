@@ -7,9 +7,9 @@ import { CHECKOUT_ENABLED } from '@/lib/constants/features';
 import { cloudinaryThumbnail } from '@/lib/cloudinary-url';
 import { formatFcfa } from '@/lib/money';
 import type { QuoteLine } from '@/lib/shop/quote-types';
-import { DELIVERY_FEES_NOTE, paymentReminder } from '@/content/livraison';
 import { useCart } from './CartProvider';
 import { CurtainModal } from './CurtainModal';
+import { DeliveryInfo } from './DeliveryInfo';
 import { QuantityStepper } from './QuantityStepper';
 import { openModal } from '@/lib/shop/modal-state';
 import { useModal } from './useModal';
@@ -116,7 +116,8 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
                 );
               })}
             </ul>
-            <p className="help-text" data-rise="">{paymentReminder(depositAmount)}</p>
+            {/* Accordéon de la FAQ : livraison / expédition selon la destination choisie, et « En savoir plus » vers la page Aide. */}
+            <DeliveryInfo depositAmount={depositAmount} onNavigate={close} />
             <p className="cart-continue" data-rise="">
               <Link className="link-button" href={PUBLIC_ROUTES.shop} onClick={close}>
                 Continuer mes achats
@@ -134,7 +135,6 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
                 <span>Sous-total</span>
                 <strong>{quoteIsCurrent ? formatFcfa(quote.subtotal) : 'Mise à jour…'}</strong>
               </p>
-              <p className="help-text">{DELIVERY_FEES_NOTE}</p>
             </div>
 
             <div className="cart-checkout-bar">

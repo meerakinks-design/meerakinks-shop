@@ -10,11 +10,24 @@ type GameModule = typeof import('@/lib/smash/game');
 type CodeState = 'waiting' | 'loading' | 'ready' | 'failed';
 
 const text = LANDING.smash;
-const START_HUD: SmashHud = { status: 'ready', score: 0, seconds: 30 };
+// 4 s au départ : même valeur que SMASH.startTimeMs (un test le vérifie ; on n'importe pas le moteur ici pour garder le jeu chargé à la demande).
+const START_HUD: SmashHud = { status: 'ready', score: 0, seconds: 4, level: 1, elapsed: 0, smashed: 0, delta: null };
+
+/** « m:ss » : la durée de la partie dans la barre de jeu. */
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+/** « 47 s », « 1 min 12 s » : la durée tenue, à l'écran de fin et pour les lecteurs d'écran. */
+const spoken = (seconds: number) => {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes === 0) return `${rest} s`;
+  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
+};
 
 /**
  * Mini-jeu « Cosmetic Smash » du footer (cahier §4.6, D-19). Rien à voir avec le parcours d'achat : il ne bloque
  * ni les liens du footer, ni le défilement.
+ *  - Mode « durer » : 4 s au départ, +2 s par pot tranché, −4 s pour le bocal piège ; le jeu accélère avec la durée. Le résultat
+ *    est le temps tenu (la meilleure durée de la visite est gardée en mémoire de la page seulement : aucun stockage).
  *  - Le code du jeu (`@/lib/smash/game`) est importé À LA DEMANDE quand le footer approche (700 px avant), jamais avant.
  *  - Le jeu ne démarre qu'au clic sur « Jouer » : tant qu'on n'a pas cliqué, aucun canvas, aucune boucle d'animation.
  *  - Moins d'animations demandé (`prefers-reduced-motion`) : le bouton est remplacé par le message validé, et le code n'est pas chargé.
@@ -42,6 +55,8 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   const previousStatus = useRef(hud.status);
+  // Meilleure durée de la visite : en mémoire de la page seulement (rien n'est enregistré, comme le choix du son).
+  const [best, setBest] = useState(0);
 
   useEffect(() => setHydrated(true), []);
 
@@ -90,7 +105,7 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
     const module_ = moduleRef.current;
     const canvas = canvasRef.current;
     if (!module_ || !canvas) return;
-    const controller = module_.createSmash({ canvas, accents: accentsRef.current, onChange: setHud });
+    const controller = module_.createSmash({ canvas, accents: accentsRef.current, onChange: setHud, labels: { level: text.level } });
     controllerRef.current = controller;
     controller.setMuted(mutedRef.current);
     controller.start();
@@ -108,9 +123,22 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
     if (hud.status === before) return;
     if (hud.status === 'paused') setAnnouncement(text.livePaused);
     else if (hud.status === 'running' && before === 'paused') setAnnouncement(text.liveResumed);
-    else if (hud.status === 'over') setAnnouncement(`${text.over} ${text.score} : ${hud.score}.`);
+    else if (hud.status === 'over') setAnnouncement(`${text.over} ${text.held} ${spoken(hud.elapsed)}. ${text.score} : ${hud.score}.`);
     else setAnnouncement('');
-  }, [hud.status, hud.score]);
+  }, [hud.status, hud.score, hud.elapsed]);
+
+  // Les événements qui comptent pour une personne qui ne voit pas le plateau : le bocal piège (−4 s) et chaque nouveau niveau.
+  const trapId = hud.delta && hud.delta.ms < 0 ? hud.delta.id : 0;
+  useEffect(() => {
+    if (trapId > 0) setAnnouncement(text.liveTrap);
+  }, [trapId]);
+  useEffect(() => {
+    if (hud.status === 'running' && hud.level > 1) setAnnouncement(`${text.liveLevel} ${hud.level}.`);
+  }, [hud.level, hud.status]);
+
+  useEffect(() => {
+    if (hud.status === 'over') setBest((current) => Math.max(current, hud.elapsed));
+  }, [hud.status, hud.elapsed]);
 
   // Fin de partie : le focus va sur « Rejouer » pour les utilisateurs du clavier.
   useEffect(() => {
@@ -140,7 +168,9 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
 
   const paused = hud.status === 'paused';
   const over = hud.status === 'over';
-  const lowTime = hud.status === 'running' && hud.seconds <= 5;
+  // Les 2 dernières secondes : le chronomètre devient orange et pulse (4 s au départ : 5 s serait « alerte » dès le premier instant).
+  const lowTime = hud.status === 'running' && hud.seconds <= 2;
+  const delta = hud.status === 'running' ? hud.delta : null;
 
   return (
     <section ref={sectionRef} className="smash" aria-labelledby={titleId} data-smash={open ? hud.status : 'idle'} data-code={code}>
@@ -153,6 +183,7 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
           <Spaghetti as="p" className="smash-text">
             {text.text}
           </Spaghetti>
+          <p className="smash-rules">{text.rules}</p>
           <button type="button" className="btn smash-play" data-track="game_play" onClick={play} disabled={!hydrated}>
             {text.play}
           </button>
@@ -164,13 +195,24 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
         <div className="smash-board">
           <div className="smash-hud">
             <div className="smash-stats">
-              <p className="smash-stat">
-                <span className="smash-stat-label">{text.score}</span>
-                <strong>{hud.score}</strong>
-              </p>
               <p className="smash-stat" data-low={lowTime}>
                 <span className="smash-stat-label">{text.time}</span>
                 <strong>{hud.seconds} s</strong>
+                {/* +2 s / −4 s : s'envole du chronomètre à chaque variation (la clé relance l'animation). */}
+                {delta && (
+                  <span key={delta.id} className="smash-delta" data-sign={delta.ms < 0 ? 'minus' : 'plus'} aria-hidden="true">
+                    {delta.ms < 0 ? '−' : '+'}
+                    {Math.abs(delta.ms) / 1000} s
+                  </span>
+                )}
+              </p>
+              <p className="smash-stat">
+                <span className="smash-stat-label">{text.duration}</span>
+                <strong>{clock(hud.elapsed)}</strong>
+              </p>
+              <p className="smash-stat">
+                <span className="smash-stat-label">{text.score}</span>
+                <strong>{hud.score}</strong>
               </p>
             </div>
             <div className="smash-actions" role="group" aria-label={text.controls}>
@@ -201,6 +243,11 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
           </div>
           <div className="smash-stage">
             <canvas ref={canvasRef} tabIndex={0} role="group" aria-label={text.boardLabel} aria-describedby={hintId} />
+            {hud.status !== 'over' && (
+              <p className="smash-level" aria-hidden="true">
+                {text.level} {hud.level}
+              </p>
+            )}
             {/* Pause : toucher le plateau reprend la partie (confort tactile). Pour le clavier et les lecteurs d'écran, le bouton de la barre reste LA commande. */}
             {paused && (
               <div className="smash-overlay smash-paused" aria-hidden="true" onClick={togglePause}>
@@ -213,9 +260,17 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
             {over && (
               <div className="smash-overlay smash-over">
                 <div className="smash-final">
-                  <span>{text.score}</span>
-                  <strong>{hud.score}</strong>
+                  <span>{text.held}</span>
+                  <strong>{spoken(hud.elapsed)}</strong>
                 </div>
+                <p className="smash-recap">
+                  <span>
+                    {text.score} : <b>{hud.score}</b>
+                  </span>
+                  <span>
+                    {text.best} : <b>{spoken(Math.max(best, hud.elapsed))}</b>
+                  </span>
+                </p>
                 <p>{text.over}</p>
                 <button ref={replayRef} type="button" className="btn" onClick={() => void play()}>
                   <RestartIcon size={20} />

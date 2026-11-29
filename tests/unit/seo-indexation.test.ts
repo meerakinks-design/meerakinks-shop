@@ -51,17 +51,18 @@ describe('siteBaseUrl', () => {
 });
 
 describe('sitemap.xml', () => {
-  it('liste accueil (catalogue compris), catégories, à propos, catégories actives et produits publiés, en adresses absolues', async () => {
+  it('liste accueil (catalogue compris), catégories, à propos, aide, catégories actives et produits publiés, en adresses absolues', async () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://boutique.ci/');
     const entries = await sitemap();
     expect(entries.map((entry) => entry.url)).toEqual([
       'https://boutique.ci/',
       'https://boutique.ci/categories',
       'https://boutique.ci/a-propos',
+      'https://boutique.ci/aide',
       'https://boutique.ci/categorie/soins',
       'https://boutique.ci/produit/beurre-de-karite',
     ]);
-    expect(entries[4]?.lastModified).toEqual(new Date('2026-11-01T10:00:00Z'));
+    expect(entries[5]?.lastModified).toEqual(new Date('2026-11-01T10:00:00Z'));
   });
 
   it('ne contient ni le back-office, ni la commande, ni les pages légales encore provisoires', async () => {

@@ -1,3 +1,52 @@
+# Rapport des modifications : 29 novembre 2026 (reçu vide, aide, panier, menu, formulaire)
+
+Base : `boutique-7.zip` + `boutique-7_patch.zip` (jeu « durer » et retours clientes), fusionnés sans conflit.
+
+## Reçu vide (CMD-KYZ2PC6T : 0 FCFA, aucun article) : cause et correctif
+- **Cause** : le champ piège anti-robot (`companyFax`) a été rempli par le remplissage automatique du téléphone. Le serveur a pris la cliente pour un robot et a renvoyé une fausse commande (`decoyOrder`) : référence au hasard, 0 article, rien d'enregistré, **aucun e-mail à la vendeuse**, pas de bouton WhatsApp. C'est aussi pourquoi Resend semblait « inactif » : aucune commande n'était réellement créée.
+- **Correctifs** : champ piège renommé `hp_trap` (plus de « société/fax ») ; vidé côté navigateur s'il ne contient que la copie du téléphone, de l'e-mail ou du nom saisis (`stripAutofilledTrap`) ; une réponse sans article n'est plus jamais présentée comme une commande (message d'erreur, saisie et panier conservés) ; `parseConfirmedOrder` et `ReceiptPrinter` refusent une commande sans article (plus de téléchargement d'un reçu vide).
+- **Reçu** : le prix unitaire figure sur chaque ligne (même quantité 1).
+
+## Resend : pourquoi les e-mails peuvent ne pas partir
+`EMAIL_FROM` ne doit **pas** être une adresse gmail.com : Resend n'envoie que depuis un domaine vérifié (ou `onboarding@resend.dev` pour tester, uniquement vers l'e-mail du compte Resend). L'erreur affichée dans l'admin le dit désormais en français. Sur Vercel Hobby le cron de reprise est quotidien : le premier envoi se fait au moment de la commande.
+
+## Interface
+- Page **Aide et livraison** (`/aide`) : parcours en 4 étapes (cartes empilées) et « Organisation des livraisons » (ancre `#organisation-des-livraisons`). Acompte et délais viennent des réglages. Lien dans le pied de page et le sitemap.
+- Cartes empilées : actives aussi sur ordinateur peu haut (portable à 150 %) : `@media (min-height: 440px), (min-width: 1000px)`.
+- Menu : « Mon panier » retiré ; langue et réseaux sur une seule ligne.
+- Panier : accordéon « Infos livraison et expéditions » (style FAQ) avec « En savoir plus » vers l'Aide.
+- Formulaire de commande : plus de débordement ; champ Contact identique au formulaire de contact (liste WhatsApp / e-mail + numéro à indicatif). Le numéro WhatsApp reste obligatoire.
+- Analytics : bloc « Lien balisé » retiré (`UtmLinkBuilder` supprimé).
+
+## Frais de livraison « à partir de » et bouton Assistance
+- **Tarifs annoncés par la cliente** (source unique : `src/content/livraison.ts`, `DELIVERY_FEES_FROM`) : livraison à Abidjan à partir de **1 000 FCFA**, expédition à l’intérieur du pays à partir de **2 500 FCFA**, expédition internationale (Afrique et Europe) à partir de **6 000 FCFA**.
+- **Page Aide** : une ligne « Frais » dans chaque carte de destination.
+- **Panier** : l’accordéon « Infos livraison et expéditions » (`DeliveryInfo.tsx`) est dynamique : on choisit Abidjan / Intérieur du pays / International, et le frais correspondant s’affiche avec le texte de paiement associé. Lien « En savoir plus » vers `/aide#organisation-des-livraisons`.
+- **Formulaire de commande** : le frais « à partir de » de la destination choisie s’affiche dans l’encadré du délai.
+- Ces frais sont **indicatifs** : ils ne sont pas ajoutés au total du panier, qui reste « À confirmer » (le montant exact est confirmé sur WhatsApp). Le choix fait dans le panier n’est pas reporté dans le formulaire.
+- **Bouton Assistance** : icône seule sur mobile et ordinateur ; au survol (ou au clavier) il se déplie et affiche le mot « Assistance » (`ui.css`, respecte `prefers-reduced-motion`).
+
+---
+
+# Rapport des modifications : 28 novembre 2026 (mode « durer » du jeu + retours clientes écrits)
+
+Base : `boutique-7.zip` (dernière version). Ce patch ne contient que le jeu et les témoignages ; un seul fichier déjà modifié par ailleurs a demandé une fusion (`README.md`, sans conflit).
+
+## Jeu : « durer » — voir `docs/JEU-ENDURANCE.md`
+- Moteur : 4 s au départ, +2 s par pot, bocal piège −4 s, vitesse croissante (lente au début), niveaux, plafond du chronomètre 12 s, durée tenue en résultat (`engine.ts`, `game.ts`).
+- Bocal piège : dessin 2D (`pots.ts`), modèles 3D `trap.glb` / `trap-cut.glb` (générés par `tools/make-trap-glb.py`), lueur rouge, voile rouge.
+- Bêtes réalistes (`bugs.ts`) : punaise, pou, cafard ; jaillissent à l'éclatement, retombent sur la table et détalent (`effects.ts`, `render.ts`). Son du piège (`audio.ts`).
+- Barre de jeu : Temps, Durée, Score ; niveau ; « +2 s / −4 s » ; écran de fin « Vous avez tenu … » (`SmashGame.tsx`, `smash.css`, `LANDING.smash`).
+- Chargement des modèles 3D **pot par pot** (`gl3d.ts`) : un fichier manquant ne désactive plus la 3D des autres pots.
+
+## Témoignages : retours écrits
+- Dix retours repris du document de la vendeuse, en dur (`src/content/retours.ts`), cartes avec avatar à initiales, prénom, date, bulle(s) (`ClientFeedback.tsx`, `testimonials.css`), affichés même sans capture. Voir `docs/TEMOIGNAGES.md`.
+
+## Tests
+Moteur, effets, pots, bêtes, GLB, textes du jeu, retours clientes ; correction du test des variables de texte de la landing (`{position}` / `{total}` du slide).
+
+---
+
 # Rapport des modifications : 24 novembre 2026
 
 Projet : `boutique_1.zip` (Meëra Kinks). Toutes les modifications sont dans le zip `boutique_modifie.zip`.

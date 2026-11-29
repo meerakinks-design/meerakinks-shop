@@ -53,6 +53,8 @@ export function ReceiptPrinter({ order, shopName, issuedAt }: ReceiptPrinterProp
   const filename = receiptFilename(reference);
 
   useEffect(() => {
+    // Aucun article : pas de reçu, et surtout pas de téléchargement d'un reçu vide.
+    if (order.lines.length === 0) return;
     let cancelled = false;
     let previewUrl: string | null = null;
     const timers: number[] = [];

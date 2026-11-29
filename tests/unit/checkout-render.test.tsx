@@ -106,7 +106,9 @@ describe('formulaire de commande — champs', () => {
 
   it('cache le champ piège aux humains et aux lecteurs d’écran, hors du parcours clavier', () => {
     expect(html).toMatch(/class="hp-field" aria-hidden="true"/);
-    expect(html).toContain('name="companyFax"');
+    // Nom neutre : ni « société », ni « fax », ni « téléphone », pour que le remplissage automatique ne le remplisse pas.
+    expect(html).toContain('name="hp_trap"');
+    expect(html).not.toContain('name="companyFax"');
     expect(html).toContain('tabindex="-1"');
   });
 

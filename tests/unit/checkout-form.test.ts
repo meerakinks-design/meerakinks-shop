@@ -7,6 +7,7 @@ import {
   emptyCheckoutValues,
   estimateCheckoutAmounts,
   firstInvalidField,
+  stripAutofilledTrap,
   toFieldErrors,
 } from '@/lib/shop/checkout-form';
 import { orderInputSchema } from '@/lib/validation/order.schema';
@@ -95,5 +96,24 @@ describe('estimateCheckoutAmounts', () => {
   it('hors Abidjan : montant à régler = total quand les frais sont connus, sinon inconnu', () => {
     expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERIOR', zone: { id: 'z', name: 'Bouaké', fee: 3000 }, depositAmount: 2000 }).upfrontAmount).toBe(27000);
     expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERNATIONAL', zone: null, depositAmount: 2000 }).upfrontAmount).toBeNull();
+  });
+});
+
+describe('stripAutofilledTrap : le remplissage automatique ne fait pas passer un client pour un robot', () => {
+  const filled = { ...emptyCheckoutValues(), fullName: 'Awa Koné', phone: '0142507750', dialCode: '225', email: 'awa@example.com' };
+
+  it('vide le champ piège quand il ne contient que la copie du téléphone, de l’e-mail ou du nom saisis', () => {
+    for (const echo of ['0142507750', '+225 01 42 50 77 50', '2250142507750', 'awa@example.com', 'AWA KONÉ']) {
+      expect(stripAutofilledTrap({ ...filled, companyFax: echo }).companyFax, echo).toBe('');
+    }
+  });
+
+  it('laisse le champ piège d’un robot : une valeur sans rapport avec la saisie', () => {
+    expect(stripAutofilledTrap({ ...filled, companyFax: 'http://spam.example' }).companyFax).toBe('http://spam.example');
+    expect(stripAutofilledTrap({ ...filled, companyFax: '1234' }).companyFax).toBe('1234');
+  });
+
+  it('ne change rien quand le champ piège est vide', () => {
+    expect(stripAutofilledTrap(filled)).toBe(filled);
   });
 });

@@ -1,4 +1,4 @@
-/* ---------- Témoignages : captures d'écran de retours clients en slide (avant la FAQ) ----------
+/* ---------- Témoignages : retours écrits des clientes (cartes), puis captures d'écran de retours clients en slide (avant la FAQ) ----------
    Défilement automatique, flèches aux deux extrémités (gauche et droite), balayage au doigt (scroll-snap).
    Chaque capture est entière dans un cadre en hauteur (jamais rognée). Couleurs : uniquement celles de la charte. */
 
@@ -28,3 +28,37 @@
 .testi-pause { min-width: 8.5rem; }
 
 @media (prefers-reduced-motion: reduce) { .testi-btn { transition: none; } .testi-btn:active { transform: translateY(-50%); } }
+
+/* ---------- Retours écrits des clientes : une carte par cliente (avatar à initiales, prénom, date, message en bulle) ----------
+   Téléphone : cartes balayées au doigt (accroche). 900 px et plus : colonnes (maçonnerie), tout est visible.
+   Couleurs : uniquement celles de la charte ; chaque avatar associe un fond et un texte lisible. */
+
+.voices { max-width: 80rem; margin-inline: auto; padding-inline: clamp(1rem, 6vw, 5rem); }
+.voices:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: 1.25rem; }
+.voices-list { list-style: none; margin: 0; padding: var(--space-3) 0; display: flex; align-items: flex-start; gap: var(--space-4); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.voices-list::-webkit-scrollbar { display: none; }
+.voice { flex: 0 0 min(82vw, 21rem); scroll-snap-align: center; }
+@media (min-width: 700px) { .voice { flex-basis: 20rem; scroll-snap-align: start; } }
+@media (min-width: 900px) {
+  .voices-list { display: block; columns: 3; column-gap: var(--space-4); overflow: visible; }
+  .voice { margin-bottom: var(--space-4); break-inside: avoid; }
+}
+
+.voice-card { display: grid; gap: var(--space-3); padding: var(--space-4); border: 2px solid var(--color-brown); border-radius: 1.25rem; background: var(--color-surface); }
+.voice-head { display: flex; align-items: center; gap: var(--space-3); }
+.voice-avatar { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border: 2px solid var(--color-brown); border-radius: 50%; font-size: 1.0625rem; font-weight: 800; line-height: 1; letter-spacing: 0.02em; }
+.voice-avatar[data-tone='orange'] { background: var(--color-orange); color: var(--color-brown-deep); }
+.voice-avatar[data-tone='peach'] { background: var(--color-peach); color: var(--color-brown-deep); }
+.voice-avatar[data-tone='gold'] { background: var(--color-gold-orange); color: var(--color-brown-deep); }
+.voice-avatar[data-tone='brown'] { background: var(--color-brown); color: var(--color-beige); }
+.voice-who { display: grid; min-width: 0; line-height: 1.25; }
+.voice-name { overflow-wrap: anywhere; font-size: 1.0625rem; font-weight: 700; }
+.voice-date { font-size: 0.8125rem; color: var(--color-text-muted); }
+
+/* Le message : une bulle par message reçu, comme dans la conversation d'origine (la 2e suit la 1re). */
+.voice-quote { display: grid; justify-items: start; gap: var(--space-2); margin: 0; padding: 0; }
+.voice-bubble { margin: 0; padding: 0.625rem 0.875rem; border-radius: 0.25rem 1rem 1rem 1rem; background: color-mix(in srgb, var(--color-peach) 38%, var(--color-surface)); font-size: 0.9688rem; line-height: 1.5; overflow-wrap: anywhere; }
+.voice-bubble + .voice-bubble { border-top-left-radius: 1rem; }
+
+/* Sous-titre des captures d'écran quand les retours écrits sont aussi affichés. */
+.testi-subtitle { margin: var(--space-8) 0 var(--space-2); padding-inline: var(--space-4); text-align: center; font-size: clamp(1.125rem, 4vw, 1.5rem); font-weight: 700; }

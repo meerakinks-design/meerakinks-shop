@@ -1,6 +1,6 @@
 import { SmashAudio } from './audio';
 import { Effects } from './effects';
-import { POT_KINDS, SMASH, SmashEngine, secondsLeft, type EngineStatus, type SmashEvent } from './engine';
+import { ALL_KINDS, SMASH, SmashEngine, secondsLeft, type EngineStatus, type SmashEvent } from './engine';
 import { Pots3D } from './gl3d';
 import { buildPalettes } from './palette';
 import { POT_MATERIAL } from './pots';
@@ -14,7 +14,16 @@ import { SlashTrail } from './trail';
 export interface SmashHud {
   status: EngineStatus;
   score: number;
+  /** Secondes restantes au chronomètre (arrondies au-dessus). */
   seconds: number;
+  /** Niveau de vitesse (1, 2, 3…). */
+  level: number;
+  /** Durée de la partie, en secondes entières : le résultat du mode « durer ». */
+  elapsed: number;
+  /** Pots (hors piège) cassés. */
+  smashed: number;
+  /** Dernière variation du chronomètre (+2 s, −4 s) : `id` change à chaque variation, pour relancer l'animation de l'affichage. */
+  delta: { id: number; ms: number } | null;
 }
 
 export interface SmashOptions {
@@ -24,6 +33,8 @@ export interface SmashOptions {
   /** Appelé quand le score, la seconde affichée ou l'état changent (pas à chaque image). */
   onChange: (hud: SmashHud) => void;
   random?: () => number;
+  /** Textes affichés DANS le plateau (annonce de niveau : « Niveau 3 »). */
+  labels?: { level: string };
   /** Dossier des pots 3D (.glb). Défaut : `/assets/smash`. `null` : pas de 3D, uniquement les pots dessinés. */
   modelsUrl?: string | null;
 }
@@ -44,7 +55,7 @@ const MAX_DPR = 2;
 const COMBO_WINDOW_MS = 450;
 const MODELS_URL = '/assets/smash';
 
-export function createSmash({ canvas, accents, onChange, random = Math.random, modelsUrl = MODELS_URL }: SmashOptions): SmashController {
+export function createSmash({ canvas, accents, onChange, random = Math.random, modelsUrl = MODELS_URL, labels = { level: 'Niveau' } }: SmashOptions): SmashController {
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     // Navigateur sans canvas 2D : le jeu ne peut pas démarrer, la page reste intacte.
@@ -72,26 +83,48 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
   let frame = 0;
   let lastTime = 0;
   let lastHud: SmashHud | null = null;
+  let lastLevel = 1;
+  let endPlayed = false;
+  let deltaId = 0;
+  let delta: SmashHud['delta'] = null;
   let destroyed = false;
   let pointer: { id: number; x: number; y: number } | null = null;
 
   const emit = () => {
-    const hud: SmashHud = { status: engine.status, score: engine.score, seconds: secondsLeft(engine.timeLeftMs) };
-    if (lastHud && lastHud.status === hud.status && lastHud.score === hud.score && lastHud.seconds === hud.seconds) return;
+    const hud: SmashHud = { status: engine.status, score: engine.score, seconds: secondsLeft(engine.timeLeftMs), level: engine.level, elapsed: Math.floor(engine.elapsedMs / 1000), smashed: engine.smashed, delta };
+    if (lastHud && lastHud.status === hud.status && lastHud.score === hud.score && lastHud.seconds === hud.seconds && lastHud.level === hud.level && lastHud.elapsed === hud.elapsed && lastHud.delta?.id === hud.delta?.id) return;
     lastHud = hud;
     onChange(hud);
+  };
+
+  /** Le jingle de fin ne joue qu'une fois par partie, que la fin vienne du chronomètre ou d'un pot piège. */
+  const checkEnd = () => {
+    if (engine.status === 'over' && !endPlayed) {
+      endPlayed = true;
+      audio.end();
+    }
   };
 
   const burst = (events: readonly SmashEvent[]) => {
     const now = performance.now();
     if (events.length > 0 && now - lastCutAt > COMBO_WINDOW_MS) combo = 0;
+    let timeChange = 0;
     for (const event of events) {
       effects.burst(event, POT_MATERIAL[event.kind]);
-      audio.cut({ material: POT_MATERIAL[event.kind], combo, radius: event.radius });
-      combo += 1;
+      timeChange += event.timeDeltaMs;
+      if (event.trap) {
+        audio.trap(event.radius);
+        combo = 0; // le piège casse l'enchaînement
+      } else {
+        audio.cut({ material: POT_MATERIAL[event.kind], combo, radius: event.radius });
+        combo += 1;
+      }
     }
     if (events.length > 0) {
       lastCutAt = now;
+      deltaId += 1;
+      delta = { id: deltaId, ms: timeChange };
+      checkEnd();
       emit();
       ensureLoop();
     }
@@ -100,7 +133,7 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
   // Pots 3D (GLB) : chargés en tâche de fond. Tant qu'ils ne sont pas prêts, ou si WebGL est indisponible, les pots
   // dessinés en 2D font le jeu ; le jeu ne dépend jamais de ce chargement.
   if (modelsUrl) {
-    void Pots3D.create({ baseUrl: modelsUrl, kinds: POT_KINDS }).then((loaded) => {
+    void Pots3D.create({ baseUrl: modelsUrl, kinds: ALL_KINDS }).then((loaded) => {
       if (!loaded) return;
       if (destroyed) {
         loaded.dispose();
@@ -119,6 +152,7 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
     canvas.width = Math.round(box.width * dpr);
     canvas.height = Math.round(box.height * dpr);
     engine.resize(box.width, box.height);
+    effects.setField(box.width, box.height);
     renderer.resize(box.width, box.height, dpr);
     renderer.draw(engine, effects, trail, performance.now());
   };
@@ -128,10 +162,14 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
     if (destroyed) return;
     const dt = lastTime === 0 ? 16 : time - lastTime;
     lastTime = time;
-    const before = engine.status;
     engine.step(dt);
-    if (before === 'running' && engine.status === 'over') audio.end();
-    effects.update(dt, engine.height);
+    checkEnd();
+    if (engine.status === 'running' && engine.level > lastLevel) {
+      lastLevel = engine.level;
+      effects.announce(`${labels.level} ${engine.level}`, engine.width / 2, engine.height * 0.3);
+      audio.levelUp();
+    }
+    effects.update(dt, engine.height, engine.width);
     trail.prune(time);
     renderer.draw(engine, effects, trail, time);
     emit();
@@ -242,6 +280,9 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
       effects.clear();
       trail.clear();
       combo = 0;
+      lastLevel = 1;
+      endPlayed = false;
+      delta = null;
       engine.start();
       emit();
       ensureLoop();

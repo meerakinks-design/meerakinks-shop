@@ -1,0 +1,4 @@
+Fichier à SUPPRIMER du projet (retiré avec « Lien balisé » d’analytics) :
+src/components/admin/UtmLinkBuilder.tsx
+
+Tous les autres fichiers de ce zip remplacent (ou ajoutent) le fichier du même chemin dans boutique-7 + patch.

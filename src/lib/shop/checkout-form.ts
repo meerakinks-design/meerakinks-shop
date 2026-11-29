@@ -60,6 +60,28 @@ export const emptyCheckoutValues = (): CheckoutValues => ({
   companyFax: '',
 });
 
+const digitsOnly = (value: string): string => value.replace(/\D/g, '');
+const normalized = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/**
+ * Champ piège rempli PAR LE NAVIGATEUR : le remplissage automatique (Chrome, Samsung, gestionnaires de mots de passe) recopie
+ * parfois le téléphone, l'email ou le nom dans un champ invisible. Si le champ piège ne contient que la copie d'une valeur que le
+ * client a lui-même saisie, c'est un faux positif : on le vide. Un vrai robot y met autre chose (ou rien de comparable) et reste
+ * repéré. Sans cela, la commande d'un vrai client était prise pour celle d'un robot : faux reçu vide, rien d'enregistré.
+ */
+export function stripAutofilledTrap(values: CheckoutValues): CheckoutValues {
+  const trap = values.companyFax.trim();
+  if (trap === '') return values.companyFax === '' ? values : { ...values, companyFax: '' };
+  const sameText = [values.fullName, values.email, values.address, values.addressDetails, values.placeName, values.city, values.customerNote]
+    .map(normalized)
+    .filter(Boolean);
+  const trapDigits = digitsOnly(trap);
+  const phoneForms = [digitsOnly(values.phone), digitsOnly(`${values.dialCode}${values.phone}`), digitsOnly(values.phone).replace(/^0+/, '')].filter((form) => form.length >= 6);
+  const echoesText = sameText.includes(normalized(trap));
+  const echoesPhone = trapDigits.length >= 6 && phoneForms.some((form) => trapDigits === form || trapDigits.endsWith(form) || form.endsWith(trapDigits));
+  return echoesText || echoesPhone ? { ...values, companyFax: '' } : values;
+}
+
 /** Clé d'idempotence (RM-14) : un UUID quand le navigateur sait en fabriquer, sinon un identifiant aléatoire équivalent. */
 export function createIdempotencyKey(): string {
   const webCrypto = globalThis.crypto;

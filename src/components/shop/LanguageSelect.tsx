@@ -48,9 +48,11 @@ export function LanguageSelect() {
 
   return (
     <div className="menu-lang" data-rise="">
-      <label className="menu-lang-label" htmlFor={id}>
+      <span className="menu-lang-icon" aria-hidden="true">
         <GlobeIcon />
-        <span>Langue</span>
+      </span>
+      <label className="visually-hidden" htmlFor={id}>
+        Langue
       </label>
       <select id={id} className="menu-lang-select" value={language} onChange={(event) => choose(event.target.value)} translate="no" lang="fr">
         {LANGUAGES.map((item) => (

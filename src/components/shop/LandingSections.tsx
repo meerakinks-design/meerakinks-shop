@@ -6,6 +6,8 @@ import { TestimonialsSlider, type TestimonialSlide } from '@/components/shop/Tes
 import type { DelaySummary, DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { LANDING } from '@/content/landing';
 import { REVIEWS } from '@/content/avis';
+import { CLIENT_FEEDBACK, type ClientFeedback } from '@/content/retours';
+import { ClientFeedbackWall } from './ClientFeedback';
 import { categoryPath, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { fill } from '@/lib/shop/template';
 import { hasContactChannels, hasContactSection } from '@/lib/shop/contact';
@@ -298,16 +300,24 @@ export function Instagram({ settings }: { settings: PublicSettings }) {
  * Retours de clientes, juste avant la FAQ : leurs captures d'écran en slide (défilement automatique, flèches aux deux extrémités).
  * Rien n'est affiché tant que la vendeuse n'a publié aucune capture (onglet Témoignages du back-office).
  */
-export function Testimonials({ items }: { items: readonly TestimonialSlide[] }) {
-  if (items.length === 0) return null;
+export function Testimonials({ items, feedback = CLIENT_FEEDBACK }: { items: readonly TestimonialSlide[]; feedback?: readonly ClientFeedback[] }) {
+  const hasCaptures = items.length > 0;
+  const hasFeedback = feedback.length > 0;
+  if (!hasCaptures && !hasFeedback) return null;
   const copy = LANDING.testimonials;
   return (
     <section id="temoignages" className="section testimonials" aria-labelledby="temoignages-title">
       <div className="container">
         <Spaghetti as="h2" id="temoignages-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
-        <p className="lead">{copy.text}</p>
+        <p className="lead">{hasFeedback ? copy.textWritten : copy.text}</p>
       </div>
-      <TestimonialsSlider items={items} labels={{ region: copy.region, previous: copy.previous, next: copy.next, pause: copy.pause, play: copy.play, slide: copy.slide }} />
+      {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} />}
+      {hasCaptures && (
+        <>
+          {hasFeedback && <h3 className="testi-subtitle">{copy.capturesTitle}</h3>}
+          <TestimonialsSlider items={items} labels={{ region: copy.region, previous: copy.previous, next: copy.next, pause: copy.pause, play: copy.play, slide: copy.slide }} />
+        </>
+      )}
     </section>
   );
 }

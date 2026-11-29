@@ -156,13 +156,14 @@ describe('menu en modal', () => {
     { name: 'tiktok' as const, label: 'TikTok', href: 'https://tiktok.com/@awa' },
     { name: 'facebook' as const, label: 'Facebook', href: 'https://facebook.com/awa' },
   ];
-  it('liste Boutique, Notre histoire et Mon panier, et le contrôle de fermeture', () => {
+  it('liste Boutique et Notre histoire (sans « Mon panier »), et le contrôle de fermeture', () => {
     const html = wrap(<MenuModal storeName="Awa Beauty" showCollections={false} showContact={false} socials={[]} />);
     expect(html).toContain('<dialog');
     expect(html).toContain('aria-label="Menu"');
     expect(html).toContain('href="/#boutique"');
     expect(html).toContain('href="/a-propos"'); // « Notre histoire » est une page dédiée, plus un modal
-    expect(html).toContain('href="#panier"');
+    expect(html).not.toContain('href="#panier"');
+    expect(html).not.toContain('Mon panier');
     expect(html).toContain('aria-label="Fermer le menu"');
   });
   it('n’affiche aucun lien mort : « Collections » et « Contact » disparaissent quand leur section n’existe pas', () => {

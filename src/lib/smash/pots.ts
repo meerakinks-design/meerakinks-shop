@@ -1,3 +1,4 @@
+import { BUG_SPECIES, BUG_VARIANTS, createBugSprite, drawBugBody, drawBugPile, type BugSprite } from './bugs';
 import type { PotKind } from './engine';
 import { tone, type PotPalette } from './palette';
 
@@ -11,8 +12,8 @@ export type Ctx = CanvasRenderingContext2D;
 /** Boîte de dessin : 100 × 120 unités, centrée sur (0, 0). Les pots y tiennent tous. */
 export const DESIGN = { width: 100, height: 120, visualHeight: 108 } as const;
 
-/** Verre pour le pot de crème et le flacon « élixir » (compte-gouttes), plastique pour le flacon de brume. */
-export const POT_MATERIAL: Record<PotKind, 'glass' | 'plastic'> = { jar: 'glass', dropper: 'glass', bottle: 'plastic' };
+/** Verre pour le pot de crème, le flacon « élixir » (compte-gouttes) et le bocal piège, plastique pour le flacon de brume. */
+export const POT_MATERIAL: Record<PotKind, 'glass' | 'plastic'> = { jar: 'glass', dropper: 'glass', bottle: 'plastic', trap: 'glass' };
 
 const TAU = Math.PI * 2;
 type Stops = ReadonlyArray<readonly [number, string]>;
@@ -434,8 +435,164 @@ function drawBottle(ctx: Ctx, p: PotPalette, paletteIndex: number) {
   metalCap(ctx, m, 13, -52, -37, 3.6, true);
 }
 
-/** Dessine un pot dans la boîte de dessin (centrée sur l'origine). */
-export function drawPotShape(ctx: Ctx, kind: PotKind, palette: PotPalette, paletteIndex: number): void {
+
+// ---------------------------------------------------------------------------------------------------------------
+// 4. Le POT PIÈGE : un bocal de verre fumé, plein de bêtes, fermé par un couvercle noir, étiquette rouge « interdit »
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Couleurs du verre fumé du bocal piège (aucune couleur de catégorie : le piège ne doit jamais ressembler à un produit). */
+export const TRAP_GLASS: PotPalette = { h: 78, s: 26, l: 24 };
+
+/** Les bêtes tiennent dans le bocal : pré-dessinées une fois (une image par espèce et variante). */
+function bugSprites(makeCanvas: ((width: number, height: number) => HTMLCanvasElement | OffscreenCanvas) | undefined): Map<string, BugSprite> {
+  const sprites = new Map<string, BugSprite>();
+  if (!makeCanvas) return sprites;
+  for (const species of BUG_SPECIES) for (let variant = 0; variant < BUG_VARIANTS; variant += 1) sprites.set(`${species}-${variant}`, createBugSprite(species, variant, 2.4, makeCanvas));
+  return sprites;
+}
+
+function trapBody(ctx: Ctx): void {
+  ctx.beginPath();
+  ctx.moveTo(-27, -34);
+  ctx.lineTo(-27, -27);
+  ctx.bezierCurveTo(-27, -19, -40, -19, -40, -8);
+  ctx.lineTo(-40, 44);
+  ctx.quadraticCurveTo(-40, 54, -30, 54);
+  ctx.lineTo(30, 54);
+  ctx.quadraticCurveTo(40, 54, 40, 44);
+  ctx.lineTo(40, -8);
+  ctx.bezierCurveTo(40, -19, 27, -19, 27, -27);
+  ctx.lineTo(27, -34);
+  ctx.closePath();
+}
+
+function drawTrap(ctx: Ctx, makeCanvas?: (width: number, height: number) => HTMLCanvasElement | OffscreenCanvas): void {
+  const glass = TRAP_GLASS;
+  const dark: Metal = { h: 215, s: 8 };
+
+  ctx.save();
+  trapBody(ctx);
+  // Fond du bocal : verre fumé, plus sombre sur les bords.
+  ctx.fillStyle = linear(ctx, -40, 0, 40, 0, cylinderStops(glass, -4, glass.s));
+  ctx.fill();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(8,10,4,0.3)';
+  ctx.fillRect(-45, -36, 90, 94);
+
+  // Les bêtes, entassées dans les deux tiers du bas, vues à travers le verre.
+  if (makeCanvas) {
+    const sprites = bugSprites(makeCanvas);
+    drawBugPile(ctx, { left: -34, top: -14, right: 34, bottom: 48 }, 52, 7, sprites, (species) => (species === 'pou' ? 10 : species === 'cafard' ? 21 : 16));
+  } else {
+    ctx.fillStyle = 'rgba(40,24,10,0.9)';
+    for (let index = 0; index < 30; index += 1) {
+      ctx.beginPath();
+      ctx.ellipse(-30 + ((index * 37) % 60), -6 + ((index * 53) % 52), 4, 6, index, 0, TAU);
+      ctx.fill();
+    }
+  }
+  // Teinte du verre par-dessus les bêtes : elles « vivent » derrière la paroi.
+  ctx.fillStyle = linear(ctx, -40, 0, 40, 0, [
+    [0, 'rgba(10,14,6,0.62)'],
+    [0.14, 'rgba(18,24,10,0.1)'],
+    [0.7, 'rgba(18,24,10,0.04)'],
+    [1, 'rgba(6,8,3,0.66)'],
+  ]);
+  ctx.fillRect(-42, -36, 84, 94);
+  verticalShade(ctx, -34, 54, 0.3, 0.34, 0.2, 0.26);
+  glassEdges(ctx, glass, -40, 40, -26, 54);
+  streak(ctx, -31, -12, 44, 5.6, 0.5);
+  streak(ctx, -22, -8, 30, 1.8, 0.34);
+  streak(ctx, 33, -6, 40, 2.4, 0.18);
+  dot(ctx, -30, -4, 5, 0.5);
+
+  // Étiquette rouge « interdit » : un rond blanc, une punaise noire, la barre oblique des interdictions.
+  const labelTop = 10;
+  const labelHeight = 24;
+  ctx.fillStyle = linear(ctx, -40, 0, 40, 0, [
+    [0, 'hsl(4 66% 22%)'],
+    [0.22, 'hsl(4 76% 50%)'],
+    [0.55, 'hsl(4 72% 42%)'],
+    [0.9, 'hsl(4 66% 26%)'],
+    [1, 'hsl(4 60% 16%)'],
+  ]);
+  ctx.fillRect(-40, labelTop, 80, labelHeight);
+  ctx.fillStyle = 'rgba(255,240,220,0.9)';
+  ctx.fillRect(-40, labelTop + 2.5, 80, 1.6);
+  ctx.fillRect(-40, labelTop + labelHeight - 4.1, 80, 1.6);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(-40, labelTop, 80, 0.8);
+  ctx.fillRect(-40, labelTop + labelHeight - 0.8, 80, 0.8);
+  ctx.beginPath();
+  ctx.arc(0, labelTop + labelHeight / 2, 10, 0, TAU);
+  ctx.fillStyle = 'hsl(40 40% 95%)';
+  ctx.fill();
+  ctx.save();
+  ctx.translate(0, labelTop + labelHeight / 2);
+  ctx.scale(0.44, 0.44);
+  ctx.globalAlpha = 0.95;
+  drawBugBody(ctx, 'punaise', 1);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(0, labelTop + labelHeight / 2, 9.2, 0, TAU);
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = 'hsl(4 78% 44%)';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-6.5, labelTop + labelHeight / 2 + 6.5);
+  ctx.lineTo(6.5, labelTop + labelHeight / 2 - 6.5);
+  ctx.stroke();
+  ctx.restore();
+
+  // Arête du bas (épaisseur du verre).
+  ctx.beginPath();
+  ctx.ellipse(0, 50, 36, 6, 0, 0.12, Math.PI - 0.12);
+  ctx.strokeStyle = tone(glass, 30, 0.55);
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  // Épaule du bocal : un reflet qui suit la courbe.
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-26, -26);
+  ctx.bezierCurveTo(-26, -19, -38, -19, -38, -8);
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.stroke();
+  ctx.restore();
+
+  // Couvercle noir, moleté, avec une bague rouge : métal sombre.
+  metalCap(ctx, dark, 30, -52, -33, 5.4, true);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-30, -52, 60, 25);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(8,6,6,0.6)';
+  ctx.fillRect(-30, -58, 60, 36);
+  ctx.fillStyle = linear(ctx, -30, 0, 30, 0, [
+    [0, 'rgba(0,0,0,0.3)'],
+    [0.2, 'rgba(255,255,255,0.16)'],
+    [0.5, 'rgba(255,255,255,0)'],
+    [1, 'rgba(0,0,0,0.4)'],
+  ]);
+  ctx.fillRect(-30, -58, 60, 36);
+  // Taches de rouille orangée.
+  ctx.fillStyle = 'rgba(176,84,28,0.5)';
+  for (const [x, y, r] of [[-18, -40, 1.8], [-8, -36, 1.2], [12, -44, 2], [21, -38, 1.4], [3, -47, 1]] as const) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.beginPath();
+  ctx.ellipse(0, -33, 29.6, 5.2, 0, 0.04, Math.PI - 0.04);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'hsl(4 74% 42%)';
+  ctx.stroke();
+}
+
+/** Dessine un pot dans la boîte de dessin (centrée sur l'origine). `makeCanvas` : sert au bocal piège, qui pré-dessine ses bêtes. */
+export function drawPotShape(ctx: Ctx, kind: PotKind, palette: PotPalette, paletteIndex: number, makeCanvas?: (width: number, height: number) => HTMLCanvasElement | OffscreenCanvas): void {
   ctx.save();
   switch (kind) {
     case 'jar':
@@ -446,6 +603,9 @@ export function drawPotShape(ctx: Ctx, kind: PotKind, palette: PotPalette, palet
       break;
     case 'bottle':
       drawBottle(ctx, palette, paletteIndex);
+      break;
+    case 'trap':
+      drawTrap(ctx, makeCanvas);
       break;
   }
   ctx.restore();
@@ -464,7 +624,7 @@ export function createPotSprite(kind: PotKind, palette: PotPalette, paletteIndex
   if (ctx) {
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(scale, scale);
-    drawPotShape(ctx, kind, palette, paletteIndex);
+    drawPotShape(ctx, kind, palette, paletteIndex, makeCanvas);
   }
   return { canvas, scale };
 }

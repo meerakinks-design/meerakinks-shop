@@ -27,9 +27,11 @@ describe('garde-fou de publication (document de la landing §21)', () => {
   });
 
   it('tous les textes de la landing se remplissent avec les seules variables connues', () => {
+    // `position` et `total` : le modèle « Témoignage {position} sur {total} » du slide, rempli par le composant client.
+    const known = { storeName: 'Awa Beauty', position: '1', total: '4' };
     for (const text of strings(LANDING)) {
-      expect(() => fill(text, { storeName: 'Awa Beauty' })).not.toThrow();
-      expect(fill(text, { storeName: 'Awa Beauty' })).not.toMatch(/\{[a-zA-Z]+\}/);
+      expect(() => fill(text, known)).not.toThrow();
+      expect(fill(text, known)).not.toMatch(/\{[a-zA-Z]+\}/);
     }
   });
 

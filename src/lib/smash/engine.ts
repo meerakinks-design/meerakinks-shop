@@ -1,10 +1,20 @@
 // Moteur du mini-jeu « Cosmetic Smash » (cahier §4.6, D-19, P-42) : toute la LOGIQUE, aucun dessin, aucun accès au navigateur.
 // Il avance par pas de temps (`step`) et reçoit des gestes (`slash`) : on le teste donc sans écran ni horloge réelle.
-// Les valeurs marquées 🟡 dans le cahier (durée, tailles, points) sont les constantes de SMASH, faciles à régler.
+//
+// Mode « durer » (28 nov. 2026) : on part avec 4 s au chronomètre, chaque pot cassé en rapporte 2, le POT PIÈGE (rempli
+// de bêtes) en retire 4. Au début les pots montent lentement ; plus la partie dure, plus le jeu accélère. La partie
+// s'arrête quand le chronomètre tombe à zéro : le score qui compte, c'est le temps tenu.
+// Les valeurs marquées 🟡 sont des réglages de jeu : elles tiennent toutes dans SMASH, faciles à ajuster.
 
 export const SMASH = {
-  /** Durée d'une partie : 30 s 🟡. */
-  durationMs: 30_000,
+  /** Chronomètre au départ : 4 s. */
+  startTimeMs: 4_000,
+  /** Temps gagné par pot cassé : +2 s. */
+  bonusMs: 2_000,
+  /** Temps perdu en cassant le pot piège : −4 s. */
+  trapPenaltyMs: 4_000,
+  /** Plafond du chronomètre 🟡 : sans lui, les premières minutes (lentes) permettraient d'épargner assez de temps pour ne plus jamais être inquiété. */
+  maxTimeMs: 12_000,
   /** Gravité, en hauteurs de terrain par seconde² : la même sensation sur tous les écrans. */
   gravity: 2.1,
   /** Pots affichés en même temps, au plus. */
@@ -15,9 +25,41 @@ export const SMASH = {
     medium: { radius: 36, points: 20, weight: 0.35 },
     small: { radius: 27, points: 30, weight: 0.25 },
   },
-  /** Délai entre deux pots : de 900 ms au début à 420 ms à la fin de la partie. */
-  spawnStartMs: 900,
-  spawnEndMs: 420,
+  /**
+   * Vitesse du jeu 🟡 : 1 = le rythme de l'ancienne version de 30 s. On part lentement (0,55), puis la vitesse monte avec la
+   * durée de la partie jusqu'à un plafond : les pots montent et retombent de plus en plus vite, donc restent de moins en moins
+   * longtemps à l'écran. C'est ELLE qui finit par avoir raison du joueur : gagner 2 s par pot ne suffit plus quand on n'a plus
+   * le temps d'en trancher un sur deux.
+   */
+  speedStart: 0.55,
+  speedPerSecond: 0.024,
+  speedMax: 3.4,
+  /** Un niveau = 10 s de partie (affiché au joueur ; la vitesse, elle, monte en continu). */
+  levelMs: 10_000,
+  /**
+   * Délai entre deux lancers, en temps RÉEL 🟡 : 1,3 s au départ (le temps d'apprendre), 0,65 s après 90 s. Il ne suit PAS la
+   * vitesse du jeu : sinon, plus on va vite, plus il y aurait de pots à gagner, et les bons joueurs ne perdraient jamais.
+   */
+  spawnStartMs: 1_300,
+  spawnEndMs: 650,
+  spawnRampMs: 90_000,
+  /** Premier pot : presque tout de suite. */
+  firstSpawnMs: 300,
+  /** Pot piège 🟡. */
+  trap: {
+    /** Aucun piège avant cet instant : le joueur commence par prendre du temps d'avance. */
+    firstAfterMs: 8_000,
+    /** Si aucun piège n'est venu avant cet instant, le prochain lancer en est un : on apprend à le reconnaître tôt, à vitesse lente. */
+    forceBeforeMs: 14_000,
+    chanceStart: 0.12,
+    chancePerSecond: 0.0025,
+    chanceMax: 0.3,
+    /** Pièges visibles en même temps, au plus. */
+    maxOnScreen: 2,
+    /** Le piège est toujours un grand ou un moyen pot (lisible), jamais un petit. */
+    sizes: ['large', 'medium'] as const,
+    largeWeight: 0.6,
+  },
   /** Un pas de temps plus long (onglet resté en arrière-plan) est ramené à cette valeur : jamais de pot qui « saute » l'écran. */
   maxStepMs: 50,
   /** Marge de toucher : un doigt est moins précis qu'une souris. */
@@ -31,7 +73,15 @@ export const POT_SIZES = Object.keys(SMASH.sizes) as PotSize[];
 
 /** Les trois produits de la boutique : pot de crème (Fluffy Kinks), flacon « élixir » (Elixir Wunter), flacon de brume (Brume). */
 export const POT_KINDS = ['jar', 'dropper', 'bottle'] as const;
-export type PotKind = (typeof POT_KINDS)[number];
+/** Le pot piège : un bocal sombre rempli de bêtes (punaises, poux, cafards), mauvaises pour les cheveux. Il n'est JAMAIS un produit. */
+export const TRAP_KIND = 'trap' as const;
+export type PotKind = (typeof POT_KINDS)[number] | typeof TRAP_KIND;
+/** Tous les contenants dessinés ou modélisés, produits puis piège. */
+export const ALL_KINDS: readonly PotKind[] = [...POT_KINDS, TRAP_KIND];
+/** Le piège n'a pas de couleur de catégorie : cet indice de palette désigne sa palette sombre fixe. */
+export const TRAP_PALETTE_INDEX = -1;
+
+export const isTrapKind = (kind: PotKind): boolean => kind === TRAP_KIND;
 
 export type EngineStatus = 'ready' | 'running' | 'paused' | 'over';
 
@@ -62,7 +112,12 @@ export interface SmashEvent {
   vy: number;
   angle: number;
   radius: number;
+  /** Points de score (0 pour le pot piège). */
   points: number;
+  /** Le pot cassé était le pot piège. */
+  trap: boolean;
+  /** Variation du chronomètre en ms : +2 000 pour un pot, −4 000 pour le piège (avant plafonnement). */
+  timeDeltaMs: number;
 }
 
 export interface EngineOptions {
@@ -71,7 +126,8 @@ export interface EngineOptions {
   /** Nombre de palettes (couleurs de catégories) parmi lesquelles tirer la couleur d'un pot. */
   paletteCount: number;
   random?: () => number;
-  durationMs?: number;
+  /** Chronomètre de départ (tests). */
+  startTimeMs?: number;
 }
 
 /** Générateur pseudo-aléatoire à graine : mêmes pots, même ordre (tests). */
@@ -92,7 +148,38 @@ export const unitForWidth = (width: number): number => Math.min(1.15, Math.max(0
 /** Secondes restantes, arrondies au-dessus : « 30 s » au départ, « 1 s » jusqu'à la toute fin. */
 export const secondsLeft = (ms: number): number => Math.max(0, Math.ceil(ms / 1000));
 
-const lerp = (from: number, to: number, ratio: number) => from + (to - from) * ratio;
+/** Durée de la partie en « m:ss » (0:07, 1:25) : pour la barre de jeu. */
+export function formatClock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** Durée de la partie en toutes lettres courtes (« 47 s », « 1 min 12 s », « 2 min ») : pour l'écran de fin. */
+export function formatDuration(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (minutes === 0) return `${seconds} s`;
+  return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds} s`;
+}
+
+/** Vitesse du jeu après `elapsedMs` de partie : lente au départ, de plus en plus vive, plafonnée. */
+export const speedAt = (elapsedMs: number): number => Math.min(SMASH.speedMax, SMASH.speedStart + (Math.max(0, elapsedMs) / 1000) * SMASH.speedPerSecond);
+
+/** Niveau affiché (1, 2, 3…) : un de plus toutes les 10 s de partie. */
+export const levelAt = (elapsedMs: number): number => 1 + Math.floor(Math.max(0, elapsedMs) / SMASH.levelMs);
+
+/** Délai avant le prochain lancer après `elapsedMs` de partie, en ms réelles (avant la variation aléatoire de ±25 %). */
+export function spawnDelayAt(elapsedMs: number): number {
+  const ratio = Math.min(1, Math.max(0, elapsedMs) / SMASH.spawnRampMs);
+  return SMASH.spawnStartMs + (SMASH.spawnEndMs - SMASH.spawnStartMs) * ratio;
+}
+
+/** Probabilité qu'un lancer soit le pot piège : nulle au début, puis croissante jusqu'à un plafond. */
+export function trapChanceAt(elapsedMs: number): number {
+  if (elapsedMs < SMASH.trap.firstAfterMs) return 0;
+  return Math.min(SMASH.trap.chanceMax, SMASH.trap.chanceStart + (elapsedMs / 1000) * SMASH.trap.chancePerSecond);
+}
 
 /** Distance entre le point (px, py) et le segment [(x0, y0), (x1, y1)]. */
 export function distanceToSegment(px: number, py: number, x0: number, y0: number, x1: number, y1: number): number {
@@ -108,6 +195,12 @@ export class SmashEngine {
   status: EngineStatus = 'ready';
   score = 0;
   timeLeftMs: number;
+  /** Durée de la partie en cours (ms de jeu réellement écoulées) : c'est LE résultat du mode « durer ». */
+  elapsedMs = 0;
+  /** Pots (hors piège) cassés pendant la partie. */
+  smashed = 0;
+  /** Fois où le pot piège a été cassé. */
+  trapsHit = 0;
   pots: Pot[] = [];
   width: number;
   height: number;
@@ -115,9 +208,11 @@ export class SmashEngine {
 
   private readonly random: () => number;
   private readonly paletteCount: number;
-  private readonly durationMs: number;
+  private readonly startTimeMs: number;
   private nextId = 1;
+  /** Délai avant le prochain lancer, en ms réelles. */
   private spawnInMs = 0;
+  private trapSpawned = false;
 
   constructor(options: EngineOptions) {
     this.width = options.width;
@@ -125,17 +220,30 @@ export class SmashEngine {
     this.unit = unitForWidth(options.width);
     this.paletteCount = Math.max(1, options.paletteCount);
     this.random = options.random ?? Math.random;
-    this.durationMs = options.durationMs ?? SMASH.durationMs;
-    this.timeLeftMs = this.durationMs;
+    this.startTimeMs = options.startTimeMs ?? SMASH.startTimeMs;
+    this.timeLeftMs = this.startTimeMs;
   }
 
-  /** Nouvelle partie (depuis « Jouer », « Recommencer » ou « Rejouer ») : score à zéro, terrain vide, chronomètre plein. */
+  /** Vitesse actuelle du jeu (fige à la fin : les pots encore en l'air retombent à ce rythme). */
+  get speed(): number {
+    return speedAt(this.elapsedMs);
+  }
+
+  get level(): number {
+    return levelAt(this.elapsedMs);
+  }
+
+  /** Nouvelle partie (depuis « Jouer », « Recommencer » ou « Rejouer ») : 4 s au chronomètre, score à zéro, terrain vide. */
   start(): void {
     this.status = 'running';
     this.score = 0;
-    this.timeLeftMs = this.durationMs;
+    this.timeLeftMs = this.startTimeMs;
+    this.elapsedMs = 0;
+    this.smashed = 0;
+    this.trapsHit = 0;
     this.pots = [];
-    this.spawnInMs = 250;
+    this.spawnInMs = SMASH.firstSpawnMs;
+    this.trapSpawned = false;
   }
 
   pause(): void {
@@ -164,11 +272,16 @@ export class SmashEngine {
     }
   }
 
-  /** Avance le jeu de `dtMs` millisecondes. Ne fait rien en pause. Les pots encore en l'air continuent de tomber après la fin. */
+  /**
+   * Avance le jeu de `dtMs` millisecondes. Ne fait rien en pause. Les pots encore en l'air continuent de tomber après la fin.
+   * Le chronomètre, la durée et le rythme des lancers avancent en temps RÉEL ; les pots avancent en temps de JEU
+   * (temps réel × vitesse) : c'est ce qui fait accélérer la partie sans changer la trajectoire des pots.
+   */
   step(dtMs: number): void {
     if (this.status === 'paused' || this.status === 'ready') return;
     const dt = Math.min(Math.max(dtMs, 0), SMASH.maxStepMs);
-    const seconds = dt / 1000;
+    const gameDt = dt * this.speed;
+    const seconds = gameDt / 1000;
     const gravityPx = SMASH.gravity * this.height;
 
     for (const pot of this.pots) {
@@ -180,6 +293,7 @@ export class SmashEngine {
     this.pots = this.pots.filter((pot) => !(pot.vy > 0 && pot.y > this.height + pot.radius * 2) && pot.x > -pot.radius * 3 && pot.x < this.width + pot.radius * 3);
 
     if (this.status !== 'running') return;
+    this.elapsedMs += dt;
     this.timeLeftMs -= dt;
     if (this.timeLeftMs <= 0) {
       this.timeLeftMs = 0;
@@ -189,14 +303,13 @@ export class SmashEngine {
     this.spawnInMs -= dt;
     if (this.spawnInMs <= 0) {
       if (this.pots.length < SMASH.maxPots) this.spawn();
-      const progress = 1 - this.timeLeftMs / this.durationMs;
-      this.spawnInMs = lerp(SMASH.spawnStartMs, SMASH.spawnEndMs, progress) * (0.75 + 0.5 * this.random());
+      this.spawnInMs = spawnDelayAt(this.elapsedMs) * (0.75 + 0.5 * this.random());
     }
   }
 
   /**
    * Un geste du doigt ou de la souris, du point (x0, y0) au point (x1, y1), en pixels du terrain.
-   * Un simple toucher casse UN pot (le plus proche du doigt) ; un balayage casse tous les pots qu'il traverse.
+   * Un simple toucher casse UN pot (le plus proche du doigt) ; un balayage casse tous les pots qu'il traverse, pièges compris.
    */
   slash(x0: number, y0: number, x1: number, y1: number, pad = 0): SmashEvent[] {
     if (this.status !== 'running') return [];
@@ -210,13 +323,22 @@ export class SmashEngine {
       const nearest = reached.reduce((best, current) => (current.distance < best.distance ? current : best));
       return [this.smash(nearest.pot)];
     }
-    return reached.map(({ pot }) => this.smash(pot));
+    const events: SmashEvent[] = [];
+    for (const { pot } of reached) {
+      // Un piège cassé en tout début de balayage peut déjà avoir terminé la partie : les pots suivants ne comptent plus.
+      if (this.status !== 'running') break;
+      events.push(this.smash(pot));
+    }
+    return events;
   }
 
-  /** Au clavier : casse le pot visible le plus bas, celui qui va sortir de l'écran (en priorité ceux qui retombent). */
+  /**
+   * Au clavier : casse le pot visible le plus bas, celui qui va sortir de l'écran (en priorité ceux qui retombent).
+   * Le pot piège n'est JAMAIS choisi : au clavier, on ne le voit pas forcément, et on ne doit pas être puni pour cela.
+   */
   smashLowest(): SmashEvent[] {
     if (this.status !== 'running') return [];
-    const visible = this.pots.filter((pot) => pot.y > -pot.radius && pot.y < this.height);
+    const visible = this.pots.filter((pot) => !isTrapKind(pot.kind) && pot.y > -pot.radius && pot.y < this.height);
     if (visible.length === 0) return [];
     const falling = visible.filter((pot) => pot.vy > 0);
     const pool = falling.length > 0 ? falling : visible;
@@ -226,9 +348,22 @@ export class SmashEngine {
 
   private smash(pot: Pot): SmashEvent {
     this.pots = this.pots.filter((other) => other.id !== pot.id);
-    const points = SMASH.sizes[pot.size].points;
+    const trap = isTrapKind(pot.kind);
+    const points = trap ? 0 : SMASH.sizes[pot.size].points;
+    const timeDeltaMs = trap ? -SMASH.trapPenaltyMs : SMASH.bonusMs;
     this.score += points;
-    return { potId: pot.id, kind: pot.kind, size: pot.size, paletteIndex: pot.paletteIndex, x: pot.x, y: pot.y, vx: pot.vx, vy: pot.vy, angle: pot.angle, radius: pot.radius, points };
+    if (trap) {
+      this.trapsHit += 1;
+      this.timeLeftMs -= SMASH.trapPenaltyMs;
+      if (this.timeLeftMs <= 0) {
+        this.timeLeftMs = 0;
+        this.status = 'over';
+      }
+    } else {
+      this.smashed += 1;
+      this.timeLeftMs = Math.min(SMASH.maxTimeMs, this.timeLeftMs + SMASH.bonusMs);
+    }
+    return { potId: pot.id, kind: pot.kind, size: pot.size, paletteIndex: pot.paletteIndex, x: pot.x, y: pot.y, vx: pot.vx, vy: pot.vy, angle: pot.angle, radius: pot.radius, points, trap, timeDeltaMs };
   }
 
   private pickSize(): PotSize {
@@ -240,9 +375,20 @@ export class SmashEngine {
     return 'large';
   }
 
+  /** Ce lancer est-il le pot piège ? Jamais avant 5 s, plus souvent avec le temps, au plus deux à l'écran, et un premier piège garanti tôt. */
+  private shouldSpawnTrap(): boolean {
+    const { trap } = SMASH;
+    if (this.elapsedMs < trap.firstAfterMs) return false;
+    if (this.pots.filter((pot) => isTrapKind(pot.kind)).length >= trap.maxOnScreen) return false;
+    if (!this.trapSpawned && this.elapsedMs >= trap.forceBeforeMs) return true;
+    return this.random() < trapChanceAt(this.elapsedMs);
+  }
+
   /** Un pot est lancé depuis le bas du terrain : il monte, atteint son sommet, puis retombe. */
   private spawn(): void {
-    const size = this.pickSize();
+    const isTrap = this.shouldSpawnTrap();
+    if (isTrap) this.trapSpawned = true;
+    const size: PotSize = isTrap ? (this.random() < SMASH.trap.largeWeight ? 'large' : 'medium') : this.pickSize();
     const radius = SMASH.sizes[size].radius * this.unit;
     const gravityPx = SMASH.gravity * this.height;
     const x = this.width * (0.1 + 0.8 * this.random());
@@ -252,9 +398,9 @@ export class SmashEngine {
     const targetX = this.width * (0.25 + 0.5 * this.random());
     this.pots.push({
       id: this.nextId++,
-      kind: POT_KINDS[Math.floor(this.random() * POT_KINDS.length)] ?? 'jar',
+      kind: isTrap ? TRAP_KIND : (POT_KINDS[Math.floor(this.random() * POT_KINDS.length)] ?? 'jar'),
       size,
-      paletteIndex: Math.floor(this.random() * this.paletteCount),
+      paletteIndex: isTrap ? TRAP_PALETTE_INDEX : Math.floor(this.random() * this.paletteCount),
       x,
       y: this.height + radius * 1.4,
       vx: (targetX - x) / flightSeconds,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { POT_KINDS } from '@/lib/smash/engine';
+import { ALL_KINDS, POT_KINDS, TRAP_PALETTE_INDEX } from '@/lib/smash/engine';
 import { buildPalettes } from '@/lib/smash/palette';
-import { DESIGN, POT_MATERIAL, createPotSprite, drawPotShape, type Ctx } from '@/lib/smash/pots';
+import { DESIGN, POT_MATERIAL, TRAP_GLASS, createPotSprite, drawPotShape, type Ctx } from '@/lib/smash/pots';
 
 // Faux contexte 2D : il note les appels. On vérifie que chaque contenant se dessine, que l'état du contexte est rendu
 // intact (save/restore équilibrés) et qu'il est construit avec de vrais dégradés (volumes, reflets), pas en aplats.
@@ -47,7 +47,28 @@ describe('dessin des pots', () => {
   });
 
   it('verre ou plastique : un matériau pour chaque contenant', () => {
-    expect(POT_MATERIAL).toEqual({ jar: 'glass', dropper: 'glass', bottle: 'plastic' });
+    expect(POT_MATERIAL).toEqual({ jar: 'glass', dropper: 'glass', bottle: 'plastic', trap: 'glass' });
+  });
+
+  it('le bocal piège se dessine lui aussi, avec ses bêtes (neuf images de corps pré-dessinées) ou sans fabrique de canvas', () => {
+    expect([...ALL_KINDS].sort()).toEqual(['bottle', 'dropper', 'jar', 'trap']);
+    const bare = recorder();
+    drawPotShape(bare.ctx, 'trap', TRAP_GLASS, TRAP_PALETTE_INDEX);
+    expect(bare.calls.save).toBe(bare.calls.restore);
+    expect((bare.calls.createLinearGradient ?? 0) + (bare.calls.createRadialGradient ?? 0)).toBeGreaterThanOrEqual(10);
+
+    const { ctx, calls } = recorder();
+    const sizes: Array<{ width: number; height: number }> = [];
+    const sprite = createPotSprite('trap', TRAP_GLASS, TRAP_PALETTE_INDEX, 2.6, (width, height) => {
+      sizes.push({ width, height });
+      return { width, height, getContext: () => ctx } as unknown as HTMLCanvasElement;
+    });
+    // Un canvas pour le pot, neuf pour les corps de bêtes (3 espèces × 3 variantes).
+    expect(sizes).toHaveLength(10);
+    expect(sprite.scale).toBe(2.6);
+    expect(calls.save).toBe(calls.restore);
+    // Les bêtes entassées dans le bocal : de nombreuses recopies d'images.
+    expect(calls.drawImage).toBeGreaterThanOrEqual(40);
   });
 
   it('une image pré-dessinée par pot, à la taille de la boîte de dessin', () => {

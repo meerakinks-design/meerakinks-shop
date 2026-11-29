@@ -48,6 +48,7 @@ describe('dernière commande gardée pour le modal de confirmation', () => {
     expect(parseConfirmedOrder(JSON.stringify({ ...ORDER, reference: '' }))).toBeNull();
     expect(parseConfirmedOrder(JSON.stringify({ ...ORDER, zoneType: 'MARS' }))).toBeNull();
     expect(parseConfirmedOrder(JSON.stringify({ ...ORDER, lines: [{ name: 'x' }] }))).toBeNull();
+    expect(parseConfirmedOrder(JSON.stringify({ ...ORDER, lines: [] }))).toBeNull(); // réponse « leurre » : jamais de reçu sans article
     expect(parseConfirmedOrder(JSON.stringify({ ...ORDER, subtotal: 'beaucoup' }))).toBeNull();
     expect(parseConfirmedOrder(JSON.stringify({ ...ORDER, whatsappUrl: 12 }))).toBeNull();
   });

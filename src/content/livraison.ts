@@ -15,6 +15,25 @@ export const PAYMENT_OUTSIDE = 'Hors d’Abidjan et à l’international : paiem
 /** Rappel court (footer, panier, formulaire). */
 export const paymentReminder = (depositAmount: number) => `${paymentAbidjan(depositAmount)} ${PAYMENT_OUTSIDE} ${PAYMENT_FOLLOW_UP}`;
 
+// Frais « à partir de » annoncés par la cliente (29 nov. 2026) : repères, jamais un tarif ferme (les frais varient selon la destination et le
+// transporteur ; l'équipe les confirme sur WhatsApp). Ils ne sont PAS ajoutés au total du panier, qui reste « À confirmer ».
+export const DELIVERY_FEES_FROM: Record<ZoneTypeValue, number> = { ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 };
+
+/** Libellé court de la destination, côté frais. */
+export const DELIVERY_FEE_LABELS: Record<ZoneTypeValue, string> = {
+  ABIDJAN: 'Livraison à Abidjan',
+  INTERIOR: 'Expédition à l’intérieur du pays',
+  INTERNATIONAL: 'Expédition internationale (Afrique et Europe)',
+};
+
+/** « à partir de 1 000 FCFA » */
+export const deliveryFeeFrom = (zoneType: ZoneTypeValue) => `à partir de ${formatFcfa(DELIVERY_FEES_FROM[zoneType])}`;
+
+/** « Livraison à Abidjan : à partir de 1 000 FCFA. » */
+export const deliveryFeeLine = (zoneType: ZoneTypeValue) => `${DELIVERY_FEE_LABELS[zoneType]} : ${deliveryFeeFrom(zoneType)}.`;
+
+export const DELIVERY_FEES_FROM_NOTE = 'Les frais définitifs dépendent de la destination et du transporteur : notre équipe vous les communique après vérification de votre commande.';
+
 export const DELIVERY_FEES_NOTE = 'Les frais de livraison sont communiqués par notre équipe après réception de votre commande.';
 
 /** Modalité de paiement annoncée pour une zone (message WhatsApp, reçu, email, confirmation). */

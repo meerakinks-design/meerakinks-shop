@@ -10,6 +10,9 @@ export const PUBLIC_ROUTES = {
   shop: '/#boutique',
   categories: '/categories',
   about: '/a-propos',
+  help: '/aide',
+  /** Section « Organisation des livraisons » de la page Aide (bouton « En savoir plus » du panier). */
+  helpDelivery: '/aide#organisation-des-livraisons',
   credits: '/credits',
   orderConfirmation: '/commande/confirmation',
   cgv: '/cgv',

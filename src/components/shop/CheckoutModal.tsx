@@ -13,6 +13,7 @@ import {
   emptyCheckoutValues,
   estimateCheckoutAmounts,
   firstInvalidField,
+  stripAutofilledTrap,
   toFieldErrors,
   type CheckoutErrors,
   type CheckoutValues,
@@ -116,7 +117,10 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes }: CheckoutM
     if (status !== 'idle' || !canSubmit) return;
 
     keyRef.current ??= createIdempotencyKey();
-    const payload = buildOrderPayload(values, cart.lines, keyRef.current);
+    // Le remplissage automatique du navigateur peut recopier le téléphone dans le champ piège invisible : on le vide.
+    const submitted = stripAutofilledTrap(values);
+    if (submitted !== values) setValues(submitted);
+    const payload = buildOrderPayload(submitted, cart.lines, keyRef.current);
 
     // Confort : on signale les erreurs tout de suite. Le serveur revalide tout de toute façon.
     const parsed = orderInputSchema.safeParse(payload);
@@ -131,6 +135,15 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes }: CheckoutM
     const result = await postJson<OrderCreated>('/api/v1/orders', payload, { timeoutMs: ORDER_TIMEOUT_MS });
     if (!result.ok) {
       handleFailure(result.error);
+      return;
+    }
+
+    // Une réponse sans aucun article n'est pas une commande enregistrée (le serveur renvoie ce faux succès quand le champ piège
+    // est rempli) : jamais de faux reçu. On vide le champ piège et on invite à renvoyer ; le panier et la saisie sont conservés.
+    if (result.data.lines.length === 0) {
+      setStatus('idle');
+      setValues((current) => ({ ...current, companyFax: '' }));
+      setAlert({ tone: 'error', message: 'Votre commande n’a pas pu être enregistrée. Vos informations sont conservées : appuyez à nouveau sur « Confirmer ma commande ».' });
       return;
     }
 

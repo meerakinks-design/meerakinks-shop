@@ -1,7 +1,10 @@
+'use client';
+
 import Link from 'next/link';
-import type { FormEvent, ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ORDER_LIMITS, PLACE_LABELS, ZONE_TYPES, ZONE_TYPE_LABELS, type ZoneTypeValue } from '@/lib/constants/order';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
+import { deliveryFeeLine } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import { controlIdFor, type CheckoutAmounts, type CheckoutErrors, type CheckoutValues } from '@/lib/shop/checkout-form';
 import { deliveryNoticeLines, type DeliveryNotes } from '@/lib/shop/delivery-delay';
@@ -95,12 +98,30 @@ export function CheckoutForm(props: CheckoutFormProps) {
   const zoneOptions = zones[values.zoneType];
   // Délai de la zone choisie, sinon celui de son type : indicatif, toujours à confirmer sur WhatsApp (RM-47).
   const chosenZone = zoneOptions.find((zone) => zone.id === values.deliveryZoneId) ?? null;
-  const delayLines = deliveryNoticeLines(delayForDestination(values.zoneType, chosenZone), deliveryNotes);
+  // Frais « à partir de » de la destination choisie, puis délai indicatif : repères, le montant définitif est confirmé sur WhatsApp.
+  const delayLines = [deliveryFeeLine(values.zoneType), ...deliveryNoticeLines(delayForDestination(values.zoneType, chosenZone), deliveryNotes)];
   const destinationError = errors.deliveryZoneId ?? errors.placeName;
   const destinationId = controlIdFor(idPrefix, 'placeName');
   const placeLabel = PLACE_LABELS[values.zoneType];
   const international = values.zoneType === 'INTERNATIONAL';
   const phoneError = errors.phone;
+  // Même champ « Contact » que le formulaire de contact : une liste (WhatsApp / e-mail) et, à côté, la valeur. Le numéro WhatsApp reste
+  // OBLIGATOIRE (c'est là que l'équipe confirme la commande) ; l'e-mail est facultatif et ne sert qu'à l'accusé de réception.
+  const [channel, setChannel] = useState<'WHATSAPP' | 'EMAIL'>('WHATSAPP');
+  // Une erreur sur le champ caché le rend visible (et lui donne le focus) : le numéro d'abord, puis l'e-mail. Seul un NOUVEAU message
+  // d'erreur déclenche le changement, pour ne jamais faire basculer la liste pendant que le client tape.
+  const emailError = errors.email;
+  const previousErrors = useRef<{ phone: string | undefined; email: string | undefined }>({ phone: undefined, email: undefined });
+  useEffect(() => {
+    const was = previousErrors.current;
+    previousErrors.current = { phone: phoneError, email: emailError };
+    const show = (field: 'phone' | 'email') => {
+      setChannel(field === 'phone' ? 'WHATSAPP' : 'EMAIL');
+      window.requestAnimationFrame(() => document.getElementById(`${idPrefix}-${field}`)?.focus());
+    };
+    if (phoneError && phoneError !== was.phone) show('phone');
+    else if (emailError && emailError !== was.email && !phoneError) show('email');
+  }, [phoneError, emailError, idPrefix]);
 
   return (
     <form className="checkout-form" noValidate onSubmit={onSubmit} aria-busy={status === 'sending'}>
@@ -127,22 +148,57 @@ export function CheckoutForm(props: CheckoutFormProps) {
           <input type="text" autoComplete="name" placeholder="Votre nom et prénom" maxLength={ORDER_LIMITS.fullName} {...text('fullName')} {...a11y(id('fullName'), errors.fullName)} />
         </Field>
 
-        <Field id={id('phone')} label="Téléphone (WhatsApp)" error={phoneError} help="Notre équipe vous contactera sur ce numéro. Votre pays n’est pas dans la liste ? Tapez simplement son indicatif.">
-          <PhoneInput
-            id={id('phone')}
-            dialCode={values.dialCode}
-            phone={values.phone}
-            onDialCodeChange={(dialCode) => onChange('dialCode', dialCode)}
-            onPhoneChange={(phone) => onChange('phone', phone)}
-            invalid={Boolean(phoneError)}
-            describedBy={phoneError ? `${id('phone')}-error` : `${id('phone')}-help`}
-            maxLength={ORDER_LIMITS.phone}
-          />
-        </Field>
-
-        <Field id={id('email')} label="Email" optional error={errors.email} help="Pour recevoir un accusé de réception de votre commande.">
-          <input type="email" inputMode="email" autoComplete="email" maxLength={ORDER_LIMITS.email} {...text('email')} {...a11y(id('email'), errors.email, true)} />
-        </Field>
+        <div className="field">
+          <label htmlFor={channel === 'WHATSAPP' ? id('phone') : id('email')}>Contact</label>
+          <div className="contact-input">
+            <select name="replyChannel" aria-label="Moyen de contact" value={channel} onChange={(event) => setChannel(event.target.value === 'EMAIL' ? 'EMAIL' : 'WHATSAPP')}>
+              <option value="WHATSAPP">WhatsApp</option>
+              <option value="EMAIL">E-mail</option>
+            </select>
+            <div className="contact-value">
+              {channel === 'WHATSAPP' ? (
+                <PhoneInput
+                  id={id('phone')}
+                  dialCode={values.dialCode}
+                  phone={values.phone}
+                  onDialCodeChange={(dialCode) => onChange('dialCode', dialCode)}
+                  onPhoneChange={(phone) => onChange('phone', phone)}
+                  invalid={Boolean(phoneError)}
+                  describedBy={phoneError ? `${id('phone')}-error` : `${id('contact')}-help`}
+                  maxLength={ORDER_LIMITS.phone}
+                />
+              ) : (
+                <input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder="Votre adresse e-mail (facultatif)"
+                  maxLength={ORDER_LIMITS.email}
+                  {...text('email')}
+                  {...a11y(id('email'), errors.email, true)}
+                  aria-describedby={errors.email ? `${id('email')}-error` : `${id('contact')}-help`}
+                />
+              )}
+            </div>
+          </div>
+          {phoneError && (
+            <p id={`${id('phone')}-error`} className="field-error">
+              {phoneError}
+            </p>
+          )}
+          {errors.email && (
+            <p id={`${id('email')}-error`} className="field-error">
+              {errors.email}
+            </p>
+          )}
+          {!phoneError && !errors.email && (
+            <p id={`${id('contact')}-help`} className="help-text">
+              {channel === 'WHATSAPP'
+                ? 'Notre équipe vous contactera sur ce numéro. Votre pays n’est pas dans la liste ? Tapez simplement son indicatif.'
+                : 'Facultatif : pour recevoir un accusé de réception. Votre numéro WhatsApp reste nécessaire pour confirmer la commande.'}
+            </p>
+          )}
+        </div>
       </fieldset>
 
       <fieldset className="field checkout-group">
@@ -199,10 +255,11 @@ export function CheckoutForm(props: CheckoutFormProps) {
         <textarea rows={3} maxLength={ORDER_LIMITS.note} {...text('customerNote')} {...a11y(id('customerNote'), errors.customerNote)} />
       </Field>
 
-      {/* Champ piège : invisible et hors du parcours clavier ; un robot le remplit, pas un humain. */}
+      {/* Champ piège : invisible et hors du parcours clavier ; un robot le remplit, pas un humain. Son nom ne ressemble à aucun champ
+          connu (ni « société », ni « fax », ni « téléphone ») pour que le remplissage automatique du navigateur ne le touche pas. */}
       <div className="hp-field" aria-hidden="true">
-        <label htmlFor={id('companyFax')}>Ne pas remplir</label>
-        <input id={id('companyFax')} type="text" tabIndex={-1} autoComplete="off" {...text('companyFax')} />
+        <label htmlFor={id('trap')}>Laisser ce champ vide</label>
+        <input id={id('trap')} type="text" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" {...text('companyFax')} name="hp_trap" />
       </div>
 
       <OrderTotals subtotal={recap.subtotal} zoneType={values.zoneType} estimated {...amounts} />

@@ -1,15 +1,21 @@
-import type { Effects } from './effects';
-import { POT_KINDS, type PotKind, type SmashEngine } from './engine';
+import { BUG_SPECIES, BUG_VARIANTS, createBugSprite, drawBug, type BugSprite, type BugSpecies } from './bugs';
+import { bugAlpha, type Effects } from './effects';
+import { ALL_KINDS, TRAP_PALETTE_INDEX, isTrapKind, type PotKind, type SmashEngine } from './engine';
 import { hslToRgb, type Pose, type Pots3D, type Rgb } from './gl3d';
 import { tone, type PotPalette } from './palette';
 import { CUT, POT_SPAN, PITCH, cutCoreScale, cutFlashAlpha, cutHalfOpacity, cutHalfSpread, cutHalfYaw, potPose } from './pose';
-import { DESIGN, POT_MATERIAL, createPotSprite, type PotSprite } from './pots';
+import { DESIGN, POT_MATERIAL, TRAP_GLASS, createPotSprite, type PotSprite } from './pots';
 import type { SlashTrail } from './trail';
 
 // Dessin d'une image du jeu sur le canvas. Le fond est celui de la page (CSS) : le canvas reste transparent.
 // Les pots sont pré-dessinés une fois (une image par contenant et par couleur) puis recopiés : le tour d'animation reste léger.
 
 const SPRITE_SCALE = 2.6;
+/** Pixels par unité de dessin des corps de bêtes (elles font 10 à 30 px à l'écran : 3× suffit, y compris sur écran Retina). */
+const BUG_SPRITE_SCALE = 3;
+
+/** Couleur du liquide trouble qui jaillit du pot piège (teinte olive sombre). */
+const GOO = { h: 78, s: 34, l: 27 } as const;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -17,6 +23,7 @@ type MakeCanvas = (width: number, height: number) => HTMLCanvasElement | Offscre
 
 export class SmashRenderer {
   private readonly sprites = new Map<string, PotSprite>();
+  private readonly bugSprites = new Map<string, BugSprite>();
   /** Pots en 3D (GLB) : absents tant qu'ils chargent ou si WebGL est indisponible, les pots dessinés prennent le relais. */
   private three: Pots3D | null = null;
   private width = 0;
@@ -60,7 +67,18 @@ export class SmashRenderer {
   }
 
   private palette(index: number): PotPalette {
+    if (index === TRAP_PALETTE_INDEX) return TRAP_GLASS;
     return this.palettes[index % this.palettes.length] ?? { h: 340, s: 60, l: 70 };
+  }
+
+  private bugSprite(species: BugSpecies, variant: number): BugSprite {
+    const key = `${species}-${variant}`;
+    let sprite = this.bugSprites.get(key);
+    if (!sprite) {
+      sprite = createBugSprite(species, variant, BUG_SPRITE_SCALE, this.makeCanvas);
+      this.bugSprites.set(key, sprite);
+    }
+    return sprite;
   }
 
   private sprite(kind: PotKind, paletteIndex: number): PotSprite {
@@ -75,7 +93,12 @@ export class SmashRenderer {
 
   /** Dessine tous les contenants (au premier lancement, pour ne pas ralentir la première seconde de jeu). */
   warmUp(): void {
-    for (const kind of POT_KINDS) for (let index = 0; index < this.palettes.length; index += 1) this.sprite(kind, index);
+    for (const kind of ALL_KINDS) {
+      // Le piège n'a pas de couleur de catégorie : un seul dessin.
+      if (isTrapKind(kind)) this.sprite(kind, TRAP_PALETTE_INDEX);
+      else for (let index = 0; index < this.palettes.length; index += 1) this.sprite(kind, index);
+    }
+    for (const species of BUG_SPECIES) for (let variant = 0; variant < BUG_VARIANTS; variant += 1) this.bugSprite(species, variant);
   }
 
   draw(engine: SmashEngine, effects: Effects, trail?: SlashTrail, now = 0): void {
@@ -110,6 +133,12 @@ export class SmashRenderer {
     for (const splat of effects.splats) this.drawSplat(splat);
     for (const half of effects.cutHalves) if (!this.uses3d(half.kind)) this.drawCutHalf(half);
 
+    // Les bêtes déjà au sol courent sur la table, sous les pots et sous les éclats.
+    for (const bug of effects.bugs) if (bug.state === 'crawl') this.drawBugAt(bug);
+
+    // Le pot piège porte une lueur rouge qui pulse : on le repère d'un coup d'œil, même quand le jeu s'emballe.
+    for (const pot of engine.pots) if (isTrapKind(pot.kind)) this.drawTrapGlow(pot.x, pot.y, pot.radius, now);
+
     for (const pot of engine.pots) {
       if (this.uses3d(pot.kind)) continue;
       const scale = (pot.radius * POT_SPAN) / DESIGN.visualHeight;
@@ -125,14 +154,18 @@ export class SmashRenderer {
       const progress = ring.life / ring.maxLife;
       ctx.beginPath();
       ctx.arc(ring.x, ring.y, ring.radius * (0.35 + 0.65 * Math.sqrt(progress)), 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - progress)})`;
-      ctx.lineWidth = 3 * (1 - progress) + 0.5;
+      ctx.strokeStyle = ring.danger ? `rgba(226,52,36,${0.95 * (1 - progress)})` : `rgba(255,255,255,${0.85 * (1 - progress)})`;
+      ctx.lineWidth = (ring.danger ? 5 : 3) * (1 - progress) + 0.5;
       ctx.stroke();
     }
     for (const drop of effects.drops) this.drawDrop(drop);
     for (const shard of effects.shards) this.drawShard(shard);
     // Les pots et les moitiés ouvertes passent devant les éclats et les gouttes : c'est la coupe qu'on veut voir.
     this.draw3d(engine, effects);
+
+    // Les bêtes encore en l'air passent devant tout : elles jaillissent vers le joueur.
+    for (const bug of effects.bugs) if (bug.state === 'air') this.drawBugAt(bug);
+    if (effects.alarm > 0.01) this.drawAlarm(effects.alarm);
 
     for (const popup of effects.popups) this.drawPopup(popup);
     for (const flash of effects.flashes) this.drawFlash(flash);
@@ -175,6 +208,49 @@ export class SmashRenderer {
       three.drawWhole(pot.kind, { ...potPose(pot), opacity: 1, tint: this.tint(pot.paletteIndex) });
     }
     if (drawn) this.ctx.drawImage(three.end(), 0, 0, this.width, this.height);
+  }
+
+  private drawBugAt(bug: Effects['bugs'][number]): void {
+    drawBug(this.ctx, this.bugSprite(bug.species, bug.variant), bug.species, {
+      x: bug.x,
+      y: bug.y,
+      angle: bug.angle,
+      size: bug.size,
+      phase: bug.phase,
+      // En l'air elle se débat ; au sol, pattes en pleine démarche pendant la course, repliées pendant la pause.
+      reach: bug.state === 'air' ? 0.8 : bug.running ? 1 : 0.18,
+      alpha: bugAlpha(bug.life, bug.maxLife),
+      shadow: bug.state === 'crawl',
+    });
+  }
+
+  /** Lueur rouge sous le pot piège. */
+  private drawTrapGlow(x: number, y: number, radius: number, now: number): void {
+    const { ctx } = this;
+    const pulse = 0.5 + 0.5 * Math.sin(now * 0.009);
+    const reach = radius * (1.7 + 0.25 * pulse);
+    const glow = ctx.createRadialGradient(x, y, radius * 0.4, x, y, reach);
+    glow.addColorStop(0, `rgba(214,48,32,${0.26 + 0.14 * pulse})`);
+    glow.addColorStop(1, 'rgba(214,48,32,0)');
+    ctx.save();
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, reach, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Voile rouge sur les bords du plateau juste après le pot piège : un coup au visage, qui s'éteint seul. */
+  private drawAlarm(alarm: number): void {
+    const { ctx } = this;
+    const radius = Math.hypot(this.width, this.height) / 2;
+    const veil = ctx.createRadialGradient(this.width / 2, this.height / 2, radius * 0.35, this.width / 2, this.height / 2, radius);
+    veil.addColorStop(0, 'rgba(200,28,18,0)');
+    veil.addColorStop(1, `rgba(200,28,18,${0.4 * alarm})`);
+    ctx.save();
+    ctx.fillStyle = veil;
+    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.restore();
   }
 
   /** Éclair le long de la coupe : un trait vif, très bref, et une lueur au centre. */
@@ -271,8 +347,8 @@ export class SmashRenderer {
     const grow = 1 - (1 - Math.min(1, progress * 3.2)) ** 3;
     // Opaque presque tout du long (des couches superposées transparaîtraient), disparition sur le dernier cinquième.
     const alpha = progress < 0.8 ? 1 : Math.max(0, (1 - progress) / 0.2);
-    // Crème : la couleur du pot, éclaircie, mais assez dense pour se détacher d'un fond clair.
-    const cream = { h: palette.h, s: Math.min(Math.max(palette.s - 8, 30), 66), l: 86 } satisfies PotPalette;
+    // Crème : la couleur du pot, éclaircie, mais assez dense pour se détacher d'un fond clair. Piège : liquide trouble et sombre.
+    const cream: PotPalette = splat.goo ? GOO : { h: palette.h, s: Math.min(Math.max(palette.s - 8, 30), 66), l: 86 };
     // Chaque morceau (centre, jets, gouttes du bout) est tracé et rempli SÉPARÉMENT : réunis en un seul tracé, leurs sens
     // de rotation opposés laissent des trous là où ils se recouvrent.
     const pieces = (paint: () => void) => {
@@ -321,7 +397,7 @@ export class SmashRenderer {
     ctx.ellipse(0, 0, splat.radius * 0.34 * grow, splat.radius * 0.28 * grow, 0, 0, Math.PI * 2);
     ctx.fillStyle = tone(cream, 7);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillStyle = splat.goo ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.85)';
     ctx.beginPath();
     ctx.ellipse(-splat.radius * 0.12, -splat.radius * 0.14, splat.radius * 0.14 * grow, splat.radius * 0.07 * grow, -0.5, 0, Math.PI * 2);
     ctx.fill();
@@ -331,7 +407,7 @@ export class SmashRenderer {
   private drawDrop(drop: Effects['drops'][number]) {
     const { ctx } = this;
     const palette = this.palette(drop.paletteIndex);
-    const cream = { h: palette.h, s: Math.min(Math.max(palette.s - 8, 30), 66), l: 86 } satisfies PotPalette;
+    const cream: PotPalette = drop.goo ? GOO : { h: palette.h, s: Math.min(Math.max(palette.s - 8, 30), 66), l: 86 };
     const progress = drop.life / drop.maxLife;
     const speed = Math.hypot(drop.vx, drop.vy);
     ctx.save();
@@ -398,17 +474,34 @@ export class SmashRenderer {
   private drawPopup(popup: Effects['popups'][number]) {
     const { ctx } = this;
     const progress = popup.life / popup.maxLife;
+    // Temps perdu : plus gros, rouge vif ; annonce de niveau : très gros, beige chaud ; temps gagné : blanc cerclé de brun.
+    const style =
+      popup.tone === 'penalty'
+        ? { size: 30, fill: '#ff5b47', stroke: 'rgba(60,8,4,0.92)', width: 5.5 }
+        : popup.tone === 'info'
+          ? { size: 34, fill: '#fff1d6', stroke: 'rgba(89,38,20,0.92)', width: 6 }
+          : { size: 22, fill: '#ffffff', stroke: 'rgba(34,24,18,0.85)', width: 4.2 };
     ctx.save();
     ctx.globalAlpha = Math.min(1, (1 - progress) * 2);
-    ctx.font = `800 ${Math.round(18 + 6 * Math.max(0, 1 - progress * 4))}px ${this.font}`;
+    const pop = 1 + 0.28 * Math.max(0, 1 - progress * 5);
+    ctx.font = `800 ${Math.round(style.size * pop)}px ${this.font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(34,24,18,0.85)';
-    ctx.strokeText(popup.text, popup.x, popup.y);
-    ctx.fillStyle = '#fff';
-    ctx.fillText(popup.text, popup.x, popup.y);
+    // Les annonces et le texte ne sortent jamais du plateau.
+    const x = clamp(popup.x, 54, Math.max(54, this.width - 54));
+    ctx.lineWidth = style.width;
+    ctx.strokeStyle = style.stroke;
+    ctx.strokeText(popup.text, x, popup.y);
+    ctx.fillStyle = style.fill;
+    ctx.fillText(popup.text, x, popup.y);
+    if (popup.sub) {
+      ctx.font = `800 ${Math.round(13 * pop)}px ${this.font}`;
+      ctx.lineWidth = 3.4;
+      ctx.strokeText(popup.sub, x, popup.y + style.size * 0.78);
+      ctx.fillStyle = 'rgba(255,236,200,0.96)';
+      ctx.fillText(popup.sub, x, popup.y + style.size * 0.78);
+    }
     ctx.restore();
   }
 }

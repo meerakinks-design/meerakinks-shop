@@ -112,16 +112,20 @@ html.is-intro { overflow: hidden; }
 .menu-item::after { content: counter(menuItem, decimal-leading-zero); margin-left: auto; color: var(--color-terracotta); font-size: 1rem; font-weight: 600; letter-spacing: 0; }
 .menu-item:hover .menu-item-label { color: var(--color-terracotta); }
 .menu-item-label { display: inline-block; will-change: transform; transform-origin: 50% 100%; }
-.menu-socials { list-style: none; margin: auto 0 0; padding: 1.5rem 0 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.menu-social { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; border: 2px solid var(--color-brown); border-radius: 50%; color: var(--color-brown); text-decoration: none; }
+/* Pied du menu : le choix de la langue et les icônes (WhatsApp, Instagram, TikTok, Facebook, e-mail) sur UNE seule ligne, collée au bas du panneau.
+   Si l'écran est trop étroit pour tout contenir, les icônes passent à la ligne plutôt que de déborder. */
+.menu-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin: auto 0 0; padding: 1.5rem 0 0; }
+.menu-socials { list-style: none; margin: 0; padding: 0; display: flex; flex: 0 0 auto; gap: var(--space-2); }
+.menu-social { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 2px solid var(--color-brown); border-radius: 50%; color: var(--color-brown); text-decoration: none; }
+.menu-social svg { width: 1.375rem; height: 1.375rem; }
 .menu-social:hover { background: var(--color-brown); color: var(--color-beige); }
-/* Langue (Google Traduction) : juste au-dessus des icônes, tous deux collés au bas du panneau. */
-.menu-lang { display: grid; gap: var(--space-2); margin: auto 0 0; padding: 1.5rem 0 0; }
-.menu-lang + .menu-socials { margin-top: 0; }
-.menu-lang-label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
-.menu-lang-select { width: 100%; min-height: 3.25rem; padding: 0 1rem; border: 2px solid var(--color-brown); border-radius: 12px; background: var(--color-beige); color: var(--color-brown); font: inherit; font-size: 1.125rem; font-weight: 700; cursor: pointer; }
+/* Langue (Google Traduction) : globe + liste déroulante, à gauche des icônes. */
+.menu-lang { position: relative; display: block; flex: 1 1 8.5rem; min-width: 0; margin: 0; padding: 0; }
+.menu-lang-icon { position: absolute; left: 0.8rem; top: 50%; display: inline-grid; place-items: center; transform: translateY(-50%); color: var(--color-brown); pointer-events: none; }
+.menu-lang-icon svg { width: 1.25rem; height: 1.25rem; }
+.menu-lang-select { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 0.5rem 0 2.5rem; border: 2px solid var(--color-brown); border-radius: 12px; background: var(--color-beige); color: var(--color-brown); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
 .menu-lang-select:focus-visible { outline: 3px solid var(--color-orange); outline-offset: 2px; }
-@media (min-width: 700px) { .menu-lang-select { max-width: 18rem; } }
+@media (min-width: 700px) { .menu-lang { flex: 0 1 14rem; } }
 
 /* Google Traduction : le widget reste caché (l'interface est le <select> du menu) et on neutralise ce qu'il ajoute à la page :
    bandeau « Traduit en… » (iframe), décalage du <body>, infobulle et surlignage au survol du texte traduit. */
@@ -134,12 +138,14 @@ body > .skiptranslate, iframe.goog-te-banner-frame, .goog-te-banner-frame.skiptr
 .wa-fab { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 36; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-width: 3.5rem; min-height: 3.5rem; padding: 0 0.9rem; border: 2px solid var(--color-brown); border-radius: 999px; background: var(--color-orange); color: var(--color-brown); font-weight: 800; letter-spacing: 0.01em; text-decoration: none; box-shadow: 0 0.6rem 1.5rem rgb(127 63 32 / 0.35); -webkit-tap-highlight-color: transparent; transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease; }
 .wa-fab:hover { background: var(--color-brown); color: var(--color-beige); transform: translateY(-2px); }
 .wa-fab:focus-visible { outline: 3px solid var(--color-brown); outline-offset: 3px; }
-.wa-fab-label { display: none; font-size: 1rem; }
-@media (min-width: 700px) { .wa-fab { right: 1.5rem; bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); padding: 0 1.25rem 0 1rem; } .wa-fab-label { display: inline; } }
+/* Icône seule, sur téléphone comme sur ordinateur ; sous le curseur (ou au clavier) le bouton se déplie et le mot « Assistance » apparaît. */
+.wa-fab-label { display: inline-block; max-width: 0; margin-left: -0.6rem; overflow: hidden; white-space: nowrap; opacity: 0; font-size: 1rem; transition: max-width 0.3s ease, margin-left 0.3s ease, opacity 0.2s ease; }
+@media (min-width: 700px) { .wa-fab { right: 1.5rem; bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); } }
+@media (hover: hover) { .wa-fab:hover .wa-fab-label, .wa-fab:focus-visible .wa-fab-label { max-width: 7rem; margin-left: 0; opacity: 1; } .wa-fab:hover, .wa-fab:focus-visible { padding-right: 1.25rem; } }
 /* Fiche produit sur téléphone : la barre d'achat fixe passe sous le bouton, qui monte d'autant. */
 body:has(.sticky-buy.is-visible) .wa-fab { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
 @media (min-width: 900px) { body:has(.sticky-buy.is-visible) .wa-fab { bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); } }
-@media (prefers-reduced-motion: reduce) { .wa-fab { transition: none; } .wa-fab:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wa-fab, .wa-fab-label { transition: none; } .wa-fab:hover { transform: none; } }
 
 /* ---------- Héros ---------- */
 .hero { position: relative; padding-block: clamp(2.5rem, 8vw, 4rem) clamp(2rem, 6vw, 4rem); overflow: hidden; }
@@ -194,7 +200,8 @@ body:has(.sticky-buy.is-visible) .wa-fab { bottom: calc(5.5rem + env(safe-area-i
 .why-step-card { display: grid; justify-items: center; gap: var(--space-3); margin-top: 0.3rem; padding: 1.5rem 1.25rem 1.75rem; border: 2px solid var(--color-brown); border-radius: 0.4rem 0.4rem 1.4rem 1.4rem; background: var(--color-beige); color: var(--color-brown); text-align: center; }
 .why-number { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border: 2px solid var(--color-brown); border-radius: 50%; font-family: var(--font-brand); font-size: 2.5rem; line-height: 1; color: var(--color-terracotta); }
 .why-step-card p { margin: 0; }
-@media (min-height: 640px) {
+/* Ordinateur : un écran de portable zoomé à 150 % ne mesure que ~500 px de haut. Le seuil de hauteur ne sert qu'à écarter les téléphones couchés (≤ 430 px) ; une fenêtre large garde l'empilement quelle que soit sa hauteur. */
+@media (min-height: 440px), (min-width: 1000px) {
   .why-steps { gap: clamp(3rem, 22svh, 11rem); }
   .why-step { position: sticky; top: calc(var(--why-top) + var(--i, 0) * var(--why-tab)); }
 }
@@ -345,6 +352,20 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 .contact-form .dial-group > span { padding-left: 1.1rem; }
 .contact-form .field .dial-group .dial-input { width: 4.5rem; min-height: 3.6rem; padding: 0 0.75rem 0 0.2rem; border: 0; border-radius: 0 1.1rem 1.1rem 0; }
 .contact-form .phone-row input[type='tel'] { min-width: 0; }
+/* Formulaire de commande : mêmes champs que le formulaire de contact (choix WhatsApp / e-mail + numéro à indicatif), sans jamais déborder de l'écran. */
+.checkout-form, .checkout-group { grid-template-columns: minmax(0, 1fr); }
+.checkout-form > *, .checkout-group > * { min-width: 0; }
+.checkout-form .field { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.checkout-form .field :is(input:not([type='radio'], [type='checkbox'], [type='hidden']), select, textarea) { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.checkout-form .field .contact-input > select { width: auto; flex: 0 0 auto; min-width: 10rem; padding-inline: 1.25rem; }
+.checkout-form .contact-input .contact-value > input { width: 100%; }
+@media (max-width: 479px) { .checkout-form .field .contact-input > select { flex: 1 1 100%; width: 100%; } }
+.checkout-form .dial-group:focus-within { border-style: solid; border-color: var(--color-brown); outline: none; }
+.checkout-form .dial-group > span { padding-left: 1.1rem; }
+.checkout-form .field .dial-group .dial-input { width: 4.5rem; min-height: 3.6rem; padding: 0 0.75rem 0 0.2rem; border: 0; border-radius: 0 1.1rem 1.1rem 0; }
+.checkout-form .phone-row { gap: var(--space-2); }
+.checkout-form .phone-row input[type='tel'] { flex: 1 1 auto; width: 100%; min-width: 0; }
+.modal-checkout .curtain-body, .modal-confirmation .curtain-body { overflow-x: hidden; }
 .contact-count { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .contact-done { display: grid; justify-items: start; gap: var(--space-3); max-width: 46rem; margin: var(--space-8) auto 0; padding: var(--space-6); border: 1px dashed var(--form-line); border-radius: 1.25rem; background: var(--color-beige); }
 .contact-done p { margin: 0; font-weight: 600; }

@@ -265,8 +265,8 @@ export function ContactForm({ whatsappHref }: { whatsappHref: string | null }) {
 
       {/* Champ piège : invisible et hors du parcours clavier ; un robot le remplit, pas un humain. */}
       <div className="hp-field" aria-hidden="true">
-        <label htmlFor={id('companyFax')}>Ne pas remplir</label>
-        <input id={id('companyFax')} type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={values.companyFax} onChange={(event) => change('companyFax', event.target.value)} />
+        <label htmlFor={id('trap')}>Laisser ce champ vide</label>
+        <input id={id('trap')} type="text" name="hp_trap" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" value={values.companyFax} onChange={(event) => change('companyFax', event.target.value)} />
       </div>
 
       {alert && (

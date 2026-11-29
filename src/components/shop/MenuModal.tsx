@@ -4,10 +4,8 @@ import Link from 'next/link';
 import { cld } from '@/lib/cloudinary-static';
 import { MODAL_HASHES, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { contactLinkTarget, type ContactLink } from '@/lib/shop/socials';
-import { useCart } from './CartProvider';
 import { CurtainModal } from './CurtainModal';
 import { LanguageSelect } from './LanguageSelect';
-import { ModalLink } from './ModalLink';
 import { SocialIcon } from './SocialIcons';
 import { useModal } from './useModal';
 
@@ -22,13 +20,11 @@ interface MenuModalProps {
 /**
  * Menu en modal : même mécanisme que le panier, la commande et la confirmation (CurtainModal) : deux rideaux de
  * couleur glissent depuis la droite, puis le panneau beige ; le logo de la marque est à gauche de l'en-tête, les liens montent un à un. Le panneau reste collé à droite
- * sur ordinateur, et occupe tout l'écran sur téléphone. Au pied du menu : le choix de la langue (Google Traduction), puis les icônes
- * WhatsApp, Instagram, TikTok, Facebook et e-mail (celles qui sont configurées).
+ * sur ordinateur, et occupe tout l'écran sur téléphone. Les liens : Boutique, Collections, Notre histoire, Contact (le panier n'y figure plus : il a son bouton dans l'en-tête).
+ * Au pied du menu, sur UNE ligne : le choix de la langue (Google Traduction) puis les icônes WhatsApp, Instagram, TikTok, Facebook et e-mail (celles qui sont configurées).
  */
 export function MenuModal({ storeName, showCollections, showContact, socials }: MenuModalProps) {
   const { close } = useModal(MODAL_HASHES.menu);
-  const { hydrated, itemCount } = useCart();
-  const count = hydrated ? itemCount : 0;
   const linkProps = { onClick: close };
 
   return (
@@ -59,27 +55,25 @@ export function MenuModal({ storeName, showCollections, showContact, socials }: 
               </Link>
             </li>
           )}
-          <li className="menu-item-wrap">
-            <ModalLink hash={MODAL_HASHES.cart} className="menu-item">
-              <span className="menu-item-label">Mon panier{count > 0 ? ` (${count})` : ''}</span>
-            </ModalLink>
-          </li>
         </ul>
       </nav>
 
-      <LanguageSelect />
+      {/* Langue et réseaux sur la même ligne (le panier a son propre bouton dans l'en-tête du site). */}
+      <div className="menu-foot">
+        <LanguageSelect />
 
-      {socials.length > 0 && (
-        <ul className="menu-socials" aria-label="Nous joindre et réseaux sociaux">
-          {socials.map((social) => (
-            <li key={social.name} data-rise="">
-              <a className="menu-social" href={social.href} aria-label={social.label} {...contactLinkTarget(social)}>
-                <SocialIcon name={social.name} size={26} />
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+        {socials.length > 0 && (
+          <ul className="menu-socials" aria-label="Nous joindre et réseaux sociaux">
+            {socials.map((social) => (
+              <li key={social.name} data-rise="">
+                <a className="menu-social" href={social.href} aria-label={social.label} {...contactLinkTarget(social)}>
+                  <SocialIcon name={social.name} size={22} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </CurtainModal>
   );
 }

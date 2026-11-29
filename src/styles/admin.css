@@ -498,7 +498,6 @@
 }
 .admin-root .journey { display: grid; gap: var(--space-2); padding-left: var(--space-5); }
 .admin-root .journey li { display: grid; gap: var(--space-1); }
-.admin-root .utm-link { overflow-wrap: anywhere; }
 
 /* ============================ Courbes des indicateurs (Recharts) ============================ */
 .admin-root .stat-grid + .chart-card { margin-top: calc(var(--space-3) - var(--space-8)); margin-bottom: var(--space-8); }

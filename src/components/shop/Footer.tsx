@@ -53,6 +53,7 @@ export function Footer({ settings, showCollections, accents = [] }: { settings: 
             <li><Link href={PUBLIC_ROUTES.shop}>Boutique</Link></li>
             {showCollections && <li><Link href="/#collections">Collections</Link></li>}
             <li><Link href="/#faq">Questions fréquentes</Link></li>
+            <li><Link href={PUBLIC_ROUTES.help}>Aide et livraison</Link></li>
             {showContact && <li><Link href="/#contact">Contact</Link></li>}
           </ul>
         </nav>
