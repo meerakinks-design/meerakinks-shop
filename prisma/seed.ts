@@ -12,6 +12,7 @@
  * et les sessions ouvertes sont fermées. Seul le hash bcrypt est enregistré en base.
  */
 import { PrismaClient, ZoneType } from '@prisma/client';
+import { BRAND_CONTACTS } from '../src/content/brand-contacts';
 import { readEnvAdminConfig, syncEnvAdmin } from '../src/server/auth/env-admin';
 import { seedCatalogue } from './catalogue-seeder';
 
@@ -23,8 +24,6 @@ const ABIDJAN_COMMUNES = [
   'Abobo', 'Adjamé', 'Anyama', 'Attécoubé', 'Bingerville', 'Cocody', 'Koumassi',
   'Marcory', 'Plateau', 'Port-Bouët', 'Songon', 'Treichville', 'Yopougon',
 ];
-
-const PLACEHOLDER_WHATSAPP = 'À configurer';
 
 /** Adresse https facultative : une valeur invalide fait échouer le seed plutôt que d'afficher un lien cassé. */
 function optionalUrl(name: string): string | null {
@@ -68,11 +67,12 @@ async function seedSettings(notificationEmail: string) {
     create: {
       id: 'singleton',
       storeName: process.env.SEED_STORE_NAME?.trim() || 'MEËRA KINKS',
-      sellerWhatsApp: process.env.SEED_SELLER_WHATSAPP?.trim() || PLACEHOLDER_WHATSAPP,
+      // Coordonnées de la marque (src/content/brand-contacts.ts) ; les variables SEED_* restent prioritaires.
+      sellerWhatsApp: process.env.SEED_SELLER_WHATSAPP?.trim() || BRAND_CONTACTS.whatsappNumber,
       notificationEmail,
-      contactEmail: process.env.SEED_CONTACT_EMAIL?.trim() || null,
-      instagramUrl: optionalUrl('SEED_INSTAGRAM_URL'),
-      tiktokUrl: optionalUrl('SEED_TIKTOK_URL'),
+      contactEmail: process.env.SEED_CONTACT_EMAIL?.trim() || BRAND_CONTACTS.contactEmail,
+      instagramUrl: optionalUrl('SEED_INSTAGRAM_URL') ?? BRAND_CONTACTS.instagramUrl,
+      tiktokUrl: optionalUrl('SEED_TIKTOK_URL') ?? BRAND_CONTACTS.tiktokUrl,
       facebookUrl: optionalUrl('SEED_FACEBOOK_URL'),
     },
   });

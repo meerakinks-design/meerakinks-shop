@@ -6,6 +6,7 @@ import { MODAL_HASHES, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { contactLinkTarget, type ContactLink } from '@/lib/shop/socials';
 import { useCart } from './CartProvider';
 import { CurtainModal } from './CurtainModal';
+import { LanguageSelect } from './LanguageSelect';
 import { ModalLink } from './ModalLink';
 import { SocialIcon } from './SocialIcons';
 import { useModal } from './useModal';
@@ -14,13 +15,15 @@ interface MenuModalProps {
   storeName: string;
   showCollections: boolean;
   showContact: boolean;
+  /** Icônes de contact : réseaux puis e-mail (la même liste que le pied de page, `buildContactLinks`). */
   socials: readonly ContactLink[];
 }
 
 /**
  * Menu en modal : même mécanisme que le panier, la commande et la confirmation (CurtainModal) : deux rideaux de
  * couleur glissent depuis la droite, puis le panneau beige ; le logo de la marque est à gauche de l'en-tête, les liens montent un à un. Le panneau reste collé à droite
- * sur ordinateur, et occupe tout l'écran sur téléphone. Au pied du menu : les liens de contact configurés.
+ * sur ordinateur, et occupe tout l'écran sur téléphone. Au pied du menu : le choix de la langue (Google Traduction), puis les icônes
+ * WhatsApp, Instagram, TikTok, Facebook et e-mail (celles qui sont configurées).
  */
 export function MenuModal({ storeName, showCollections, showContact, socials }: MenuModalProps) {
   const { close } = useModal(MODAL_HASHES.menu);
@@ -64,8 +67,10 @@ export function MenuModal({ storeName, showCollections, showContact, socials }: 
         </ul>
       </nav>
 
+      <LanguageSelect />
+
       {socials.length > 0 && (
-        <ul className="menu-socials" aria-label="Réseaux sociaux">
+        <ul className="menu-socials" aria-label="Nous joindre et réseaux sociaux">
           {socials.map((social) => (
             <li key={social.name} data-rise="">
               <a className="menu-social" href={social.href} aria-label={social.label} {...contactLinkTarget(social)}>
