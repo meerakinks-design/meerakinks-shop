@@ -182,7 +182,14 @@ main:focus { outline: none; }
 :root { --line-strong: color-mix(in srgb, var(--color-text) 24%, transparent); }
 .product-back { margin: 0 0 var(--space-4); }
 .product-layout { display: grid; gap: var(--space-6); }
-@media (min-width: 900px) { .product-layout { grid-template-columns: 1.1fr 1fr; gap: var(--space-8); align-items: start; } .product-info { position: sticky; top: 5.5rem; text-align: left; } }
+.product-column { min-width: 0; }
+/* Ordinateur : la galerie reste collée à gauche, sous l'en-tête, pendant que la colonne de droite défile. Sa colonne se réduit au besoin pour que la photo 4/5 et les pastilles tiennent toujours dans la hauteur de l'écran (jamais coupées). */
+@media (min-width: 900px) {
+  .product-layout { --gallery-top: 6rem; grid-template-columns: minmax(0, min(52%, max(24rem, calc((100vh - var(--gallery-top) - 4.5rem) * 0.8)))) minmax(0, 1fr); gap: var(--space-8); align-items: start; }
+  .product-layout > .gallery { position: sticky; top: var(--gallery-top); }
+  .gallery-slide img, .gallery-slide .img-placeholder { max-height: calc(100vh - 9rem); } /* filet de sécurité sur écran très bas : la photo est légèrement rognée plutôt que de dépasser */
+  .product-info { text-align: left; }
+}
 .product-info { display: grid; gap: var(--space-4); align-content: start; text-align: center; }
 .product-info > * { margin: 0; }
 .product-title { font-size: clamp(2rem, 9vw, 3.25rem); line-height: 1.02; text-transform: uppercase; font-weight: 800; letter-spacing: 0.01em; overflow-wrap: anywhere; }

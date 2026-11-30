@@ -29,9 +29,9 @@ export function isNewProduct(publishedAt: Date | string | null, now: Date = new 
   return elapsedDays >= 0 && elapsedDays <= NEW_PRODUCT_DAYS;
 }
 
-/** null = stock non suivi : jamais « épuisé ». */
-export const isOutOfStock = (stock: number | null): boolean => stock !== null && stock <= 0;
+/** null (ou absent) = stock non suivi : jamais « épuisé ». */
+export const isOutOfStock = (stock: number | null | undefined): boolean => stock !== null && stock !== undefined && stock <= 0;
 
-/** Quantité maximale commandable pour une ligne. */
-export const maxOrderableQuantity = (stock: number | null): number =>
-  stock === null ? MAX_QUANTITY_PER_LINE : Math.max(0, Math.min(stock, MAX_QUANTITY_PER_LINE));
+/** Quantité maximale commandable pour une ligne (stock non suivi : le plafond par ligne). */
+export const maxOrderableQuantity = (stock: number | null | undefined): number =>
+  stock === null || stock === undefined ? MAX_QUANTITY_PER_LINE : Math.max(0, Math.min(stock, MAX_QUANTITY_PER_LINE));

@@ -1,3 +1,25 @@
+# Rapport des modifications : 30 novembre 2026 (build Vercel, fiche produit : galerie collée à gauche)
+
+Base : `boutique-11.zip`.
+
+## Build Vercel : erreur de type corrigée
+- `ProductFiche.tsx:62` : `isOutOfStock(product.stock)` était refusé (`number | null | undefined` n'est pas assignable à `number | null`), car `FicheProduct.stock` est optionnel.
+- Correctif à la source (`src/lib/shop/product-display.ts`) : `isOutOfStock` et `maxOrderableQuantity` acceptent `undefined` (= stock non suivi, comme `null`). Aucun appelant à changer. Cas `undefined` ajoutés dans `tests/unit/shop-display.test.ts`.
+
+## Fiche produit sur ordinateur (≥ 900 px)
+- **Galerie collée à gauche** (`position: sticky`, sous l'en-tête, `top: 6rem`) pendant que **la colonne de droite défile** : infos et achat, puis tout le détail (description, mode d'emploi, précautions, ingrédients, contenu des offres, offres liées) en une seule colonne de cartes. Avant, c'était la colonne d'info qui était collée.
+- La colonne de la galerie se réduit au besoin pour que la photo 4/5 et les pastilles tiennent toujours dans la hauteur de l'écran : largeur = min(52 %, (hauteur de l'écran − 10,5 rem) × 0,8), plancher 24 rem (`src/styles/shop.css`, `.product-layout`).
+- `ProductFiche.tsx` : nouveau conteneur `.product-column` autour de `.product-info` et du détail ; `children` (« Vous aimerez aussi », données structurées) restent pleine largeur dessous. Réglages de la colonne étroite (une colonne de cartes, mentions de l'étiquette empilées, matrice des précautions) dans `src/styles/fiche.css`.
+- **Téléphone et tablette (< 900 px)** : inchangés, tout reste empilé dans le même ordre.
+- **Flèches du slide** : opacité 0,6, pleine opacité au survol et au clavier (`src/styles/ui.css`, `.gallery-arrow`).
+
+## Vérifications
+- `tsc --noEmit` : 0 erreur. `next build` : compilation, lint et types passent (l'étape type qui échouait sur Vercel est franchie).
+- Rendu Chromium du vrai markup avec le vrai CSS (fluffy-kinks, duo-marron, gamme complète ; 1920, 1440, 1280, 1024, 900 et 390 px) : galerie collée à 96 px, entière dans l'écran, relâchée à la fin de la colonne, aucun défilement horizontal.
+- `vitest` : mêmes 53 échecs avant et après (ressources binaires absentes du zip, formulaire de commande) : aucune régression.
+
+---
+
 # Rapport des modifications : 30 novembre 2026 (stock, Facebook, prise en charge des commandes)
 
 Base : `boutique-8` + le lot « devises » (`boutique-10-diff-vs-boutique-9.zip`), fusionnés sans conflit (les fichiers du zip contenaient déjà les changements de boutique-8).

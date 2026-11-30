@@ -34,11 +34,13 @@ describe('badge « Nouveau »', () => {
 describe('stock', () => {
   it('null = non suivi : jamais épuisé ; 0 = épuisé', () => {
     expect(isOutOfStock(null)).toBe(false);
+    expect(isOutOfStock(undefined)).toBe(false); // champ absent (fiche produit) = non suivi
     expect(isOutOfStock(0)).toBe(true);
     expect(isOutOfStock(3)).toBe(false);
   });
   it('plafonne la quantité par le stock et par 20', () => {
     expect(maxOrderableQuantity(null)).toBe(20);
+    expect(maxOrderableQuantity(undefined)).toBe(20);
     expect(maxOrderableQuantity(3)).toBe(3);
     expect(maxOrderableQuantity(500)).toBe(20);
     expect(maxOrderableQuantity(0)).toBe(0);

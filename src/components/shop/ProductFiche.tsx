@@ -45,6 +45,7 @@ interface ProductFicheProps {
  * l'offre, le nom, le sous-titre de l'étiquette, le prix (ancien prix barré d'un seul trait puis prix réel pour une offre), la fiche express,
  * puis le détail — mode d'emploi, précautions, ingrédients pour un soin ; produits réunis et précautions pour une offre.
  * Tout vient des champs que la vendeuse modifie dans l'admin (voir lib/shop/product-sheet.ts) ; une ligne absente n'affiche rien.
+ * Sur ordinateur, la galerie est collée à gauche (sticky) pendant que la colonne de droite défile (styles/shop.css, .product-layout).
  */
 export function ProductFiche({ product, components = [], offers = [], order, infoFooter, backExtra, children }: ProductFicheProps) {
   const entry = findEntry(product.slug);
@@ -58,30 +59,34 @@ export function ProductFiche({ product, components = [], offers = [], order, inf
         {backExtra}
       </p>
 
+      {/* Ordinateur : la galerie reste collée à gauche, la colonne de droite (infos, achat, puis tout le détail) défile à côté. Téléphone : tout s'empile. */}
       <div className="product-layout">
         <ProductGallery images={product.images} name={product.name} soldOut={isOutOfStock(product.stock)} />
-        <div className="product-info">
-          {product.isNew && <span className="badge-new badge-inline">Nouveau</span>}
-          <FicheTag sheet={sheet} isOffer={isOffer} {...(entry ? { entry } : {})} />
-          <h1 className="product-title fiche-title">{product.name}</h1>
-          {sheet.kind && <p className={isOffer ? 'showcase-product-kind is-plain' : 'showcase-product-kind'}>{sheet.kind}</p>}
-          <FichePrice price={product.price} salePrice={product.salePrice} />
-          {order}
-          <FicheFacts sheet={sheet} isOffer={isOffer} />
-          {infoFooter}
+        <div className="product-column">
+          <div className="product-info">
+            {product.isNew && <span className="badge-new badge-inline">Nouveau</span>}
+            <FicheTag sheet={sheet} isOffer={isOffer} {...(entry ? { entry } : {})} />
+            <h1 className="product-title fiche-title">{product.name}</h1>
+            {sheet.kind && <p className={isOffer ? 'showcase-product-kind is-plain' : 'showcase-product-kind'}>{sheet.kind}</p>}
+            <FichePrice price={product.price} salePrice={product.salePrice} />
+            {order}
+            <FicheFacts sheet={sheet} isOffer={isOffer} />
+            {infoFooter}
+          </div>
+
+          {product.description.trim() && (
+            <div className="fiche-about">
+              {product.description.split(/\n{2,}/).map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+          )}
+
+          {entry && isBundle(entry) ? <BundleSections components={components} sheet={sheet} entry={entry} /> : <ProductSheetSections sheet={sheet} />}
+          <RelatedOffers offers={offers} {...(entry ? { entry } : {})} />
         </div>
       </div>
 
-      {product.description.trim() && (
-        <div className="fiche-about">
-          {product.description.split(/\n{2,}/).map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </div>
-      )}
-
-      {entry && isBundle(entry) ? <BundleSections components={components} sheet={sheet} entry={entry} /> : <ProductSheetSections sheet={sheet} />}
-      <RelatedOffers offers={offers} {...(entry ? { entry } : {})} />
       {children}
     </div>
   );

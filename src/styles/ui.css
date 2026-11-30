@@ -309,7 +309,9 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 .product-story h2 { font-size: var(--text-section); text-transform: none; letter-spacing: -0.02em; }
 .product-description p { font-size: var(--text-desc); }
 .gallery-stage { border: 2px solid var(--color-brown); }
-.gallery-arrow { background: var(--color-beige); color: var(--color-brown); border: 2px solid var(--color-brown); }
+.gallery-arrow { background: var(--color-beige); color: var(--color-brown); border: 2px solid var(--color-brown); opacity: 0.6; transition: opacity 0.2s ease; } /* flèches discrètes sur la photo ; pleine opacité au survol et au clavier */
+.gallery-arrow:hover, .gallery-arrow:focus-visible { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .gallery-arrow { transition: none; } }
 .purchase-add { background: var(--color-orange); color: var(--color-brown); font-size: 1.1875rem; font-weight: 800; }
 
 /* ---------- Bannière de consentement (mesure d'audience) : carte flottante, « Accepter » et « Refuser » au même poids ---------- */

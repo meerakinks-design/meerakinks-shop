@@ -1,6 +1,7 @@
 /* ---------- Fiche produit de la vitrine (/produit/<id>) ----------
-   Colonne d'info courte (étiquette, nom, sous-titre, prix, fiche express) à côté de la galerie ; le détail (mode d'emploi, précautions,
-   ingrédients, contenu des offres) est dessous, pleine largeur : la colonne collante de l'ordinateur ne dépasse ainsi jamais l'écran.
+   Ordinateur : la galerie reste collée à gauche (styles/shop.css, .product-layout) et la colonne de droite défile à côté : étiquette, nom,
+   sous-titre, prix, achat, fiche express, puis tout le détail (mode d'emploi, précautions, ingrédients, contenu des offres) en une colonne de cartes.
+   Téléphone : tout s'empile, dans le même ordre.
    Couleurs et polices : uniquement celles de la charte (Modak pour les titres, Great Vibes pour le sous-titre, marron et orange). */
 
 .showcase-product .product-info { gap: var(--space-3); }
@@ -123,6 +124,15 @@
   .fiche-table thead th { font-size: 0.625rem; letter-spacing: 0.02em; overflow-wrap: anywhere; }
   .fiche-table thead th:first-child, .fiche-table tbody th { width: 31%; }
   .fiche-table tbody th { white-space: normal; padding-left: 0.25rem; }
+}
+
+/* Ordinateur : le détail vit dans la colonne de droite (à côté de la galerie collée), donc une seule colonne de cartes, alignée à gauche. */
+@media (min-width: 900px) {
+  .product-column .fiche-about { max-width: none; margin-inline: 0; margin-top: var(--space-8); }
+  .product-column .fiche-sheet, .product-column .fiche-offers { margin-top: var(--space-8); }
+  .product-column .fiche-grid, .product-column .fiche-contents, .product-column .fiche-contents[data-count], .product-column .fiche-offer-list { grid-template-columns: minmax(0, 1fr); }
+  .product-column .fiche-label { grid-auto-flow: row; }
+  .product-column .fiche-table { min-width: 28rem; }
 }
 
 /* Achat de la fiche : sélecteur « − 1 + » puis grand bouton « Ajouter au panier », sous le prix (c'est ici, et dans le panier, que la quantité se règle : les cartes de la vitrine n'ont que le « + »). */
