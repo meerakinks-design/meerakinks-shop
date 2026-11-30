@@ -5,6 +5,7 @@ import type { ShopProduct } from '@/lib/shop/sections';
 import { CardCartControl } from './CardCartControl';
 import { OldPrice, Price } from './Price';
 import { ProductImage } from './ProductImage';
+import { SoldOutMark } from './StockNotice';
 
 interface ProductCardProps {
   product: ShopProduct;
@@ -19,13 +20,13 @@ export function ProductCard({ product, showCategory = false, priority = false, s
 
   return (
     <article className="product-card">
-      <div className="product-card-media">
+      <div className={`product-card-media${outOfStock ? ' is-sold-out' : ''}`}>
         {/* Le lien de l'image double celui du nom : masqué des lecteurs d'écran, mais cliquable au doigt. */}
         <Link href={productPath(product.slug)} tabIndex={-1} aria-hidden="true">
           <ProductImage image={product.image} sizes={sizes} priority={priority} />
         </Link>
         {product.isNew && <span className="badge-new">Nouveau</span>}
-        {outOfStock && <span className="badge-out">Épuisé</span>}
+        {outOfStock && <SoldOutMark />}
       </div>
       <h3 className="product-card-name">
         <Link href={productPath(product.slug)}>{product.name}</Link>

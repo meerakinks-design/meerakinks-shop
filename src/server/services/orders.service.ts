@@ -7,6 +7,8 @@ import { formatPlaceLabel, type OrderCreated, type OrderRecap } from '@/lib/shop
 import { formatPhoneDisplay } from '@/lib/shop/phone';
 import { effectiveDelay, type DelayRange } from '@/lib/shop/delivery-delay';
 import { effectivePrice, isOutOfStock } from '@/lib/shop/product-display';
+import { bundleComponentSlugs as bundleComponentSlugsOf, expandStockClaims } from '@/lib/shop/stock';
+import { planStockRestoration } from '@/lib/shop/order-admin';
 import { whatsappLink } from '@/lib/shop/whatsapp';
 import type { OrderInput } from '@/lib/validation/order.schema';
 import { prisma } from '@/server/db';
@@ -15,6 +17,7 @@ import { logInfo } from '@/server/logger';
 import { generateOrderReference, randomCode, receiptNumberFor } from '@/server/services/order-reference';
 import { computeSubtotal, computeTotal, lineTotal } from '@/server/services/pricing';
 import { buildReceiptData } from '@/server/services/receipt.service';
+import { loadComponents, refreshStockPagesById, withBundleStock } from '@/server/services/stock.service';
 
 // Enregistrement des commandes (cahier §6.3, ARBORESCENCE §3). La base est la source de vérité : la commande est
 // enregistrée AVANT l'ouverture de WhatsApp (RM-12). Tout ce qui touche à l'argent est relu et calculé ici.
@@ -134,6 +137,8 @@ export async function createOrder(input: OrderInput): Promise<{ order: OrderCrea
     try {
       const order = await prisma.$transaction((tx) => insertOrder(tx, input), TRANSACTION_OPTIONS);
       logInfo('order.created', { reference: order.reference, lines: order.lines.length, zoneType: order.zoneType });
+      // Le stock vient de baisser : les pages de la boutique (compteur « disponibles », bouton « + ») sont rafraîchies sans attendre l'heure.
+      await refreshStockPagesById(input.items.map((item) => item.productId));
       return { order, created: true };
     } catch (error) {
       const targets = uniqueViolationTargets(error);
@@ -166,6 +171,7 @@ function isSameRequest(row: OrderRow, input: OrderInput): boolean {
 
 interface PricedLine {
   productId: string;
+  slug: string;
   variantId: string | null;
   variantLabel: string | null;
   name: string;
@@ -284,10 +290,11 @@ function cartChanged(problems: string[]): HttpError {
  * dernier article ne passent pas tous les deux. Une erreur annule toute la transaction, réservations comprises.
  */
 async function priceAndReserve(tx: Prisma.TransactionClient, items: OrderInput['items']): Promise<PricedLine[]> {
-  const products = await tx.product.findMany({
+  // Le stock d'un duo ou de la gamme complète est celui du soin le plus bas qu'il réunit (withBundleStock).
+  const products = await withBundleStock(tx, await tx.product.findMany({
     where: { id: { in: items.map((item) => item.productId) } },
-    select: { id: true, name: true, price: true, salePrice: true, stock: true, status: true, variants: { where: { isActive: true }, select: { id: true, label: true, price: true, salePrice: true, stock: true } } },
-  });
+    select: { id: true, slug: true, name: true, price: true, salePrice: true, stock: true, status: true, variants: { where: { isActive: true }, select: { id: true, label: true, price: true, salePrice: true, stock: true } } },
+  }));
   const byId = new Map(products.map((product) => [product.id, product]));
 
   const problems: string[] = [];
@@ -312,6 +319,7 @@ async function priceAndReserve(tx: Prisma.TransactionClient, items: OrderInput['
       const unitPrice = effectivePrice(priced);
       lines.push({
         productId: product.id,
+        slug: product.slug,
         variantId: variant?.id ?? null,
         variantLabel: variant?.label ?? null,
         name: product.name,
@@ -324,13 +332,23 @@ async function priceAndReserve(tx: Prisma.TransactionClient, items: OrderInput['
   }
   if (problems.length > 0) throw cartChanged(problems);
 
-  // Ordre fixe : deux commandes simultanées ne se bloquent pas mutuellement.
-  for (const line of [...lines].sort((a, b) => `${a.productId}:${a.variantId ?? ''}`.localeCompare(`${b.productId}:${b.variantId ?? ''}`))) {
-    if (!line.tracksStock) continue;
-    const { count } = line.variantId
-      ? await tx.productVariant.updateMany({ where: { id: line.variantId, stock: { gte: line.quantity }, isActive: true }, data: { stock: { decrement: line.quantity } } })
-      : await tx.product.updateMany({ where: { id: line.productId, stock: { gte: line.quantity } }, data: { stock: { decrement: line.quantity } } });
-    if (count !== 1) throw cartChanged([`${line.name} : stock insuffisant.`]);
+  // Ce que la commande consomme en rayon : une ligne de duo ou de gamme complète retire un exemplaire de CHACUN de ses soins.
+  // Les lignes sont regroupées et prises dans un ordre fixe : deux commandes simultanées ne se bloquent pas mutuellement.
+  const tracked = lines.filter((line) => line.tracksStock);
+  const bundleSlugs = tracked.flatMap((line) => (line.variantId ? [] : (bundleComponentSlugsOf(line.slug) ?? [])));
+  const components = await loadComponents(tx, bundleSlugs);
+  const idBySlug = new Map([...components].map(([slug, row]) => [slug, row.id]));
+  const untracked = new Set([...components.values()].filter((row) => row.stock === null).map((row) => row.id)); // soin au stock non suivi : rien à retirer
+  const nameById = new Map<string, string>([...components.values()].map((row) => [row.id, row.name]));
+  for (const line of lines) nameById.set(line.variantId ?? line.productId, line.name);
+  const steps = planStockRestoration(expandStockClaims(tracked.map((line) => ({ productId: line.productId, variantId: line.variantId, slug: line.slug, quantity: line.quantity })), idBySlug));
+  for (const step of steps) {
+    if (step.target === 'product' && untracked.has(step.id)) continue;
+    const { count } =
+      step.target === 'variant'
+        ? await tx.productVariant.updateMany({ where: { id: step.id, stock: { gte: step.quantity }, isActive: true }, data: { stock: { decrement: step.quantity } } })
+        : await tx.product.updateMany({ where: { id: step.id, stock: { gte: step.quantity } }, data: { stock: { decrement: step.quantity } } });
+    if (count !== 1) throw cartChanged([`${nameById.get(step.id) ?? 'Un article'} : stock insuffisant.`]);
   }
   return lines;
 }

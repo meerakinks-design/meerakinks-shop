@@ -21,6 +21,7 @@ import type { PrismaClient } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { CATALOGUE_CATEGORIES } from '../src/content/catalogue';
+import { initialStockFor } from '../src/lib/shop/stock';
 import { SEED_ROWS, canReplaceImages, planSeed, type CatalogueSeedRow } from '../src/lib/shop/catalogue';
 import { signCloudinaryParams } from '../src/server/integrations/cloudinary';
 
@@ -143,7 +144,7 @@ export async function seedCatalogue(prisma: PrismaClient, options: SeedCatalogue
         ...scalarData(row, categoryId),
         status: 'PUBLISHED',
         publishedAt: new Date(),
-        stock: null, // stock non suivi : jamais « épuisé » tant que la vendeuse n'en saisit pas un
+        stock: initialStockFor(row.slug), // 30 par soin ; null pour un duo ou la gamme complète (leur stock se calcule à partir des soins)
         images: { create: images.map((image, position) => ({ ...image, position })) },
       },
     });

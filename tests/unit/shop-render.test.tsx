@@ -102,11 +102,18 @@ describe('carte produit', () => {
     expect(html).toContain('card-add');
     expect(html).toContain('href="/produit/slug-1"');
   });
-  it('un produit épuisé affiche « Épuisé » et n’a aucun bouton d’ajout', () => {
+  it('un produit épuisé : photo en noir et blanc, filigrane « Produit épuisé » et « + » grisé (désactivé)', () => {
     const html = wrap(<ProductCard product={product('1', { stock: 0 })} />);
-    expect(html).toContain('badge-out');
-    expect(html).toContain('Épuisé');
-    expect(html).not.toContain('card-add');
+    expect(html).toContain('is-sold-out');
+    expect(html).toContain('sold-out-mark');
+    expect(html).toContain('Produit épuisé');
+    expect(html).toMatch(/<button[^>]*class="card-add is-disabled[^"]*"[^>]*disabled/);
+    expect(html).not.toContain('badge-out');
+  });
+  it('un produit disponible n’a ni filigrane ni « + » grisé', () => {
+    const html = wrap(<ProductCard product={product('1', { stock: 12 })} />);
+    expect(html).not.toContain('sold-out-mark');
+    expect(html).not.toContain('is-disabled');
   });
   it('affiche la catégorie sous forme de point + nom quand on le demande', () => {
     const html = wrap(<ProductCard showCategory product={product('1', { category: { id: 'a', name: 'Accessoires', slug: 'accessoires' } })} />);

@@ -5,6 +5,8 @@ import type { ProductData } from '@/lib/validation/product.schema';
 import { prisma } from '@/server/db';
 import { HttpError } from '@/server/http';
 import { deleteCloudinaryAssets, getCloudinaryConfig, isOwnCloudinaryImage } from '@/server/integrations/cloudinary';
+import { BUNDLE_SLUGS, RESTOCK_ALERT_AT, affectedSlugs } from '@/lib/shop/stock';
+import { withBundleStock } from '@/server/services/stock.service';
 import { revalidateCatalog } from '@/server/services/catalog-cache';
 
 export interface AdminProductFilter {
@@ -19,7 +21,7 @@ export interface AdminProductFilter {
 
 export async function listAdminProducts(filter: AdminProductFilter = {}) {
   const query = filter.query?.trim();
-  return prisma.product.findMany({
+  const rows = await prisma.product.findMany({
     where: {
       status: filter.status ? filter.status : { not: 'ARCHIVED' },
       ...(query
@@ -46,6 +48,42 @@ export async function listAdminProducts(filter: AdminProductFilter = {}) {
       images: { orderBy: { position: 'asc' }, take: 1, select: { url: true, alt: true } },
     },
   });
+  // Un duo ou la gamme complète affiche le stock calculé à partir de ses soins.
+  return withBundleStock(prisma, rows);
+}
+
+export interface LowStockItem {
+  productId: string;
+  name: string;
+  /** Libellé de l'option quand c'est une variante qui est basse. */
+  variantLabel: string | null;
+  stock: number;
+}
+
+/**
+ * Ce que la vendeuse doit recharger : produits publiés (et options actives) dont le stock suivi est à {@link RESTOCK_ALERT_AT} ou moins,
+ * les plus bas d'abord. Les duos et la gamme complète n'y figurent pas : leur stock vient de leurs soins, qui eux y figurent.
+ */
+export async function listLowStock(): Promise<LowStockItem[]> {
+  const [products, variants] = await Promise.all([
+    prisma.product.findMany({
+      where: { status: 'PUBLISHED', stock: { lte: RESTOCK_ALERT_AT }, slug: { notIn: [...BUNDLE_SLUGS] } },
+      orderBy: [{ stock: 'asc' }, { name: 'asc' }],
+      take: 50,
+      select: { id: true, name: true, stock: true },
+    }),
+    prisma.productVariant.findMany({
+      where: { isActive: true, stock: { lte: RESTOCK_ALERT_AT }, product: { status: 'PUBLISHED' } },
+      orderBy: [{ stock: 'asc' }, { label: 'asc' }],
+      take: 50,
+      select: { label: true, stock: true, product: { select: { id: true, name: true } } },
+    }),
+  ]);
+  const items: LowStockItem[] = [
+    ...products.flatMap((row) => (row.stock === null ? [] : [{ productId: row.id, name: row.name, variantLabel: null, stock: row.stock }])),
+    ...variants.flatMap((row) => (row.stock === null ? [] : [{ productId: row.product.id, name: row.product.name, variantLabel: row.label, stock: row.stock }])),
+  ];
+  return items.sort((a, b) => a.stock - b.stock || a.name.localeCompare(b.name, 'fr'));
 }
 
 export async function getAdminProduct(id: string) {
@@ -249,7 +287,8 @@ export async function updateProduct(id: string, data: ProductData): Promise<{ id
   const kept = new Set(data.images.map((image) => image.publicId));
   await deleteUnreferencedImages(existing.images.map((image) => image.publicId).filter((publicId) => !kept.has(publicId)));
 
-  revalidateCatalog({ products: [slug, existing.slug] });
+  // Un soin dont le stock change modifie aussi la disponibilité des duos et de la gamme complète qui le contiennent.
+  revalidateCatalog({ products: affectedSlugs([slug, existing.slug]) });
   return { id, slug };
 }
 

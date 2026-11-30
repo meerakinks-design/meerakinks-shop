@@ -9,6 +9,7 @@ import { emptyZones, type PublicZones } from '@/lib/shop/zones';
 import { DEFAULT_DELAYS, summarizeDelays, type DeliveryNotes, type DelaySummary } from '@/lib/shop/delivery-delay';
 import { MAX_TESTIMONIALS } from '@/lib/constants/images';
 import { prisma } from '@/server/db';
+import { withBundleStock } from '@/server/services/stock.service';
 
 // Lectures PUBLIQUES du catalogue : jamais un brouillon, un produit archivé ou une catégorie archivée.
 // Les données renvoyées sont sérialisables (pas de Date) : elles passent aux composants client.
@@ -229,7 +230,7 @@ export async function getShopData(now: Date = new Date()): Promise<{ categories:
       select: CARD_SELECT,
     }),
   ]);
-  return { categories, products: products.map((row) => toShopProduct(row, now)) };
+  return { categories, products: (await withBundleStock(prisma, products)).map((row) => toShopProduct(row, now)) };
 }
 
 const FICHE_CARD_SELECT = {
@@ -269,7 +270,7 @@ export async function getShowcaseRows(): Promise<ShowcaseRow[]> {
     take: 500,
     select: { ...FICHE_CARD_SELECT, category: { select: { id: true, name: true, slug: true, description: true, position: true, isArchived: true } } },
   });
-  return rows.map((row) => ({
+  return (await withBundleStock(prisma, rows)).map((row) => ({
     ...toFicheCard(row),
     category: row.category && !row.category.isArchived ? { id: row.category.id, name: row.category.name, slug: row.category.slug, description: row.category.description, position: row.category.position } : null,
   }));
@@ -278,7 +279,7 @@ export async function getShowcaseRows(): Promise<ShowcaseRow[]> {
 /** Produits publiés choisis par identifiant (slug), dans l'ordre demandé : « Dans ce duo », « Les offres avec ce soin »… Un produit absent ou dépublié est ignoré. */
 export async function getProductsBySlugs(slugs: readonly string[]): Promise<FicheCardRow[]> {
   if (skipDatabase() || slugs.length === 0) return [];
-  const rows = await prisma.product.findMany({ where: { ...PUBLISHED, slug: { in: [...slugs] } }, select: FICHE_CARD_SELECT });
+  const rows = await withBundleStock(prisma, await prisma.product.findMany({ where: { ...PUBLISHED, slug: { in: [...slugs] } }, select: FICHE_CARD_SELECT }));
   const bySlug = new Map(rows.map((row) => [row.slug, row]));
   return slugs.flatMap((slug) => {
     const row = bySlug.get(slug);
@@ -313,14 +314,14 @@ export async function getFeaturedProducts(limit = 8, now: Date = new Date()): Pr
     take: limit,
     select: CARD_SELECT,
   });
-  if (featured.length > 0) return featured.map((row) => toShopProduct(row, now));
+  if (featured.length > 0) return (await withBundleStock(prisma, featured)).map((row) => toShopProduct(row, now));
   const latest = await prisma.product.findMany({
     where: PUBLISHED,
     orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
     take: limit,
     select: CARD_SELECT,
   });
-  return latest.map((row) => toShopProduct(row, now));
+  return (await withBundleStock(prisma, latest)).map((row) => toShopProduct(row, now));
 }
 
 export interface FocusProduct extends ShopProduct {
@@ -332,11 +333,12 @@ export interface FocusProduct extends ShopProduct {
 /** Produit du focus : choisi dans les paramètres ; null (section masquée) s'il n'existe pas ou n'est plus publié. */
 export async function getFocusProduct(focusProductId: string | null, now: Date = new Date()): Promise<FocusProduct | null> {
   if (skipDatabase() || !focusProductId) return null;
-  const row = await prisma.product.findFirst({
+  const found = await prisma.product.findFirst({
     where: { id: focusProductId, ...PUBLISHED },
     select: { ...CARD_SELECT, description: true, characteristics: true, usageAdvice: true },
   });
-  if (!row) return null;
+  if (!found) return null;
+  const [row = found] = await withBundleStock(prisma, [found]);
   return { ...toShopProduct(row, now), description: row.description, characteristics: row.characteristics, usageAdvice: row.usageAdvice };
 }
 
@@ -346,7 +348,7 @@ export async function getFocusProduct(focusProductId: string | null, now: Date =
 
 export async function listShopProducts(params: ShopParams, now: Date = new Date()): Promise<ShopProduct[]> {
   if (skipDatabase()) return [];
-  const rows = await prisma.product.findMany({
+  const found = await prisma.product.findMany({
     where: {
       ...PUBLISHED,
       ...(params.categorySlug ? { category: { slug: params.categorySlug, isArchived: false } } : {}),
@@ -357,6 +359,7 @@ export async function listShopProducts(params: ShopParams, now: Date = new Date(
     take: 500,
     select: CARD_SELECT,
   });
+  const rows = await withBundleStock(prisma, found);
   let products = rows.map((row) => ({ ...toShopProduct(row, now), _regular: row.price, _sale: row.salePrice }));
   // Le tri par prix porte sur le prix FACTURÉ (promotion comprise) : Prisma ne sait pas trier sur « salePrice sinon price ».
   if (params.sort === 'prix-croissant' || params.sort === 'prix-decroissant') {
@@ -382,18 +385,19 @@ export async function getCategoryPage(id: string, now: Date = new Date()) {
     select: { id: true, name: true, slug: true, description: true, accentColor: true, position: true },
   });
   if (!category) return null;
-  const rows = await prisma.product.findMany({
+  const found = await prisma.product.findMany({
     where: { ...PUBLISHED, categoryId: id },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     take: 500,
     select: CARD_SELECT,
   });
+  const rows = await withBundleStock(prisma, found);
   return { category, products: rows.map((row) => toShopProduct(row, now)) };
 }
 
 export async function getProductPage(id: string, now: Date = new Date()) {
   if (skipDatabase()) return null;
-  const row = await prisma.product.findFirst({
+  const found = await prisma.product.findFirst({
     where: { id, ...PUBLISHED },
     select: {
       ...CARD_SELECT,
@@ -410,7 +414,8 @@ export async function getProductPage(id: string, now: Date = new Date()) {
       variants: { where: { isActive: true }, orderBy: { position: 'asc' }, select: { id: true, label: true, price: true, salePrice: true, stock: true } },
     },
   });
-  if (!row) return null;
+  if (!found) return null;
+  const [row = found] = await withBundleStock(prisma, [found]);
   return {
     ...toShopProduct(row, now),
     images: row.images,
@@ -435,7 +440,7 @@ export async function getRelatedProducts(productId: string, categoryId: string |
     take: limit,
     select: CARD_SELECT,
   });
-  return rows.map((row) => toShopProduct(row, now));
+  return (await withBundleStock(prisma, rows)).map((row) => toShopProduct(row, now));
 }
 
 export async function listSitemapEntries() {

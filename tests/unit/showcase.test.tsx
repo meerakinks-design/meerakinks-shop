@@ -99,7 +99,10 @@ describe('vitrine : la boutique en trois groupes (lue en base)', () => {
     const soldOut = withCart(<ShowcaseGroups groups={groupShowcase([{ ...SHOWCASE_ROWS[0]!, stock: 0 }, { ...SHOWCASE_ROWS[1]!, stock: 3 }])} />);
     expect(count(soldOut, /class="showcase-add-btn"/g)).toBe(1);
     expect(withCart(<ShowcaseAdd product={{ id: 'x', name: 'Slik', price: 6000, salePrice: null, stock: null }} />)).toContain('class="showcase-add-btn"');
-    expect(withCart(<ShowcaseAdd product={{ id: 'x', name: 'Slik', price: 6000, salePrice: null, stock: 0 }} />)).toBe('');
+    const grey = withCart(<ShowcaseAdd product={{ id: 'x', name: 'Slik', price: 6000, salePrice: null, stock: 0 }} />);
+    expect(grey).toContain('showcase-add-btn is-disabled');
+    expect(grey).toMatch(/<button[^>]*disabled/);
+    expect(soldOut).toContain('sold-out-mark');
   });
 
   it('le CSS : « + » au survol sur ordinateur, toujours visible au toucher, posé sur la photo (même rapport que la photo)', () => {

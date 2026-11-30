@@ -5,8 +5,9 @@ import { SHOWCASE, SHOWCASE_CART } from '@/content/vitrine';
 import { cloudinaryResponsive } from '@/lib/cloudinary-url';
 import { productPath } from '@/lib/constants/routes';
 import type { ShowcaseCardData } from '@/lib/shop/catalogue';
-import { effectivePrice } from '@/lib/shop/product-display';
+import { effectivePrice, isOutOfStock } from '@/lib/shop/product-display';
 import { Price } from './Price';
+import { SoldOutMark } from './StockNotice';
 import { ShowcaseAdd } from './ShowcaseAdd';
 
 interface ShowcaseCardProps {
@@ -36,7 +37,7 @@ export function ShowcaseCard({ card, slot, priority = false }: ShowcaseCardProps
     <article className="showcase-card" data-slot={slot} data-offer={card.isOffer ? 'true' : 'false'} data-gamme={card.gamme ?? 'none'}>
       <div className="showcase-frame">
         <Link href={productPath(card.slug)} className="showcase-link">
-          <div className="showcase-media">
+          <div className={`showcase-media${isOutOfStock(card.stock) ? ' is-sold-out' : ''}`}>
             {card.image ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -53,6 +54,7 @@ export function ShowcaseCard({ card, slot, priority = false }: ShowcaseCardProps
               <div className="img-placeholder" role="img" aria-label="Photo à venir" />
             )}
             {card.isOffer && <span className="showcase-offer">{SHOWCASE.offerBadge}</span>}
+            {isOutOfStock(card.stock) && <SoldOutMark />}
           </div>
           <h4 className="showcase-name">{card.name}</h4>
           {card.kind && <span className="showcase-kind">{card.kind}</span>}

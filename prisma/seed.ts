@@ -73,7 +73,7 @@ async function seedSettings(notificationEmail: string) {
       contactEmail: process.env.SEED_CONTACT_EMAIL?.trim() || BRAND_CONTACTS.contactEmail,
       instagramUrl: optionalUrl('SEED_INSTAGRAM_URL') ?? BRAND_CONTACTS.instagramUrl,
       tiktokUrl: optionalUrl('SEED_TIKTOK_URL') ?? BRAND_CONTACTS.tiktokUrl,
-      facebookUrl: optionalUrl('SEED_FACEBOOK_URL'),
+      facebookUrl: optionalUrl('SEED_FACEBOOK_URL') ?? BRAND_CONTACTS.facebookUrl,
     },
   });
 }

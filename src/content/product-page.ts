@@ -21,4 +21,5 @@ export const PRODUCT_TEXT = {
   added: 'Ajouté ✓',
   stickyAdd: 'Ajouter',
   outOfStock: 'Ce produit est épuisé pour le moment.',
+  soldOutButton: 'Produit épuisé',
 } as const;

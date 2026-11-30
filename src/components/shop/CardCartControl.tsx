@@ -18,7 +18,17 @@ interface CardCartControlProps {
  */
 export function CardCartControl({ product, variant = 'floating' }: CardCartControlProps) {
   const { hydrated, quantityOf, add, setQuantity } = useCart();
-  if (isOutOfStock(product.stock)) return null; // le badge « Épuisé » est déjà affiché sur la carte
+  if (isOutOfStock(product.stock)) {
+    // Épuisé : le « + » reste là mais grisé et inutilisable ; le filigrane « Produit épuisé » est posé sur la photo de la carte.
+    return (
+      <button type="button" className={`card-add is-disabled${variant === 'bar' ? ' is-bar' : ''}`} disabled aria-label={`${product.name} : produit épuisé`}>
+        <span className="card-add-label">Épuisé</span>
+        <span aria-hidden="true" className="card-add-plus">
+          +
+        </span>
+      </button>
+    );
+  }
 
   const quantity = hydrated ? quantityOf(product.id) : 0;
   if (quantity > 0) {

@@ -580,3 +580,9 @@
 }
 .admin-root .table-scroll td[data-label='Dernière activité'], .admin-root .table-scroll td[data-label='Durée'], .admin-root .table-scroll td[data-label='Actions'] { white-space: nowrap; }
 @media (max-width: 47.9375rem) { .admin-root .table-scroll td[data-label] { white-space: normal; } }
+
+/* ---------- Stock à recharger (tableau de bord) ---------- */
+.admin-root .low-stock { border-left-color: #b3261e; }
+.admin-root .low-stock-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.admin-root .low-stock-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.admin-root .low-stock-list a { color: inherit; }

@@ -127,3 +127,6 @@
   .showcase-add-btn, .showcase-add-btn:hover, .showcase-add-btn:active { transform: none; }
   .showcase-add-btn[data-added='true'] .showcase-add-icon { animation: none; }
 }
+
+/* Produit épuisé : le « + » reste visible mais grisé et inutilisable. */
+.showcase-add-btn.is-disabled, .showcase-add-btn:disabled { background: #cfcac4; color: #6f6a64; box-shadow: none; cursor: not-allowed; filter: none; transform: none; }

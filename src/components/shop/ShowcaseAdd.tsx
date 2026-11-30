@@ -22,7 +22,18 @@ export function ShowcaseAdd({ product }: ShowcaseAddProps) {
   const [justAdded, setJustAdded] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  if (isOutOfStock(product.stock)) return null;
+  if (isOutOfStock(product.stock)) {
+    // Épuisé : le « + » est grisé et ne fait rien (le filigrane « Produit épuisé » est sur la photo).
+    return (
+      <div className="showcase-add">
+        <button type="button" className="showcase-add-btn is-disabled" disabled aria-label={`${product.name} : produit épuisé`}>
+          <svg className="showcase-add-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="showcase-add">

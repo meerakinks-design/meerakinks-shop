@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { findEntry, isBundle, type FicheCardRow } from '@/lib/shop/catalogue';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { FICHE } from '@/content/fiche-produit';
-import { hasPromotion } from '@/lib/shop/product-display';
+import { hasPromotion, isOutOfStock } from '@/lib/shop/product-display';
 import { parseSheet } from '@/lib/shop/product-sheet';
 import { BundleSections, FicheFacts, FicheTag, ProductSheetSections, RelatedOffers } from './FicheSections';
 import { FichePrice } from './FichePrice';
@@ -20,6 +20,8 @@ export interface FicheProduct {
   usageAdvice: string | null;
   images: Array<{ url: string; alt: string }>;
   isNew?: boolean;
+  /** Stock suivi (null ou absent = non suivi) : à 0, la photo passe en noir et blanc avec le filigrane « Produit épuisé ». */
+  stock?: number | null;
 }
 
 interface ProductFicheProps {
@@ -57,7 +59,7 @@ export function ProductFiche({ product, components = [], offers = [], order, inf
       </p>
 
       <div className="product-layout">
-        <ProductGallery images={product.images} name={product.name} />
+        <ProductGallery images={product.images} name={product.name} soldOut={isOutOfStock(product.stock)} />
         <div className="product-info">
           {product.isNew && <span className="badge-new badge-inline">Nouveau</span>}
           <FicheTag sheet={sheet} isOffer={isOffer} {...(entry ? { entry } : {})} />

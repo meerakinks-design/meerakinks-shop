@@ -14,6 +14,8 @@ import { PAYMENT_KIND_LABELS } from '@/lib/constants/payment';
 import { periodStart } from '@/lib/analytics/aggregate';
 import { DASHBOARD_SERIES_DAYS, collectedPerDay, lastDayKeys, monthCumulative, countPerDay, type SeriesPoint } from '@/lib/admin-series';
 import { computeTotal } from '@/lib/shop/order-amounts';
+import { bundleComponentSlugs, expandStockClaims } from '@/lib/shop/stock';
+import { loadComponents, refreshStockPagesById } from '@/server/services/stock.service';
 import { checkNewPayment, collectedSince, derivePaymentStatus, groupOrdersByTodo, planStockRestoration, refundDue, type OrderTodo } from '@/lib/shop/order-admin';
 import { netPaid, type PaymentLine } from '@/lib/shop/payments';
 import { prisma } from '@/server/db';
@@ -99,12 +101,18 @@ export async function changeDeliveryStatus(input: { orderId: string; to: Deliver
 
     const nextPayment = derivePaymentStatus({ deliveryStatus: input.to, zoneType: order.zoneType, total: order.total, upfrontAmount: order.upfrontAmount, payments: order.payments });
     const restoreStock = input.to === 'CANCELLED' && order.stockRestoredAt === null;
+    let restoredProductIds: string[] = [];
     // Le garde d'abord : deux annulations simultanées ne peuvent pas toutes deux remettre le stock.
     await updateOrderGuarded(tx, order, { deliveryStatus: input.to, paymentStatus: nextPayment, ...(restoreStock ? { stockRestoredAt: new Date() } : {}) });
 
     if (restoreStock) {
-      const items = await tx.orderItem.findMany({ where: { orderId: order.id }, select: { productId: true, variantId: true, quantity: true } });
-      for (const step of planStockRestoration(items)) {
+      const items = await tx.orderItem.findMany({ where: { orderId: order.id }, select: { productId: true, variantId: true, quantity: true, product: { select: { slug: true } } } });
+      // Une ligne de duo ou de gamme complète remet un exemplaire de chacun de ses soins (les mêmes que ceux retirés à la commande).
+      const claims = items.map((item) => ({ productId: item.productId, variantId: item.variantId, slug: item.product?.slug ?? null, quantity: item.quantity }));
+      const components = await loadComponents(tx, claims.flatMap((claim) => (claim.variantId || !claim.slug ? [] : (bundleComponentSlugs(claim.slug) ?? []))));
+      const idBySlug = new Map([...components].map(([slug, row]) => [slug, row.id]));
+      restoredProductIds = items.flatMap((item) => (item.productId ? [item.productId] : []));
+      for (const step of planStockRestoration(expandStockClaims(claims, idBySlug))) {
         // `stock: { not: null }` : un stock non suivi (null) n'est jamais touché (RM-17).
         if (step.target === 'variant') await tx.productVariant.updateMany({ where: { id: step.id, stock: { not: null } }, data: { stock: { increment: step.quantity } } });
         else await tx.product.updateMany({ where: { id: step.id, stock: { not: null } }, data: { stock: { increment: step.quantity } } });
@@ -125,9 +133,10 @@ export async function changeDeliveryStatus(input: { orderId: string; to: Deliver
     if (email && NOTIFIED_STATUSES.includes(input.to)) {
       await tx.emailNotification.create({ data: { type: 'STATUS_CHANGED_CUSTOMER', toEmail: email, orderId: order.id, dedupeKey: `${order.reference}:STATUS:${input.to}` }, select: { id: true } });
     }
-    return { reference: order.reference, notify: Boolean(email) && NOTIFIED_STATUSES.includes(input.to), result: { deliveryStatus: input.to, paymentStatus: nextPayment, stockRestored: restoreStock, refundDue: owed } satisfies DeliveryChangeResult };
+    return { restoredProductIds, reference: order.reference, notify: Boolean(email) && NOTIFIED_STATUSES.includes(input.to), result: { deliveryStatus: input.to, paymentStatus: nextPayment, stockRestored: restoreStock, refundDue: owed } satisfies DeliveryChangeResult };
   }, TX_OPTIONS);
 
+  if (outcome.restoredProductIds.length > 0) await refreshStockPagesById(outcome.restoredProductIds); // le stock remis en rayon réapparaît sur les pages
   if (outcome.notify) await sendOrderEmailsNow(outcome.reference); // ne lève jamais ; sinon le cron prend le relais
   return outcome.result;
 }

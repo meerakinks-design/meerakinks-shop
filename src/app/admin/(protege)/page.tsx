@@ -8,6 +8,7 @@ import { formatFcfa } from '@/lib/money';
 import { TODO_LABELS } from '@/lib/shop/order-admin';
 import { requireAdminPage } from '@/server/auth/guards';
 import { getAdminDashboard } from '@/server/services/orders-admin.service';
+import { listLowStock } from '@/server/services/products.service';
 
 export const metadata: Metadata = { title: 'Tableau de bord' };
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,7 @@ const PER_BLOCK = 8;
 
 export default async function AdminDashboardPage() {
   const admin = await requireAdminPage();
-  const dashboard = await getAdminDashboard();
+  const [dashboard, lowStock] = await Promise.all([getAdminDashboard(), listLowStock()]);
 
   // Chaque tuile (sauf « à traiter », qui n'a pas d'historique) ouvre sa courbe : 30 jours lus, découpés en 7 ou 30 jours dans le navigateur.
   const kpis: KpiItem[] = [
@@ -66,6 +67,28 @@ export default async function AdminDashboardPage() {
       </div>
 
       <KpiTrends ariaLabel="Aujourd’hui" items={kpis} />
+
+      {lowStock.length > 0 && (
+        <section className="notice low-stock" aria-labelledby="low-stock-title">
+          <h2 id="low-stock-title" style={{ fontSize: '1.125rem', marginTop: 0 }}>
+            Stock à recharger
+          </h2>
+          <p className="help-text" style={{ marginTop: 0 }}>
+            Ces produits sont presque épuisés (2 ou moins). Dès que tu as rechargé, mets la quantité à jour dans la fiche du produit.
+          </p>
+          <ul className="low-stock-list">
+            {lowStock.map((item) => (
+              <li key={`${item.productId}-${item.variantLabel ?? ''}`}>
+                <Link href={`/admin/produits/${item.productId}`}>
+                  <strong>{item.name}</strong>
+                  {item.variantLabel ? ` (${item.variantLabel})` : ''}
+                </Link>
+                <span className={item.stock === 0 ? 'badge badge-warn' : 'badge badge-muted'}>{item.stock === 0 ? 'Épuisé' : `${item.stock} restant${item.stock > 1 ? 's' : ''}`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <h2>À traiter aujourd’hui</h2>
       {dashboard.groups.length === 0 ? (

@@ -461,3 +461,40 @@ describe('decoyOrder', () => {
     expect(decoy.whatsappUrl).toBeNull();
   });
 });
+
+describe('stock : duos et gamme complète', () => {
+  // Un duo n'a pas de stock à lui : il retire UN exemplaire de CHACUN de ses soins (mousse-kinky + elixir-wunter pour le duo jaune).
+  const DUO = { id: 'prod_duo', slug: 'duo-jaune', name: 'Duo jaune', price: 11500, salePrice: 10000, stock: null, status: 'PUBLISHED', variants: [] };
+  const mousse = (stock: number | null) => ({ id: 'prod_mousse', slug: 'mousse-kinky', name: 'Mousse Kinky', stock });
+  const elixir = (stock: number | null) => ({ id: 'prod_elixir', slug: 'elixir-wunter', name: 'Élixir Wunter', stock });
+
+  function shelf(components: ReturnType<typeof mousse>[]) {
+    tx.product.findMany.mockImplementation(async ({ where }: { where: { slug?: { in: string[] } } }) =>
+      where.slug ? components.filter((row) => where.slug!.in.includes(row.slug)) : [DUO],
+    );
+  }
+
+  it('commander 2 duos retire 2 exemplaires de chacun des deux soins', async () => {
+    shelf([mousse(30), elixir(30)]);
+    await createOrder(input({ items: [{ productId: 'prod_duo', quantity: 2 }] }));
+    const calls = tx.product.updateMany.mock.calls.map(([args]) => args);
+    expect(calls).toEqual([
+      { where: { id: 'prod_elixir', stock: { gte: 2 } }, data: { stock: { decrement: 2 } } },
+      { where: { id: 'prod_mousse', stock: { gte: 2 } }, data: { stock: { decrement: 2 } } },
+    ]);
+  });
+
+  it('refuse un duo quand l’un de ses soins n’en a plus assez : « il n’en reste que 1 »', async () => {
+    shelf([mousse(30), elixir(1)]);
+    const error = await failure(createOrder(input({ items: [{ productId: 'prod_duo', quantity: 2 }] })));
+    expect(error.status).toBe(409);
+    expect(error.fields?.items).toEqual(['Duo jaune : il n’en reste que 1.']);
+    expect(tx.product.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('un duo dont tous les soins ont un stock non suivi n’en retire rien', async () => {
+    shelf([mousse(null), elixir(null)]);
+    await createOrder(input({ items: [{ productId: 'prod_duo', quantity: 2 }] }));
+    expect(tx.product.updateMany).not.toHaveBeenCalled();
+  });
+});

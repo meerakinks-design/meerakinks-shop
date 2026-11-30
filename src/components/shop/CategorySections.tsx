@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useRef, useState, type CSSProperties } from 'react';
 import { cloudinaryTransform } from '@/lib/cloudinary-url';
 import { categoryPath, productPath } from '@/lib/constants/routes';
-import { effectivePrice, hasPromotion } from '@/lib/shop/product-display';
+import { effectivePrice, hasPromotion, isOutOfStock } from '@/lib/shop/product-display';
 import type { CategorySection } from '@/lib/shop/sections';
 import { CardCartControl } from './CardCartControl';
 import { OldPrice, Price } from './Price';
 import { ProductImage } from './ProductImage';
+import { SoldOutMark } from './StockNotice';
 
 /**
  * Une section pleine largeur par catégorie (référence My Frida) : sa couleur, son titre, un carrousel de pastilles
@@ -76,8 +77,9 @@ function CategoryBlock({ section, index }: { section: CategorySection; index: nu
         </div>
 
         <div className="category-feature" aria-live="polite">
-          <Link href={productPath(product.slug)} className="feature-media" aria-label={`Voir ${product.name}`}>
+          <Link href={productPath(product.slug)} className={`feature-media${isOutOfStock(product.stock) ? ' is-sold-out' : ''}`} aria-label={`Voir ${product.name}`}>
             <ProductImage image={product.image} sizes="(min-width: 900px) 40vw, 80vw" />
+            {isOutOfStock(product.stock) && <SoldOutMark />}
           </Link>
           <div className="feature-info">
             <h3>

@@ -1,6 +1,6 @@
 
 git add .
-git commit -m "20 plus de 3d"
+git commit -m "21 plus de 3d"
 git branch -M main
 git remote add origin https://github.com/meerakinks-design/meerakinks-shop.git
 git push -u origin main

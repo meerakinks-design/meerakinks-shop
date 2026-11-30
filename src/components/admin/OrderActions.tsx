@@ -46,7 +46,7 @@ export function OrderActions({ orderId, status, paid, remaining }: OrderActionsP
       if (result.data.refundDue > 0) parts.push(`Pense à rembourser ${formatFcfa(result.data.refundDue)} au client.`);
       setMessage(parts.join(' '));
     } else {
-      setMessage(`Statut mis à jour : ${DELIVERY_STATUS_LABELS[target]}.`);
+      setMessage(target === 'CONFIRMED' ? 'Commande confirmée : elle est prise en charge. Le stock reste réservé pour elle.' : `Statut mis à jour : ${DELIVERY_STATUS_LABELS[target]}.`);
     }
     router.refresh();
   }
@@ -71,6 +71,11 @@ export function OrderActions({ orderId, status, paid, remaining }: OrderActionsP
   return (
     <section className="card action-panel" aria-label="Traiter la commande">
       <h2 style={{ fontSize: '1.125rem' }}>Que faire maintenant ?</h2>
+      {status === 'PENDING' && (
+        <p className="help-text" style={{ marginTop: 0 }}>
+          Les articles de cette commande sont déjà retirés du stock. Quand tu l’as vue et que tu t’en occupes avec la cliente, confirme-la : le statut est mis à jour sur le site et la cliente est prévenue par e-mail si elle en a donné un. Si elle ne donne pas suite, annule-la : le stock est remis en rayon.
+        </p>
+      )}
       {error && (
         <p className="alert-error" role="alert">
           {error}

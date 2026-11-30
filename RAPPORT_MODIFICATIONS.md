@@ -1,3 +1,25 @@
+# Rapport des modifications : 30 novembre 2026 (stock, Facebook, prise en charge des commandes)
+
+Base : `boutique-8` + le lot « devises » (`boutique-10-diff-vs-boutique-9.zip`), fusionnés sans conflit (les fichiers du zip contenaient déjà les changements de boutique-8).
+
+## Lien Facebook
+`https://www.facebook.com/profile.php?id=61573797842925` ajouté aux coordonnées de la marque (`src/content/brand-contacts.ts`, seed) et posé par la migration `20261130000000_facebook_and_care_stock` **seulement si le réglage Facebook est vide**. Il apparaît dans le menu et le pied de page avec les autres réseaux. Sur Vercel (production), `prisma migrate deploy` l'applique au prochain déploiement ; sinon, saisir le lien dans Paramètres.
+
+## Stock
+- **30 par soin** : les six soins vendus à l'unité démarrent à 30 (seed pour une base neuve ; la même migration pour la base existante, **sans écraser** un stock déjà saisi).
+- **Duos et gamme complète** : pas de stock à eux. Leur disponibilité est celle du soin le plus bas qu'ils réunissent (duo jaune = mousse-kinky + elixir-wunter ; gamme complète = les six). Une commande de duo retire **un exemplaire de chaque soin** (×quantité) ; l'annulation remet exactement les mêmes quantités. Code : `src/lib/shop/stock.ts` (pur), `src/server/services/stock.service.ts`, `orders.service.ts`, `orders-admin.service.ts`, `quote.service.ts`, `catalog.queries.ts`.
+- **Mise à jour du stock à chaque commande** : le stock est réservé de façon atomique **au moment où la commande est enregistrée** (donc dès que le reçu est généré), puis les pages concernées sont rafraîchies sans attendre l'heure (le compteur et le bouton « + » se mettent à jour).
+- **Côté client (fiche produit)** : pastille avec le nombre disponible. Rouge sous 5 (« Déjà presque épuisé »), jaune de 5 à 10 (« Presque épuisé »), vert au-dessus de 10 (« Disponible »), rouge à 0 (« Produit épuisé »). Rien n'est affiché si le stock n'est pas suivi. Les mots sont dans `STOCK_LABELS` (`stock.ts`) si la cliente préfère d'autres formulations.
+- **Produit à 0** : « + » grisé et désactivé (cartes de la boutique, vitrine, catégories, bouton « Ajouter » de la fiche), photo en noir et blanc, filigrane rouge « Produit épuisé » en travers. Une option (variante) épuisée n'empêche plus de choisir une autre option.
+- **Admin, alerte** : à 2 restants ou moins, un bloc « Stock à recharger » apparaît sur le tableau de bord et un badge « À recharger » dans la liste des produits ; un avertissement s'affiche dans la fiche produit. Pour un duo, la fiche explique que le stock est calculé automatiquement.
+- **Admin, prise en charge** : le bouton devient « Confirmer : commande prise en charge » (même action qu'avant : statut Confirmée, e-mail à la cliente si elle en a un). Le stock reste réservé ; « Annuler la commande » le remet en rayon.
+
+## À savoir
+- Les commandes passées **avant** cette mise à jour n'ont pas retiré de stock aux soins : si l'une d'elles était annulée maintenant, elle remettrait du stock en trop. Sans objet tant que la boutique n'a pas de commande réelle.
+- Tests ajoutés : `tests/unit/stock.test.tsx`, cas duo dans `orders.service.test.ts`, rendu des produits épuisés (`shop-render`, `showcase`, `product-cart-render`). Non exécutés ici (pas de `node_modules` ni de réseau) : lancer `npm test`.
+
+---
+
 # Rapport des modifications : 29 novembre 2026 (reçu vide, aide, panier, menu, formulaire)
 
 Base : `boutique-7.zip` + `boutique-7_patch.zip` (jeu « durer » et retours clientes), fusionnés sans conflit.

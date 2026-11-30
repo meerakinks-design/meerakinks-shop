@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ProductImage } from './ProductImage';
+import { SoldOutMark } from './StockNotice';
 
 function Arrow({ direction }: { direction: 'prev' | 'next' }) {
   return (
@@ -15,7 +16,7 @@ function Arrow({ direction }: { direction: 'prev' | 'next' }) {
  * Galerie balayable (cahier §4.3) : les photos défilent au doigt (défilement natif aimanté), avec flèches
  * précédent/suivant en surimpression et pastilles de position. La première photo est chargée en priorité (LCP).
  */
-export function ProductGallery({ images, name }: { images: ReadonlyArray<{ url: string; alt: string }>; name: string }) {
+export function ProductGallery({ images, name, soldOut = false }: { images: ReadonlyArray<{ url: string; alt: string }>; name: string; soldOut?: boolean }) {
   const trackRef = useRef<HTMLUListElement>(null);
   const frame = useRef(0);
   const [index, setIndex] = useState(0);
@@ -46,8 +47,9 @@ export function ProductGallery({ images, name }: { images: ReadonlyArray<{ url: 
   const slides = count > 0 ? images : [null];
 
   return (
-    <div className="gallery" role="group" aria-roledescription="carrousel" aria-label={`Photos de ${name}`}>
+    <div className={`gallery${soldOut ? ' is-sold-out' : ''}`} role="group" aria-roledescription="carrousel" aria-label={`Photos de ${name}`}>
       <div className="gallery-stage">
+        {soldOut && <SoldOutMark />}
         <ul className="gallery-track" ref={trackRef} onScroll={handleScroll} tabIndex={count > 1 ? 0 : -1}>
           {slides.map((image, position) => (
             <li key={image?.url ?? 'placeholder'} className="gallery-slide" role="group" aria-roledescription="diapositive" aria-label={`Photo ${position + 1} sur ${slides.length}`}>

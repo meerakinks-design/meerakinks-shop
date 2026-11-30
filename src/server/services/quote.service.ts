@@ -2,6 +2,7 @@ import { MAX_QUANTITY_PER_LINE, effectivePrice, hasPromotion, isOutOfStock, maxO
 import type { CartQuote, QuoteLine } from '@/lib/shop/quote-types';
 import { prisma } from '@/server/db';
 import { computeSubtotal, lineTotal } from '@/server/services/pricing';
+import { withBundleStock } from '@/server/services/stock.service';
 
 export type { CartQuote, QuoteLine, QuoteLineStatus } from '@/lib/shop/quote-types';
 
@@ -25,7 +26,8 @@ export async function quoteCart(items: readonly QuoteRequestItem[]): Promise<Car
   }
   if (requested.size === 0) return { lines: [], subtotal: 0 };
 
-  const products = await prisma.product.findMany({
+  // Stock d'un duo ou de la gamme complète : celui du soin le plus bas qu'il réunit.
+  const products = await withBundleStock(prisma, await prisma.product.findMany({
     where: { id: { in: [...new Set([...requested.values()].map((item) => item.productId))] } },
     select: {
       id: true,
@@ -38,7 +40,7 @@ export async function quoteCart(items: readonly QuoteRequestItem[]): Promise<Car
       images: { orderBy: { position: 'asc' }, take: 1, select: { url: true, alt: true } },
       variants: { where: { isActive: true }, select: { id: true, label: true, price: true, salePrice: true, stock: true } },
     },
-  });
+  }));
   const byId = new Map(products.map((product) => [product.id, product]));
 
   const lines: QuoteLine[] = [...requested.values()].map(({ productId, variantId, quantity: requestedQuantity }) => {

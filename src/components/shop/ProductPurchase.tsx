@@ -6,6 +6,7 @@ import { isOutOfStock, maxOrderableQuantity } from '@/lib/shop/product-display';
 import { useCart } from './CartProvider';
 import { useCurrency } from './CurrencyProvider';
 import { QuantityStepper } from './QuantityStepper';
+import { StockNotice } from './StockNotice';
 
 interface ProductPurchaseProps {
   product: { id: string; name: string; price: number; salePrice?: number | null; stock: number | null; optionLabel?: string; variants?: { id: string; label: string; price: number | null; salePrice: number | null; stock: number | null }[] };
@@ -63,14 +64,6 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
 
   useEffect(() => () => window.clearTimeout(resetTimer.current), []);
 
-  if (soldOut) {
-    return (
-      <p className="purchase-out" role="status">
-        {PRODUCT_TEXT.outOfStock}
-      </p>
-    );
-  }
-
   const chosen = Math.max(1, Math.min(quantity, max));
   const total = format(currentPrice * chosen);
 
@@ -92,20 +85,30 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
             </select>
           </label>
         )}
-        <div className="purchase-row">
-          <span className="purchase-row-label">{PRODUCT_TEXT.quantity}</span>
-          <QuantityStepper min={1} max={max} value={chosen} onChange={(next) => setQuantity(Math.max(1, Math.min(next, max)))} label={product.name} />
-        </div>
-        <button ref={anchorRef} type="button" className="purchase-add" onClick={handleAdd}>
-          <span>
-            {justAdded ? PRODUCT_TEXT.added : PRODUCT_TEXT.add} <span aria-hidden="true">↗</span>
-          </span>
-          <span className="purchase-add-price">{total}</span>
-        </button>
+        <StockNotice stock={currentStock} />
+        {soldOut ? (
+          // Épuisé : le bouton reste là, grisé et inutilisable (la photo porte le filigrane « Produit épuisé »).
+          <button type="button" className="purchase-add is-disabled" disabled>
+            <span>{PRODUCT_TEXT.soldOutButton}</span>
+          </button>
+        ) : (
+          <>
+            <div className="purchase-row">
+              <span className="purchase-row-label">{PRODUCT_TEXT.quantity}</span>
+              <QuantityStepper min={1} max={max} value={chosen} onChange={(next) => setQuantity(Math.max(1, Math.min(next, max)))} label={product.name} />
+            </div>
+            <button ref={anchorRef} type="button" className="purchase-add" onClick={handleAdd}>
+              <span>
+                {justAdded ? PRODUCT_TEXT.added : PRODUCT_TEXT.add} <span aria-hidden="true">↗</span>
+              </span>
+              <span className="purchase-add-price">{total}</span>
+            </button>
+          </>
+        )}
         {inCart > 0 && <p className="help-text">Déjà dans votre panier : {inCart}</p>}
       </div>
 
-      {stickyBar && (
+      {stickyBar && !soldOut && (
         <div className={`sticky-buy${barVisible ? ' is-visible' : ''}`} aria-hidden={!barVisible}>
           <div className="sticky-buy-info">
             <span className="sticky-buy-name">{product.name}</span>

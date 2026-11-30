@@ -104,7 +104,7 @@ export function checkNewPayment(context: NewPaymentContext, input: NewPaymentInp
 
 /** Libellé du bouton qui fait avancer la commande d'une étape. */
 export const DELIVERY_ADVANCE_LABELS: Partial<Record<DeliveryStatusValue, string>> = {
-  CONFIRMED: 'Confirmer la commande',
+  CONFIRMED: 'Confirmer : commande prise en charge',
   PREPARING: 'Passer en préparation',
   SHIPPED: 'Marquer en livraison',
   DELIVERED: 'Marquer comme livrée',

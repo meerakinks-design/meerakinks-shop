@@ -8,6 +8,7 @@ import { PRODUCT_STATUSES, PRODUCT_STATUS_HELP, PRODUCT_STATUS_LABELS, type Prod
 import { productPath } from '@/lib/constants/routes';
 import { parseFcfaInput } from '@/lib/money';
 import { slugify } from '@/lib/slug';
+import { BUNDLE_SLUGS, needsRestock } from '@/lib/shop/stock';
 import type { ProductFormInput, ProductImageInput } from '@/lib/validation/product.schema';
 import { parseWeightToGrams, splitGrams, type WeightUnit } from '@/lib/weight';
 import { ImageUploader } from './ImageUploader';
@@ -88,6 +89,7 @@ function toFormValues(initial?: ProductFormInitial): FormValues {
 export function ProductForm({ initial, categories }: ProductFormProps) {
   const router = useRouter();
   const formId = useId();
+  const isBundle = Boolean(initial?.slug) && BUNDLE_SLUGS.includes(initial?.slug ?? '');
   const isEdit = initial !== undefined;
 
   const [values, setValues] = useState<FormValues>(() => toFormValues(initial));
@@ -284,20 +286,29 @@ export function ProductForm({ initial, categories }: ProductFormProps) {
             {renderError('salePrice')}
           </div>
 
-          <div className="field">
-            <label className="check-row">
-              <input type="checkbox" checked={values.trackStock} onChange={(event) => setValue('trackStock', event.target.checked)} />
-              <span>Suivre le stock de ce produit</span>
-            </label>
-            <p className="help-text">Désactivé : le produit n’est jamais affiché « épuisé ».</p>
-          </div>
+          {isBundle ? (
+            <p className="notice">
+              <strong>Stock calculé automatiquement.</strong> Ce pack (duo ou gamme complète) n’a pas de stock à lui : il est disponible tant que chacun des soins qu’il contient l’est, et chaque commande retire un exemplaire de chaque soin.
+            </p>
+          ) : (
+            <>
+              <div className="field">
+                <label className="check-row">
+                  <input type="checkbox" checked={values.trackStock} onChange={(event) => setValue('trackStock', event.target.checked)} />
+                  <span>Suivre le stock de ce produit</span>
+                </label>
+                <p className="help-text">Désactivé : le produit n’est jamais affiché « épuisé ».</p>
+              </div>
 
-          {values.trackStock && (
-            <div className="field">
-              <label htmlFor={`${formId}-stock`}>Quantité en stock</label>
-              <input id={`${formId}-stock`} inputMode="numeric" autoComplete="off" value={values.stock} onChange={(event) => setValue('stock', event.target.value)} {...errorProps('stock')} />
-              {renderError('stock')}
-            </div>
+              {values.trackStock && (
+                <div className="field">
+                  <label htmlFor={`${formId}-stock`}>Quantité en stock</label>
+                  <input id={`${formId}-stock`} inputMode="numeric" autoComplete="off" value={values.stock} onChange={(event) => setValue('stock', event.target.value)} {...errorProps('stock')} />
+                  {needsRestock(parseFcfaInput(values.stock)) && <p className="help-text">Stock bas : pense à recharger ce produit.</p>}
+                  {renderError('stock')}
+                </div>
+              )}
+            </>
           )}
 
           <div className="field">
