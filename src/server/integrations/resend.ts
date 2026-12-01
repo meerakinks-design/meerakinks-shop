@@ -41,6 +41,21 @@ export interface EmailTransport {
   send(email: OutgoingEmail, options?: { timeoutMs?: number }): Promise<{ id: string }>;
 }
 
+/**
+ * Cause d'un échec d'envoi, SANS aucune donnée personnelle (ni adresse, ni message brut du prestataire) : sûre à écrire
+ * dans les logs Vercel. Un « 403 » seul ne dit pas s'il s'agit du domaine, de la clé ou du mode test ; ceci le dit.
+ */
+export type EmailFailureReason =
+  | 'domain_not_verified' // EMAIL_FROM utilise un domaine non vérifié chez Resend (gmail.com, yahoo… inclus)
+  | 'testing_recipient_only' // expéditeur onboarding@resend.dev : n'envoie qu'à l'adresse du compte Resend
+  | 'api_key_invalid' // RESEND_API_KEY inconnue, supprimée, tronquée ou absente
+  | 'api_key_restricted' // clé limitée ou inactive
+  | 'api_key_suspended' // clé suspendue par Resend
+  | 'rate_limited' // limite de débit ou quota atteint
+  | 'timeout'
+  | 'network'
+  | 'other';
+
 export class EmailSendError extends Error {
   constructor(
     message: string,
@@ -48,10 +63,30 @@ export class EmailSendError extends Error {
     readonly retryable: boolean,
     readonly status: number | null,
     readonly code: string | null,
+    readonly reason: EmailFailureReason = 'other',
   ) {
     super(message);
     this.name = 'EmailSendError';
   }
+}
+
+/**
+ * Range une réponse d'erreur de Resend dans une cause lisible. Codes et messages d'après la page « Errors » de Resend :
+ * 403 `validation_error` (« You can only send testing emails to your own email address… » ou « The x.com domain is not
+ * verified… »), 401/403 `restricted_api_key`, 403 `suspended_api_key`, 401 `validation_error` (« API key is invalid »).
+ * Le test du mode « test » passe avant celui du domaine : son message parle aussi de vérifier un domaine.
+ */
+export function classifyFailure(status: number | null, code: string | null, detail: string): EmailFailureReason {
+  if (status === null) return code === 'timeout' ? 'timeout' : code === 'network' ? 'network' : 'other';
+  if (code === 'suspended_api_key') return 'api_key_suspended';
+  if (code === 'restricted_api_key') return 'api_key_restricted';
+  if (code === 'missing_api_key' || code === 'invalid_api_key' || /api key is invalid|missing api key/i.test(detail)) return 'api_key_invalid';
+  if (status === 403 || status === 422) {
+    if (/testing emails/i.test(detail)) return 'testing_recipient_only';
+    if (/not verified|verify (?:a|your|the) domain/i.test(detail)) return 'domain_not_verified';
+  }
+  if (status === 429) return 'rate_limited';
+  return 'other';
 }
 
 /**
@@ -104,7 +139,8 @@ export function createResendTransport(apiKey: string, fetchImpl: typeof fetch = 
         });
       } catch (error) {
         const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-        throw new EmailSendError(timedOut ? 'Resend n’a pas répondu à temps.' : 'Resend est injoignable.', true, null, timedOut ? 'timeout' : 'network');
+        const code = timedOut ? 'timeout' : 'network';
+        throw new EmailSendError(timedOut ? 'Resend n’a pas répondu à temps.' : 'Resend est injoignable.', true, null, code, classifyFailure(null, code, ''));
       }
 
       if (response.ok) {
@@ -116,7 +152,13 @@ export function createResendTransport(apiKey: string, fetchImpl: typeof fetch = 
       const error = (await response.json().catch(() => null)) as { name?: unknown; message?: unknown } | null;
       const code = typeof error?.name === 'string' ? error.name : null;
       const detail = typeof error?.message === 'string' ? error.message : `HTTP ${response.status}`;
-      throw new EmailSendError(scrubError(`Resend ${response.status}${code ? ` (${code})` : ''} : ${detail}${senderHint(response.status, detail)}`), isRetryableStatus(response.status), response.status, code);
+      throw new EmailSendError(
+        scrubError(`Resend ${response.status}${code ? ` (${code})` : ''} : ${detail}${senderHint(response.status, detail)}`),
+        isRetryableStatus(response.status),
+        response.status,
+        code,
+        classifyFailure(response.status, code, detail),
+      );
     },
   };
 }

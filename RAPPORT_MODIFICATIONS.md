@@ -2,6 +2,31 @@
 
 Base : `boutique-12.zip`.
 
+## 1er décembre 2026 (matin) : logs Vercel — 403 sur les emails et le formulaire de contact, erreur Prisma `visitorKey`
+Base : `boutique-14.zip`. Source : 24 lignes de logs Vercel (05:16 → 05:46 UTC, production).
+
+**Ce que disaient les logs**
+- `email.failed` (type `NEW_VISITOR`, `status: 403`) ×4 sur `/api/v1/track/arrival` et `contact.failed` (`status: 403`) ×3 sur `/api/v1/contact` : c'est **Resend qui refuse l'envoi**, pas une route qui plante. Les deux chemins passent par le même client Resend, donc une seule cause de configuration.
+- Chez Resend, un 403 veut dire : domaine d'`EMAIL_FROM` **non vérifié** (gmail.com, yahoo… inclus), ou mode test (`onboarding@resend.dev` n'envoie qu'à l'adresse du compte Resend), ou clé inactive / suspendue. Le code est conforme (Bearer, `User-Agent`, clé d'idempotence). **Cause la plus probable** : `EMAIL_FROM` vaut encore `meerakinks@gmail.com` dans Vercel (c'est la valeur du `.env` du dépôt). Non vérifié depuis ici : seul le champ `reason` ajouté ci-dessous le confirmera.
+- `prisma:error … Unique constraint failed on the fields: (visitorKey)` sur `/api/v1/track` : deux premières requêtes simultanées d'un même navigateur (page vue + battement). Le cas était déjà géré (aucune donnée perdue), mais Prisma écrivait quand même l'erreur dans les logs.
+- `[tls-profile] applied 'aws' -> /var/runtime/tls-profiles/…` : niveau `info`, émis par le runtime de la fonction Vercel (chemin `/var/runtime`) ; aucune occurrence dans le dépôt. Rien à corriger.
+
+**Ce qui change dans le code**
+- `src/server/integrations/resend.ts` : nouvelle fonction `classifyFailure` et champ `reason` sur `EmailSendError` (`domain_not_verified`, `testing_recipient_only`, `api_key_invalid`, `api_key_restricted`, `api_key_suspended`, `rate_limited`, `timeout`, `network`, `other`). Aucune donnée personnelle : ni adresse ni message brut. Le mode test est testé avant le domaine (son message parle aussi de vérifier un domaine).
+- `src/server/services/notifications.service.ts` et `contact.service.ts` : `email.failed` et `contact.failed` écrivent maintenant `code` (nom d'erreur Resend) et `reason`. Un 403 devient lisible directement dans les logs Vercel.
+- `src/server/services/analytics.service.ts` : la création du visiteur utilise `createMany({ skipDuplicates: true })` (`INSERT … ON CONFLICT DO NOTHING`) puis relit la ligne. Même comportement (seule la requête qui crée la ligne ouvre « nouveau visiteur / nouvelle visite »), plus aucune erreur Prisma dans les logs.
+- Tests : `resend.test.ts` (classification, 14 cas), `notifications.service.test.ts` (cause journalisée, sans adresse), `analytics.service.test.ts` (faux `createMany` + requêtes simultanées), nouveau `contact.service.test.ts` (4 tests). +23 tests.
+
+**À faire chez toi (le code seul ne peut pas réparer un 403)**
+1. Resend > Domains : ajouter et **vérifier `meerakinks.com`** (enregistrements DNS SPF + DKIM chez ton registrar), statut « Verified ».
+2. Vercel > Settings > Environment Variables (**Production**) : `EMAIL_FROM="Meëra Kinks <commandes@meerakinks.com>"` ; vérifier que `RESEND_API_KEY` est une clé active du même compte Resend (« Sending access » ou « Full access »).
+3. Redéployer, déclencher un envoi (formulaire de contact), puis lire la ligne `email.failed` / `contact.failed` : `reason` dit si c'est encore le domaine, la clé ou le mode test. Plus de `reason` d'erreur = c'est réglé.
+4. Back-office > Commandes : cliquer « Renvoyer » sur les emails de commande abandonnés (statut FAILED après 6 tentatives).
+- Le `.env` du dépôt a aussi `NEXT_PUBLIC_CONTACT_FORM_ENABLED=meerakinks@gmail.com` (une adresse dans une variable 0/1 : sans effet, seul `0` désactive le formulaire, mais c'est une valeur collée au mauvais endroit). Mets `1` ou laisse vide, ici et dans Vercel. Le `.env` n'a pas été modifié dans ce zip.
+
+**Vérifié** : syntaxe de tous les fichiers modifiés ; suite complète `vitest` avant/après avec les mêmes 65 échecs (liés à mon environnement : client Prisma non généré, photos absentes) et aucun nouvel échec ; 23 nouveaux tests verts ; `tsc` : même nombre d'erreurs avant et après (toutes dues au client Prisma non généré).
+**Non vérifié** : `next build`, `prisma generate` et un envoi réel par Resend (réseau bloqué ici). Lance `npm test` et `npm run typecheck` chez toi.
+
 ## 1er décembre 2026 : fusion boutique-13 + patch « prix barrés / emails », domaine officiel
 - **Fusion** : `boutique-13.zip` + `boutique-13-prix-barres-email.zip` (14 fichiers : 13 modifiés, dont `Price`, `ProductPurchase`, `ShowcaseCard`, `email-templates`, `notifications.service`, `fiche.css`, `showcase.css` et 3 tests, plus la migration `20261130120000_offer_old_prices`). Le patch est appliqué par-dessus boutique-13.
 - **Domaine officiel : `https://meerakinks.com`**. L'ancien `meerakinks.vercel.app` est remplacé dans `.env` (`NEXT_PUBLIC_SITE_URL`) et dans les tests (`env.test.ts`, `shop-seo.test.ts`). Rien d'autre n'était écrit en dur : sitemap, robots, métadonnées et `llms.txt` lisent tous `NEXT_PUBLIC_SITE_URL`. Le lien « AKATech » du pied de page (`akatech.vercel.app`) n'est pas concerné et reste inchangé.

@@ -3,7 +3,7 @@ import { formatAbidjanDateTime, sourceLabel } from '@/lib/analytics/classify';
 import { STORE_SETTINGS_ID } from '@/lib/constants/store';
 import { getServerEnv } from '@/lib/env';
 import { prisma } from '@/server/db';
-import { createResendTransport, getEmailConfig, EmailSendError, scrubError, type EmailConfig, type EmailTransport, type OutgoingEmail } from '@/server/integrations/resend';
+import { createResendTransport, getEmailConfig, EmailSendError, scrubError, type EmailConfig, type EmailFailureReason, type EmailTransport, type OutgoingEmail } from '@/server/integrations/resend';
 import { renderReceiptPdf } from '@/server/integrations/pdf';
 import { logError, logInfo } from '@/server/logger';
 import { buildCustomerReceivedEmail, buildNewVisitorEmail, buildSellerNewOrderEmail, buildStatusChangedEmail, type EmailContent } from '@/server/services/email-templates';
@@ -135,10 +135,10 @@ async function composeEmail(row: DueRow): Promise<ComposedEmail> {
   }
 }
 
-function describeFailure(error: unknown): { message: string; retryable: boolean; status: number | null } {
-  if (error instanceof EmailSendError) return { message: error.message, retryable: error.retryable, status: error.status };
-  if (error instanceof PermanentEmailError) return { message: error.message, retryable: false, status: null };
-  return { message: scrubError(error instanceof Error ? error.message : String(error)), retryable: true, status: null };
+function describeFailure(error: unknown): { message: string; retryable: boolean; status: number | null; code: string | null; reason: EmailFailureReason } {
+  if (error instanceof EmailSendError) return { message: error.message, retryable: error.retryable, status: error.status, code: error.code, reason: error.reason };
+  if (error instanceof PermanentEmailError) return { message: error.message, retryable: false, status: null, code: null, reason: 'other' };
+  return { message: scrubError(error instanceof Error ? error.message : String(error)), retryable: true, status: null, code: null, reason: 'other' };
 }
 
 interface RowContext {
@@ -181,8 +181,9 @@ async function processRow(row: DueRow, context: RowContext): Promise<'sent' | 'r
       nextAttemptAt: new Date(context.clock().getTime() + (giveUp ? 0 : retryDelayMinutes(attempt)) * 60_000),
       lastError: failure.message.slice(0, MAX_STORED_ERROR_LENGTH),
     });
-    // Jamais d'adresse ni de contenu dans le journal : le type, le numéro de tentative et le code HTTP suffisent.
-    logError('email.failed', { type: row.type, attempt, status: failure.status, retryable: failure.retryable, abandoned: giveUp });
+    // Jamais d'adresse ni de contenu dans le journal : le type, le numéro de tentative, le code HTTP et la cause classée
+    // (`reason`, sans donnée personnelle) suffisent. `reason` distingue un 403 « domaine non vérifié » d'un 403 « clé » ou « mode test ».
+    logError('email.failed', { type: row.type, attempt, status: failure.status, code: failure.code, reason: failure.reason, retryable: failure.retryable, abandoned: giveUp });
     return giveUp ? 'failed' : 'retrying';
   }
 }

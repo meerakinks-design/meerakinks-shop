@@ -52,11 +52,13 @@ export async function recordTrackEvent(input: TrackBody, context: TrackContext, 
   let isNewVisit = false;
 
   if (!session) {
-    isNewVisitor = true;
-    isNewVisit = true;
-    try {
-      session = await db.visitorSession.create({
-        data: {
+    // `skipDuplicates` = INSERT … ON CONFLICT DO NOTHING : deux premières requêtes simultanées du même navigateur (page vue +
+    // battement, par exemple) ne lèvent plus d'erreur. Avec un `create` + `catch P2002`, Prisma écrivait quand même
+    // « prisma:error … Unique constraint failed on the fields: (visitorKey) » dans les logs Vercel, alors que le cas était géré.
+    // `count` vaut 1 pour la requête qui a créé la ligne, 0 pour l'autre : seule la première ouvre « nouveau visiteur / nouvelle visite ».
+    const created = await db.visitorSession.createMany({
+      data: [
+        {
           visitorKey: input.visitorKey,
           firstSeenAt: now,
           lastSeenAt: now,
@@ -68,16 +70,13 @@ export async function recordTrackEvent(input: TrackBody, context: TrackContext, 
           device: context.device.device,
           browser: context.device.browser,
         },
-        select: { id: true, lastSeenAt: true },
-      });
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      // Deux premières requêtes simultanées du même navigateur : l'autre a créé la ligne.
-      isNewVisitor = false;
-      isNewVisit = false;
-      session = await db.visitorSession.findUnique({ where: { visitorKey: input.visitorKey }, select: { id: true, lastSeenAt: true } });
-      if (!session) return NOT_RECORDED;
-    }
+      ],
+      skipDuplicates: true,
+    });
+    session = await db.visitorSession.findUnique({ where: { visitorKey: input.visitorKey }, select: { id: true, lastSeenAt: true } });
+    if (!session) return NOT_RECORDED;
+    isNewVisitor = created.count === 1;
+    isNewVisit = created.count === 1;
   } else {
     isNewVisit = secondsBetween(session.lastSeenAt, now) > ANALYTICS_SESSION_GAP_MINUTES * 60;
   }

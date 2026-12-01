@@ -39,8 +39,9 @@ export async function sendContactMessage(input: ContactInput, transport?: EmailT
     });
     logInfo('contact.sent', { topic: input.topic, channel: input.replyChannel });
   } catch (error) {
-    // Jamais d'adresse ni de contenu dans le journal : le sujet et le code HTTP suffisent.
-    logError('contact.failed', { topic: input.topic, status: error instanceof EmailSendError ? error.status : null });
+    // Jamais d'adresse ni de contenu dans le journal : le sujet, le code HTTP et la cause classée (sans donnée personnelle) suffisent.
+    const failure = error instanceof EmailSendError ? error : null;
+    logError('contact.failed', { topic: input.topic, status: failure?.status ?? null, code: failure?.code ?? null, reason: failure?.reason ?? 'other' });
     throw new HttpError(503, 'SERVICE_UNAVAILABLE', CONTACT_FORM_UNAVAILABLE_MESSAGE, { retryable: true });
   }
 }

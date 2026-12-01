@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ANALYTICS_ALERT_DAILY_CAP, ANALYTICS_SESSION_GAP_MINUTES } from '@/lib/constants/retention';
 import { parseUserAgent } from '@/lib/analytics/classify';
 import {
@@ -38,6 +38,19 @@ function createFakeDb(options: { notificationEmail?: string | null; alertsToday?
         const row = { id: nextId('s'), durationSeconds: 0, arrivalAlertSentAt: null, ...data };
         sessions.push(row);
         return row;
+      },
+      // Équivalent de INSERT … ON CONFLICT DO NOTHING : ne lève rien, `count` dit combien de lignes ont été créées.
+      createMany: async ({ data, skipDuplicates }: Row) => {
+        let count = 0;
+        for (const item of data as Row[]) {
+          if (sessions.some((row) => row.visitorKey === item.visitorKey)) {
+            if (!skipDuplicates) throw Object.assign(new Error('unique'), { code: 'P2002' });
+            continue;
+          }
+          sessions.push({ id: nextId('s'), durationSeconds: 0, arrivalAlertSentAt: null, ...item });
+          count += 1;
+        }
+        return { count };
       },
       update: async ({ where, data }: Row) => {
         const row = sessions.find((item) => item.id === where.id) as Row;
@@ -123,6 +136,22 @@ describe('première visite', () => {
     await recordTrackEvent({ visitorKey: KEY, type: 'page_view', path: '/' }, context(T0), db);
     const columns = Object.keys(sessions[0] as Row);
     expect(columns.some((name) => /ip|agent|ua$/i.test(name))).toBe(false);
+  });
+
+  it('deux premières requêtes simultanées du même navigateur : une seule visite créée, aucune erreur d’unicité', async () => {
+    const { db, sessions, events } = createFakeDb();
+    const create = vi.spyOn(db.visitorSession, 'create');
+    const [first, second] = await Promise.all([
+      recordTrackEvent({ visitorKey: KEY, type: 'page_view', path: '/' }, context(T0), db),
+      recordTrackEvent({ visitorKey: KEY, type: 'heartbeat', seconds: 15 }, context(T0), db),
+    ]);
+
+    // `create` + `catch P2002` faisait écrire « prisma:error … Unique constraint failed » dans les logs, même gérée.
+    expect(create).not.toHaveBeenCalled();
+    expect(sessions).toHaveLength(1);
+    expect(events.filter((event) => event.type === 'visit_start')).toHaveLength(1);
+    expect([first, second].filter((result) => result.isNewVisitor)).toHaveLength(1);
+    expect([first, second].every((result) => result.recorded)).toBe(true);
   });
 
   it('une page jamais mesurée ne crée rien, pas même une visite', async () => {

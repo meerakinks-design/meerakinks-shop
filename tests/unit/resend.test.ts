@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EmailSendError, createResendTransport, isRetryableStatus, scrubError, senderHint, type OutgoingEmail } from '@/server/integrations/resend';
+import { EmailSendError, classifyFailure, createResendTransport, isRetryableStatus, scrubError, senderHint, type EmailFailureReason, type OutgoingEmail } from '@/server/integrations/resend';
 
 const email = (overrides: Partial<OutgoingEmail> = {}): OutgoingEmail => ({
   from: 'Awa Beauty <commandes@awa.example>',
@@ -152,5 +152,43 @@ describe('senderHint : expéditeur non vérifié (gmail.com…)', () => {
     const fetchMock = vi.fn().mockResolvedValue(reply(403, { name: 'validation_error', message: 'The gmail.com domain is not verified.' }));
     const failure = await failureOf(createResendTransport('re_test_key', fetchMock as unknown as typeof fetch).send(email()));
     expect(failure.message).toContain('EMAIL_FROM');
+  });
+});
+
+describe('classifyFailure : ce que veut dire un 403 de Resend', () => {
+  const cases: [number | null, string | null, string, EmailFailureReason][] = [
+    [403, 'validation_error', 'The gmail.com domain is not verified. Please, add and verify your domain.', 'domain_not_verified'],
+    [403, 'validation_error', 'The meerakinks.com domain is not verified. Please, add and verify your domain on https://resend.com/domains', 'domain_not_verified'],
+    // Le message du mode test parle AUSSI de vérifier un domaine : il doit rester classé « mode test ».
+    [403, 'validation_error', 'You can only send testing emails to your own email address (a@b.c). To send emails to other recipients, please verify a domain at resend.com/domains.', 'testing_recipient_only'],
+    [401, 'validation_error', 'API key is invalid', 'api_key_invalid'],
+    [401, 'missing_api_key', 'Missing API Key', 'api_key_invalid'],
+    [403, 'invalid_api_key', 'API key is invalid', 'api_key_invalid'],
+    [403, 'restricted_api_key', 'API key is not active', 'api_key_restricted'],
+    [401, 'restricted_api_key', 'This API key is restricted to only send emails.', 'api_key_restricted'],
+    [403, 'suspended_api_key', 'This API key is suspended', 'api_key_suspended'],
+    [429, 'rate_limit_exceeded', 'Too many requests', 'rate_limited'],
+    [500, 'application_error', 'Oups', 'other'],
+    [403, 'validation_error', 'Autre refus', 'other'],
+    [null, 'timeout', '', 'timeout'],
+    [null, 'network', '', 'network'],
+  ];
+  it.each(cases)('HTTP %s / %s → %s', (status, code, detail, expected) => {
+    expect(classifyFailure(status, code, detail)).toBe(expected);
+  });
+
+  it('le transport la renseigne sur l’erreur (domaine, clé, réseau)', async () => {
+    const domain = await failureOf(createResendTransport('re_k', vi.fn().mockResolvedValue(reply(403, { name: 'validation_error', message: 'The gmail.com domain is not verified.' })) as unknown as typeof fetch).send(email()));
+    expect(domain.reason).toBe('domain_not_verified');
+    const key = await failureOf(createResendTransport('re_k', vi.fn().mockResolvedValue(reply(401, { name: 'validation_error', message: 'API key is invalid' })) as unknown as typeof fetch).send(email()));
+    expect(key.reason).toBe('api_key_invalid');
+    const network = await failureOf(createResendTransport('re_k', vi.fn().mockRejectedValue(new TypeError('fetch failed')) as unknown as typeof fetch).send(email()));
+    expect(network.reason).toBe('network');
+    const timeout = await failureOf(createResendTransport('re_k', vi.fn().mockRejectedValue(Object.assign(new Error('t'), { name: 'TimeoutError' })) as unknown as typeof fetch).send(email()));
+    expect(timeout.reason).toBe('timeout');
+  });
+
+  it('une erreur construite à la main (4 arguments) reste « other »', () => {
+    expect(new EmailSendError('x', true, 503, 'application_error').reason).toBe('other');
   });
 });

@@ -244,6 +244,22 @@ describe('processOutbox — échecs et reprises', () => {
     expect(settleOf().data.lastError).not.toContain('re_live_SECRET123');
   });
 
+  it('journalise la CAUSE d’un 403 (domaine, clé, mode test), sans adresse ni message brut', async () => {
+    const domain = new EmailSendError('Resend 403 (validation_error) : The gmail.com domain is not verified. vendeuse@example.com', true, 403, 'validation_error', 'domain_not_verified');
+    await processOutbox({ now: clock, transport: failing(domain) });
+    const [event, context] = logError.mock.calls[0] as [string, Record<string, unknown>];
+    expect(event).toBe('email.failed');
+    expect(context).toMatchObject({ type: 'NEW_ORDER_SELLER', status: 403, code: 'validation_error', reason: 'domain_not_verified', retryable: true, abandoned: false });
+    expect(JSON.stringify(context)).not.toContain('vendeuse@example.com');
+    expect(JSON.stringify(context)).not.toContain('gmail.com');
+  });
+
+  it('une erreur qui n’est pas un échec de Resend est journalisée avec la cause « other »', async () => {
+    loadOrderDocument.mockRejectedValue(new Error('connexion perdue'));
+    await processOutbox({ now: clock, transport: transportReturning() });
+    expect(logError.mock.calls[0]![1]).toMatchObject({ status: null, code: null, reason: 'other' });
+  });
+
   it('n’écrit jamais d’adresse email ni de contenu dans le journal', async () => {
     await processOutbox({ now: clock, transport: failing(new EmailSendError('Resend 422 : vendeuse@example.com refusée', false, 422, 'validation_error')) });
     await processOutbox({ now: clock, transport: transportReturning() });
