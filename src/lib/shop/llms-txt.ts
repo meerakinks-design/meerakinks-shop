@@ -1,6 +1,8 @@
 import { ABOUT, BRAND_FACTS } from '@/content/about';
 import { BUNDLES, COMMON, GAMMES, PRODUCTS, type CatalogueBundle, type CatalogueProduct, type GammeKey } from '@/content/catalogue';
-import { DELIVERY_FEES_NOTE, ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, paymentAbidjan } from '@/content/livraison';
+import { AIDE } from '@/content/aide';
+import { DELIVERY_FEE_LABELS, DELIVERY_FEES_FROM_NOTE, ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, deliveryFeeFrom, paymentAbidjan } from '@/content/livraison';
+import { INITIAL_CARE_STOCK, STOCK_LABELS } from '@/lib/shop/stock';
 import { AKATECH_NAME, AKATECH_URL } from '@/lib/constants/credits';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { formatFcfa } from '@/lib/money';
@@ -18,16 +20,22 @@ const FAQ_ANCHOR = '/#faq';
 const COLOR_ORDER: readonly GammeKey[] = ['orange', 'marron', 'jaune'];
 
 export interface LlmsContact {
+  /** Identifiant du moyen de contact (whatsapp, instagram, tiktok, facebook, mail). Absent : classé d'après le libellé. */
+  name?: string;
   label: string;
   href: string;
 }
+
+/** Les réseaux sociaux de la marque : ils vont dans « Réseaux sociaux », le reste (WhatsApp, e-mail) dans « Contact ». */
+const SOCIAL_NAMES: readonly string[] = ['instagram', 'tiktok', 'facebook'];
+const isSocial = (contact: LlmsContact) => SOCIAL_NAMES.includes((contact.name ?? contact.label).trim().toLowerCase());
 
 export interface LlmsTxtInput {
   /** Adresse publique du site (NEXT_PUBLIC_SITE_URL). Absente : les liens restent relatifs. */
   siteUrl?: string | null;
   /** Montant de l'acompte à Abidjan, tel que réglé dans les paramètres. */
   depositAmount: number;
-  /** Moyens de contact déjà exposés par le site (WhatsApp, réseaux, e-mail). */
+  /** Moyens de contact et réseaux déjà exposés par le site (WhatsApp, Instagram, TikTok, Facebook, e-mail). */
   contacts: readonly LlmsContact[];
 }
 
@@ -63,9 +71,12 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     return `- **${color.label}** : ${color.need} — ${names}.`;
   };
 
-  const contactLines = contacts.map((contact) => `- **${contact.label}** : ${contact.href.replace(/^mailto:/i, '')}`);
+  const contactLine = (contact: LlmsContact) => `- **${contact.label}** : ${contact.href.replace(/^mailto:/i, '')}`;
+  const socialLines = contacts.filter(isSocial).map(contactLine);
+  const contactLines = contacts.filter((contact) => !isSocial(contact)).map(contactLine);
   if (!contacts.some((contact) => /^mailto:/i.test(contact.href))) contactLines.push(`- **E-mail** : ${COMMON.contactEmail}`);
-
+  const deliveryServices = AIDE.delivery.services.items.map((item) => (item.startsWith('Un ') ? lowerFirst(item) : item)).join(', ');
+  const feeLine = (zone: 'ABIDJAN' | 'INTERIOR' | 'INTERNATIONAL') => `${DELIVERY_FEE_LABELS[zone]} : ${deliveryFeeFrom(zone).replace(/[\u202f\u00a0]/g, ' ')}`;
   const colorsSummary = COLOR_ORDER.map((key) => `${GAMMES[key].label.toLowerCase()} = ${GAMMES[key].need}`).join(', ');
   const duos = BUNDLES.filter((bundle) => bundle.type === 'duo');
   const range = BUNDLES.filter((bundle) => bundle.type === 'gamme');
@@ -109,20 +120,28 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     `- **Confirmation** : ${ORDER_NOTICE_CONFIRMATION_INTRO.replace(/\s*:$/, '')} ${ORDER_NOTICE_CONFIRMATION_STEPS.join(', ')}.`,
     `- **Paiement à Abidjan** : ${paymentAbidjan(depositAmount).replace(/^À Abidjan : /, '')}`,
     `- **Paiement hors d’Abidjan et à l’international** : ${ORDER_NOTICE_OUTSIDE.replace(/^Pour les commandes provenant de l’intérieur du pays ou de l’étranger : /, '')}`,
-    `- **Frais de livraison** : ${DELIVERY_FEES_NOTE}`,
+    `- **Frais de livraison** : repères « à partir de » — ${feeLine('ABIDJAN')} ; ${feeLine('INTERIOR')} ; ${feeLine('INTERNATIONAL')}. ${DELIVERY_FEES_FROM_NOTE} Ces frais ne sont pas ajoutés au total du panier, qui reste « À confirmer » jusqu’à la confirmation par l’équipe.`,
+    `- **Qui livre** : selon la destination, ${deliveryServices} (voir [Aide](${link(PUBLIC_ROUTES.helpDelivery)})).`,
     `- **Délais** : indicatifs, jamais garantis ; ils sont précisés par l’équipe (voir la [FAQ](${link(FAQ_ANCHOR)})).`,
+    `- **Disponibilité** : le stock est suivi pour chaque soin (${INITIAL_CARE_STOCK} unités au départ) et affiché sur la fiche produit : « ${STOCK_LABELS.high} », « ${STOCK_LABELS.medium} », « ${STOCK_LABELS.low} » ou « ${STOCK_LABELS.out} » (ajout au panier impossible). Un duo ou la gamme complète est disponible tant que chacun de ses soins l’est. Le stock est réservé à l’enregistrement de la commande et remis en rayon si elle est annulée.`,
+    '- **Monnaie** : les prix sont en FCFA. Le site peut afficher une conversion indicative dans une autre monnaie ; le paiement se fait toujours en FCFA.',
     '',
     '## Pages principales',
     '',
     `- [Accueil](${link(PUBLIC_ROUTES.home)}) — la marque, la gamme par couleur, la boutique, la FAQ.`,
     `- [Boutique](${link(PUBLIC_ROUTES.shop)}) — tous les soins, les duos et la gamme complète, avec recherche et tri.`,
     `- [Questions fréquentes](${link(FAQ_ANCHOR)}) — choisir ses soins, commander, payer, livraison, modification d’une commande.`,
+    `- [Aide](${link(PUBLIC_ROUTES.help)}) — le parcours d’une commande, le paiement, les frais et les services de livraison par destination.`,
     `- [À propos](${link(PUBLIC_ROUTES.about)}) — la fondatrice et la biographie de la marque.`,
+    '',
+    '## Réseaux sociaux',
+    '',
+    ...(socialLines.length > 0 ? socialLines : ['- Aucun réseau social n’est renseigné pour le moment : passer par le contact ci-dessous.']),
     '',
     '## Contact',
     '',
     ...contactLines,
-    '- **Zone de livraison** : Abidjan (Côte d’Ivoire) ; les commandes de l’intérieur du pays et de l’étranger sont étudiées par l’équipe avant confirmation.',
+    '- **Zone de livraison** : Abidjan, intérieur de la Côte d’Ivoire, et international (Afrique et Europe) ; l’équipe vérifie la destination avant de confirmer.',
     '',
     '## Optional',
     '',
@@ -135,9 +154,9 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     '',
     `Pour conseiller un soin, partir du besoin : ${colorsSummary}. Chaque couleur a son duo, et la gamme complète réunit les six soins.`,
     '',
-    'Les prix ci-dessus sont ceux du catalogue au moment de la publication de ce fichier, en FCFA ; ils peuvent évoluer, la fiche produit fait foi. Ne rien affirmer sur un soin au-delà de ce qui est écrit sur sa fiche.',
+    'Les prix ci-dessus sont ceux du catalogue au moment de la publication de ce fichier, en FCFA ; ils peuvent évoluer, la fiche produit fait foi, y compris pour la disponibilité. Ne rien affirmer sur un soin au-delà de ce qui est écrit sur sa fiche.',
     '',
-    'La commande se fait sur le site ; l’équipe confirme ensuite par WhatsApp. Ne jamais donner de numéro de paiement : il est communiqué uniquement par l’équipe après confirmation de la commande. Les délais de livraison sont indicatifs.',
+    'La commande se fait sur le site ; l’équipe confirme ensuite par WhatsApp. Ne jamais donner de numéro de paiement : il est communiqué uniquement par l’équipe après confirmation de la commande. Les délais de livraison sont indicatifs, et les frais de livraison donnés « à partir de » sont des repères : le montant définitif est confirmé par l’équipe.',
     '',
     `Écrire la marque « ${COMMON.brand} », avec le tréma.`,
   ];

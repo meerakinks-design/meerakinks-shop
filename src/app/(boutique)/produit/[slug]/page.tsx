@@ -93,7 +93,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
       }
       order={
         purchasable ? (
-          <ProductPurchase product={{ id: product.id, name: product.name, price, salePrice: product.salePrice, stock: product.stock, optionLabel: product.optionLabel, variants: product.variants }} />
+          <ProductPurchase product={{ id: product.id, name: product.name, price, regularPrice: product.price, salePrice: product.salePrice, stock: product.stock, optionLabel: product.optionLabel, variants: product.variants }} />
         ) : (
           <p className="fiche-soon">
             {FICHE.soon} <Link href="/#contact">{FICHE.question}</Link>

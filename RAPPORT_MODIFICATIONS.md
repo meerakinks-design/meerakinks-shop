@@ -1,3 +1,67 @@
+# Rapport des modifications : 30 novembre 2026 (logo du footer animé, fiche produit en deux zones, llms.txt, textes légaux)
+
+Base : `boutique-12.zip`.
+
+## 1er décembre 2026 : fusion boutique-13 + patch « prix barrés / emails », domaine officiel
+- **Fusion** : `boutique-13.zip` + `boutique-13-prix-barres-email.zip` (14 fichiers : 13 modifiés, dont `Price`, `ProductPurchase`, `ShowcaseCard`, `email-templates`, `notifications.service`, `fiche.css`, `showcase.css` et 3 tests, plus la migration `20261130120000_offer_old_prices`). Le patch est appliqué par-dessus boutique-13.
+- **Domaine officiel : `https://meerakinks.com`**. L'ancien `meerakinks.vercel.app` est remplacé dans `.env` (`NEXT_PUBLIC_SITE_URL`) et dans les tests (`env.test.ts`, `shop-seo.test.ts`). Rien d'autre n'était écrit en dur : sitemap, robots, métadonnées et `llms.txt` lisent tous `NEXT_PUBLIC_SITE_URL`. Le lien « AKATech » du pied de page (`akatech.vercel.app`) n'est pas concerné et reste inchangé.
+- **À faire côté Vercel** : ajouter `meerakinks.com` dans Settings > Domains, mettre `NEXT_PUBLIC_SITE_URL=https://meerakinks.com` dans Environment Variables (le `.env` du dépôt n'est pas celui de Vercel), puis redéployer.
+- **Resend** : le domaine étant maintenant à vous, on peut le vérifier dans Resend et utiliser `EMAIL_FROM="Meëra Kinks <commandes@meerakinks.com>"` (voir la section « Resend » ci-dessous).
+
+
+## Prix barrés des offres (landing + fiche) et nouveau design des emails
+- **Landing** : chaque carte d'offre (3 duos + gamme complète) affiche l'**ancien prix barré d'un seul trait**, puis le prix réel en gras, puis « Économie : … » (règle du dossier produit, page 3). Un soin seul n'a toujours qu'un prix. Fichiers : `ShowcaseCard.tsx`, `Price.tsx` (nouveau `Saving`), `showcase.css`.
+- **Fiche produit (slug)** : le prix en tête de fiche barrait déjà l'ancien prix (`FichePrice`). Le bouton « Ajouter au panier » et la barre collée du téléphone affichent maintenant aussi l'**ancien total barré** à côté du total réel (qui suit la quantité). Fichiers : `ProductPurchase.tsx` (nouvelle propriété `regularPrice`), `produit/[slug]/page.tsx`, `fiche.css`. Le serveur continue de facturer `salePrice ?? price` : l'ancien prix n'est jamais utilisé pour facturer.
+- **Base de données** : migration `20261130120000_offer_old_prices`. Pour une offre qui n'a PAS de prix promotionnel (base installée avec une ancienne version du catalogue), le prix actuel devient le prix promotionnel et l'ancien prix du dossier devient le prix normal (10 500 / 12 000 / 12 000 / 34 500). Le prix payé ne change pas ; une offre déjà configurée n'est pas touchée.
+- **Emails** (alerte vendeuse, accusé client, changement de statut, nouvelle visite) : nouvelle mise en page aux couleurs de la charte (bande jaune / orange / marron, pastille de référence, cartes, encadré orange pour l'acompte, étapes numérotées, bouton WhatsApp aux coins « déformés »). Toujours sans image distante, sans script, avec alternative texte ; tout ce que le client saisit reste échappé ; les textes validés (annexe B) sont inchangés. L'alerte vendeuse gagne un bouton **« Ouvrir la commande »** (lien vers le back-office, seulement si `NEXT_PUBLIC_SITE_URL` est renseigné). Fichiers : `email-templates.ts`, `notifications.service.ts`.
+- **Tests** : `showcase.test.tsx` (la carte affiche désormais l'ancien prix barré : l'ancienne règle « pas de prix barré sur une carte » est remplacée), `product-cart-render.test.tsx`, `email-templates.test.ts`.
+- **Pourquoi l'alerte n'arrive pas chez la vendeuse** : voir « Resend » ci-dessous.
+
+### Resend : l'alerte « nouvelle commande » n'arrive pas
+Le code envoie bien l'alerte à l'adresse du réglage **Paramètres > Email qui reçoit les alertes**. Causes possibles, de la plus probable à la moins probable :
+1. **`EMAIL_FROM` en `@gmail.com`** (c'est la valeur du `.env` fourni) : Resend refuse tout expéditeur dont le domaine n'est pas vérifié chez lui (gmail.com, yahoo… sont impossibles). Aucun email ne part, ni vers la vendeuse ni vers les clientes.
+2. **`EMAIL_FROM=onboarding@resend.dev`** (mode test) : Resend n'envoie alors **qu'à l'adresse du compte Resend**. Si le compte a été créé avec une autre adresse que celle de la vendeuse, l'alerte est refusée pour elle.
+3. **Réglage « Email qui reçoit les alertes » différent de l'adresse de la vendeuse** : il est rempli une seule fois au premier seed (avec `ADMIN_EMAIL`) et jamais réécrit ; l'adresse est de plus copiée dans la ligne d'email au moment de la commande.
+4. **`RESEND_API_KEY` / `EMAIL_FROM` absents dans Vercel** (le `.env` local n'est pas celui de Vercel) : les emails restent « En attente d'envoi ».
+**Pour le savoir en 10 secondes** : back-office > Commandes > la commande > bloc « Emails automatiques » : statut + « Dernière erreur » (le message de Resend y est écrit). **Réparer** : vérifier un domaine dans Resend (impossible avec un domaine `vercel.app` ; possible avec `meerakinks.com`), `EMAIL_FROM="Meëra Kinks <commandes@ton-domaine>"` dans Vercel, redéployer, puis « Renvoyer » sur les emails abandonnés. Sans domaine, en attendant : créer le compte Resend avec l'adresse de la vendeuse + `EMAIL_FROM=onboarding@resend.dev` (l'alerte vendeuse part, les accusés aux clientes non). À noter : la reprise automatique ne tourne qu'**une fois par jour** (cron `0 6 * * *`).
+
+**Vérifié** (sans réseau, sans `node_modules`) : rendu des 4 emails en Chromium (390 et 700 px), mêmes garanties que `email-templates.test.ts` (doctype, aucune image distante ni script, textes, échappement, WhatsApp), rendu serveur React des cartes (prix du dossier : 10 500 → 10 000, 12 000 → 11 500 ×2, 34 500 → 32 500) et de la fiche.
+**Non vérifié** : `npm test`, `npm run typecheck`, `next build` et la migration contre une vraie base (à lancer chez toi) ; l'envoi réel par Resend.
+
+## Footer : le logo remplace le filigrane
+- Le texte-filigrane « MEËRA KINKS » du bas du pied de page est remplacé par **le logo en texte (sans la tête aux cheveux crépus)**, un peu plus gros.
+- **Animation au défilement** : le logo part de sa place en haut du footer (à côté des liens réseaux), descend vers la place du filigrane (sous les textes et le mini-jeu), puis **grossit légèrement en fin de défilement**. En remontant, il reprend sa place. Mouvement lissé (interpolation à chaque image, effet « Lenis »).
+- Fichiers : `src/lib/shop/footer-mark.ts` (calcul pur : progression, position, taille), `src/components/shop/FooterMark.tsx` (écoute du défilement, mesures), `Footer.tsx` (deux emplacements « départ » et « arrivée »), `src/styles/ui.css`.
+- Sans JavaScript ou avec « réduire les animations » : le logo reste simplement en bas, sans mouvement. Il ne capte jamais les clics (`pointer-events: none`).
+- **Vérifié** dans un navigateur de test (bureau 1280 px et mobile 390 px) : départ, milieu, fin (échelle ≈ 1,04), retour à la place de départ.
+- ⚠️ **Lenis n'est pas installé** (pas de réseau ici) : le lissage est fait à la main, avec le même rendu. Pour passer à Lenis plus tard, il suffit de remplacer l'écouteur de défilement de `FooterMark.tsx`.
+- ⚠️ Le logo est affiché **avec la police du logo** (le fichier image du logo n'est pas lisible ici). Si tu fournis le PNG « texte seul » (sans la tête), on le met à la place du texte.
+
+## Fiche produit : colonne droite + colonne unique
+- Colonne de droite : étiquette, nom, type, prix, stock, quantité, ajout au panier, repères (contenance, type, bienfaits), points forts, « Paiement et livraison », puis la description.
+- Le reste (mode d'emploi, précautions, ingrédients, contenu des offres, offres liées) passe **en une seule colonne**, avec les mêmes marges que la landing (`.fiche-detail` dans `ProductFiche.tsx` et `fiche.css`).
+
+## llms.txt mis à jour
+- Nouvelle section **« Réseaux sociaux »** (Instagram, TikTok, Facebook) séparée de **« Contact »** (WhatsApp, e-mail). Source : les mêmes liens que le footer.
+- **Frais « à partir de »** (1 000 FCFA Abidjan, 2 500 FCFA intérieur, 6 000 FCFA international Afrique et Europe), **services de livraison** (Licy Express, Yango, Zoliv Express, livreur personnel), **disponibilité** (Disponible / Presque épuisé / Déjà presque épuisé / Produit épuisé, duos et gamme selon leurs soins), **monnaie** (prix en FCFA, conversion indicative), page **Aide** ajoutée. Tout vient des sources du site (`livraison.ts`, `aide.ts`, `stock.ts`).
+- Tests : `tests/unit/llms-txt.test.ts`.
+
+## Textes légaux mis à jour (date : 30 novembre 2026)
+- **Mention « Version provisoire… » retirée** (`PRIVACY_TEXTS_VALIDATED = true`). Conséquence : CGV, CGU, mentions légales et confidentialité sont **désormais indexables** (plus de noindex). `/cookies` reste en noindex. Aucune page légale dans le sitemap. Remettre le drapeau à `false` rétablit bandeau et noindex.
+- **CGV** : nouvelle section « Stock et disponibilité » ; prix en FCFA et conversion indicative ; repères de frais « à partir de » ; services de livraison et lien vers l'Aide ; commande « prise en charge » ; stock remis en rayon à l'annulation. Sections renumérotées 1 à 11.
+- **CGU** : bouton Assistance WhatsApp, formulaire de contact, langue (Google Traduction, le français fait foi) et devise ; retours de clientes (retrait sur demande). Sections 1 à 10.
+- **Mentions légales** : prestataires (Neon, Cloudinary, Resend, Vercel Web Analytics).
+- **Confidentialité** : formulaire de contact (envoyé par e-mail, non enregistré en base), WhatsApp et réseaux, services de livraison, stock, retours de clientes affichés.
+- ⚠️ Ces textes décrivent le site tel qu'il fonctionne ; **ce n'est pas un avis juridique**.
+- Tests adaptés : `legal-pages`, `legal-content`, `cookie-ui` (dont titres de sections qui ne correspondaient plus au texte), `seo-indexation`.
+
+## À faire de ton côté
+- `npm test` et `npm run typecheck` (non lancés ici : pas de `node_modules` ni de réseau).
+- Migration Facebook / stock (boutique-11) : `prisma migrate deploy`.
+- `EMAIL_FROM` ne doit pas être une adresse gmail (domaine vérifié sur Resend).
+
+---
+
 # Rapport des modifications : 30 novembre 2026 (build Vercel, fiche produit : galerie collée à gauche)
 
 Base : `boutique-11.zip`.

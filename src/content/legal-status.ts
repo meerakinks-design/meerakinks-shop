@@ -1,12 +1,10 @@
-// Statut de validation des textes de confidentialité (cahier P-22 et §14.2 : « ceci n'est pas un avis juridique »).
-// Tant que la valeur est `false`, la politique de confidentialité et la page /cookies :
-//   - affichent un bandeau « version provisoire » ;
-//   - ne sont pas indexées (noindex).
-// Passer à `true` UNIQUEMENT après validation par notre équipe ET par un professionnel (landing §21, case « textes
-// de la politique de confidentialité, de la bannière cookies et de la page /cookies validés »).
-export const PRIVACY_TEXTS_VALIDATED = false;
+// Statut de publication des textes légaux (CGV, CGU, mentions légales, confidentialité, cookies).
+// Depuis le 30 novembre 2026 (demande de la cliente) la valeur est `true` : les textes décrivent l'état réel du site, le bandeau
+// « version provisoire » n'est plus affiché et les pages sont indexables (pas de noindex). Remettre `false` rétablit le bandeau ET le noindex.
+// Rappel (cahier §14.2) : ces textes ne sont pas un avis juridique ; un professionnel peut encore les relire.
+export const PRIVACY_TEXTS_VALIDATED = true;
 
 export const PROVISIONAL_NOTICE = 'Version provisoire : ce texte est encore en cours de vérification.';
 
 /** Date de la dernière mise à jour des textes légaux (donnée, jamais écrite à la main dans un texte). */
-export const LEGAL_LAST_UPDATED = '28 novembre 2026';
+export const LEGAL_LAST_UPDATED = '30 novembre 2026';

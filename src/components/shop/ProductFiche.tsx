@@ -45,7 +45,7 @@ interface ProductFicheProps {
  * l'offre, le nom, le sous-titre de l'étiquette, le prix (ancien prix barré d'un seul trait puis prix réel pour une offre), la fiche express,
  * puis le détail — mode d'emploi, précautions, ingrédients pour un soin ; produits réunis et précautions pour une offre.
  * Tout vient des champs que la vendeuse modifie dans l'admin (voir lib/shop/product-sheet.ts) ; une ligne absente n'affiche rien.
- * Sur ordinateur, la galerie est collée à gauche (sticky) pendant que la colonne de droite défile (styles/shop.css, .product-layout).
+ * Sur ordinateur, la galerie est collée à gauche (sticky) pendant que la colonne de droite défile (infos, achat, description) ; le détail est dessous, en une seule colonne (styles/shop.css, .product-layout).
  */
 export function ProductFiche({ product, components = [], offers = [], order, infoFooter, backExtra, children }: ProductFicheProps) {
   const entry = findEntry(product.slug);
@@ -59,7 +59,7 @@ export function ProductFiche({ product, components = [], offers = [], order, inf
         {backExtra}
       </p>
 
-      {/* Ordinateur : la galerie reste collée à gauche, la colonne de droite (infos, achat, puis tout le détail) défile à côté. Téléphone : tout s'empile. */}
+      {/* Ordinateur : la galerie reste collée à gauche, la colonne de droite (infos, achat, fiche express, paiement et livraison, description) défile à côté. Téléphone : tout s'empile. */}
       <div className="product-layout">
         <ProductGallery images={product.images} name={product.name} soldOut={isOutOfStock(product.stock)} />
         <div className="product-column">
@@ -81,10 +81,14 @@ export function ProductFiche({ product, components = [], offers = [], order, inf
               ))}
             </div>
           )}
-
-          {entry && isBundle(entry) ? <BundleSections components={components} sheet={sheet} entry={entry} /> : <ProductSheetSections sheet={sheet} />}
-          <RelatedOffers offers={offers} {...(entry ? { entry } : {})} />
         </div>
+      </div>
+
+      {/* Le reste du détail (mode d'emploi, précautions, ingrédients ; contenu d'une offre ; offres liées) : UNE seule colonne sous la galerie et la colonne de droite,
+          avec les mêmes marges que les sections de la landing (.container). */}
+      <div className="fiche-detail">
+        {entry && isBundle(entry) ? <BundleSections components={components} sheet={sheet} entry={entry} /> : <ProductSheetSections sheet={sheet} />}
+        <RelatedOffers offers={offers} {...(entry ? { entry } : {})} />
       </div>
 
       {children}

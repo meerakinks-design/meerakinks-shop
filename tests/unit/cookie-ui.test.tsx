@@ -123,18 +123,18 @@ describe('pages /cookies et politique de confidentialité', () => {
     const html = renderToStaticMarkup(await cookiesPage.default());
     expect(html).toContain('Gérer mes cookies');
     expect(html).toContain('Votre choix actuel');
-    for (const title of ['Ce qui est mesuré', 'Ce que fait chaque choix', 'Ce qui est enregistré dans votre navigateur', 'Conservation', 'Vos droits']) {
+    for (const title of ['Ce que nous mesurons', 'Ce que fait chaque choix', 'Ce qui est gardé dans votre navigateur', 'Combien de temps ?', 'Vos droits']) {
       expect(html).toContain(title);
     }
   });
 
-  it('politique de confidentialité : texte réel, bandeau « provisoire » et non indexée tant que non validée', async () => {
-    expect(privacyPage.metadata.robots).toEqual({ index: false, follow: true });
+  it('politique de confidentialité : texte réel, sans bandeau « provisoire », indexable', async () => {
+    expect(privacyPage.metadata.robots).toEqual({ index: true, follow: true });
     const html = renderToStaticMarkup(await privacyPage.default());
-    expect(html).toContain('Version provisoire');
+    expect(html).not.toMatch(/Version provisoire|legal-notice/);
     expect(html).toContain('Awa Beauty');
     expect(html).not.toContain('en cours de rédaction');
-    for (const title of ['Qui est responsable de vos données ?', 'Quelles données sont collectées ?', 'Pourquoi ces données ?', 'Qui reçoit vos données ?', 'Combien de temps ?', 'Vos droits']) {
+    for (const title of ['Qui est responsable de vos informations ?', 'Quelles informations collectons-nous ?', 'Pourquoi ces informations ?', 'Qui peut voir vos informations ?', 'Combien de temps gardons-nous vos informations ?', 'Vos droits']) {
       expect(html).toContain(title);
     }
     expect(html).toContain('href="/cookies"');

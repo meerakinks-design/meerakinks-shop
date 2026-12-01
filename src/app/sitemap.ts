@@ -7,7 +7,7 @@ export const revalidate = 3600;
 
 /**
  * Pages à indexer : accueil (le catalogue en fait partie), catégories, produits publiés. Ni le back-office, ni la commande, ni les pages
- * légales provisoires (noindex tant qu'elles ne sont pas validées). Sans adresse de site configurée en production : vide.
+ * légales (indexables depuis le 30 novembre 2026, mais volontairement hors du plan du site : elles ne sont pas des pages à référencer). Sans adresse de site configurée en production : vide.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteBaseUrl();

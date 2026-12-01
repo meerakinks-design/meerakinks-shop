@@ -50,12 +50,13 @@ describe('panier : tout en teinte claire, bouton orange', () => {
 });
 
 describe('pied de page : logo sans plaque claire', () => {
-  it('le logo est posé directement sur le fond marron : ni fond, ni rotation, ni ombre autour de lui', () => {
-    const logo = rule(read('src/styles/ui.css'), '.footer-logo');
-    expect(logo).not.toMatch(/background|transform|box-shadow|padding|border-radius/);
+  it('le logo est posé directement sur le fond marron : ni fond, ni ombre autour de lui', () => {
+    const css = read('src/styles/ui.css');
+    expect(rule(css, '.footer-logo')).not.toMatch(/background|transform|box-shadow|padding|border-radius/);
+    expect(rule(css, '.footer-mark')).not.toMatch(/background|box-shadow|border-radius/);
   });
 
-  it('il utilise la version beige du logo, lisible sur le marron', () => {
-    expect(read('src/components/shop/Footer.tsx')).toContain("cld('/brand/logo-meera-kinks-beige.png'");
+  it('il est écrit en beige, lisible sur le marron', () => {
+    expect(rule(read('src/styles/ui.css'), '.footer-mark')).toContain('color: var(--color-beige)');
   });
 });

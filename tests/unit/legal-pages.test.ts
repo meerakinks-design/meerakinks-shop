@@ -16,9 +16,28 @@ const cgu = cguSections({ storeName: STORE });
 const notice = legalNoticeSections({ storeName: STORE });
 
 describe('CGV, CGU et mentions légales', () => {
-  it('restent provisoires tant qu’un professionnel ne les a pas validées', () => {
-    expect(PRIVACY_TEXTS_VALIDATED).toBe(false);
+  it('sont publiés sans mention « provisoire », avec la date de mise à jour du 30 novembre 2026', () => {
+    expect(PRIVACY_TEXTS_VALIDATED).toBe(true);
     expect(LEGAL_LAST_UPDATED).toMatch(/^\d{1,2} \w+ \d{4}$/);
+    expect(LEGAL_LAST_UPDATED).toBe('30 novembre 2026');
+  });
+
+  it('reflètent le site actuel : stock, frais « à partir de », services de livraison, devise, langue, assistance, retours de clientes', () => {
+    const sale = flatten(cgv);
+    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'à partir de 1 000', 'à partir de 2 500', 'à partir de 6 000', 'Afrique et Europe', 'Licy Express', 'Yango', 'Zoliv Express', 'un livreur personnel', 'toujours en FCFA', 'prise en charge']) {
+      expect(sale.replace(/[\u202f\u00a0]/g, ' '), expected).toContain(expected);
+    }
+    expect(cgv.find((section) => section.id === 'livraison')?.link?.href).toBe('/aide#organisation-des-livraisons');
+    const use = flatten(cgu);
+    for (const expected of ['Assistance', 'Google Traduction', 'Le texte français fait foi', 'devise', 'retours de clientes', 'retirons']) expect(use).toContain(expected);
+    expect(flatten(notice)).toMatch(/Neon.*Cloudinary.*Resend/s);
+  });
+
+  it('les sections des CGV et des CGU sont numérotées sans trou', () => {
+    for (const sections of [cgv, cgu]) {
+      const numbers = sections.map((section) => Number.parseInt(section.title, 10));
+      expect(numbers).toEqual(numbers.map((_, index) => index + 1));
+    }
   });
 
   it('ne contiennent aucun crochet ni marqueur à compléter, et vouvoient', () => {
@@ -126,6 +145,12 @@ describe('politique de confidentialité mise à jour', () => {
   it('indique l’autorité ivoirienne et l’identité du responsable', () => {
     expect(base).toContain('infos-apdp@artci.ci');
     expect(privacySections({ homeAnalytics: false }).find((section) => section.id === 'responsable')?.showIdentity).toBe(true);
+  });
+
+  it('décrit le formulaire de contact, l’assistance WhatsApp, les services de livraison et les retours publiés', () => {
+    for (const text of [home, base]) {
+      for (const expected of ['formulaire de contact', 'pas enregistré dans la base du site', 'Assistance', 'Licy Express', 'Zoliv Express', 'retours de clientes']) expect(text, expected).toContain(expected);
+    }
   });
 
   it('couvre les rubriques exigées : fondement, destinataires, transferts, durées, sécurité, droits, mises à jour', () => {

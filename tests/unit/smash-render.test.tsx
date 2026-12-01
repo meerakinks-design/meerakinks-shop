@@ -73,12 +73,15 @@ describe('footer', () => {
     expect(html.indexOf('footer-col-nav')).toBeLessThan(html.indexOf('footer-col-info'));
     // Partie 2 : le jeu, entre le haut du pied de page et le filigrane.
     expect(html.indexOf('footer-col-info')).toBeLessThan(html.indexOf('footer-game'));
-    expect(html.indexOf('footer-game')).toBeLessThan(html.indexOf('footer-watermark'));
-    // Partie 3 : le nom de la marque est ÉCRIT (aucun logo en filigrane), décoratif ; le crédit est un lien.
-    expect(html).toMatch(/<p class="footer-watermark" aria-hidden="true">MEËRA KINKS<\/p>/);
-    // un seul logo, en haut à gauche, jamais en filigrane : la variante BEIGE, posée directement sur le fond marron (plus de plaque claire derrière)
-    expect(html.match(/logo-meera-kinks/g)).toHaveLength(1);
-    expect(html).toContain('logo-meera-kinks-beige.png');
+    expect(html.indexOf('footer-game')).toBeLessThan(html.indexOf('footer-mark-to'));
+    // Partie 3 : le logo (le nom de la marque, sans la tête) est UN seul élément décoratif, rendu à l'emplacement d'arrivée sous le jeu ; le crédit est un lien.
+    expect(html).toMatch(/<p class="footer-mark" aria-hidden="true">MEËRA KINKS<\/p>/);
+    expect(html.match(/footer-mark"/g)).toHaveLength(1);
+    // L'emplacement d'origine (en haut, avec les réseaux) existe : le logo en part en défilant. Plus de logo en image ni de filigrane.
+    expect(html).toContain('data-mark-slot="from"');
+    expect(html).toContain('data-mark-slot="to"');
+    expect(html).not.toContain('logo-meera-kinks');
+    expect(html).not.toContain('footer-watermark');
     expect(text).toContain('Créé par');
     expect(html).toContain('href="https://akatech.vercel.app/"');
     expect(html).toContain('credit-reveal');

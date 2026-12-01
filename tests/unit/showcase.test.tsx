@@ -66,18 +66,23 @@ describe('vitrine : la boutique en trois groupes (lue en base)', () => {
     expect(count(html, /class="showcase-add-btn"/g)).toBe(10);
   });
 
-  it('affiche le PRIX réel sous le sous-titre, à la place de la contenance : prix du soin, prix promotionnel d’une offre, jamais de poids', () => {
+  it('affiche le PRIX réel sous le sous-titre, à la place de la contenance : prix du soin ; pour une offre, l’ancien prix barré puis le prix réel et l’économie ; jamais de poids', () => {
     const lines = [...html.matchAll(/class="showcase-size showcase-price">(.*?)<\/a>/g)].map((match) => match[1]!.replace(/<[^>]+>/g, '').trim());
     expect(lines).toHaveLength(10);
     for (const line of lines) {
       expect(line).toMatch(/FCFA/);
       expect(line).not.toMatch(/\d\s?(ml|g)\b/i);
     }
-    for (const slug of ['fluffy-kinks', 'slik', 'velvet', 'duo-jaune', COMPLETE_RANGE_SLUG]) {
+    // Un soin seul : un seul prix, rien de barré.
+    for (const slug of ['fluffy-kinks', 'slik', 'velvet']) expect(lines).toContain(formatFcfa(seedRow(slug).price));
+    // Une offre (3 duos + la gamme complète) : ancien prix (somme des soins), prix réel, économie, dans cet ordre.
+    for (const slug of ['duo-jaune', 'duo-orange', 'duo-marron', COMPLETE_RANGE_SLUG]) {
       const row = seedRow(slug);
-      expect(lines).toContain(formatFcfa(row.salePrice ?? row.price));
+      const sale = row.salePrice!;
+      expect(lines).toContain(`${formatFcfa(row.price)} ${formatFcfa(sale)}Économie : ${formatFcfa(row.price - sale)}`);
     }
-    expect(html).not.toMatch(/<s[ >]/); // pas d'ancien prix barré sur une carte : il est sur la fiche
+    expect(count(html, /<s /g)).toBe(4);
+    expect(html).toContain('aria-label="Ancien prix ' + formatFcfa(seedRow('duo-jaune').price) + '"');
   });
 
   it('ne met aucun bouton à l’intérieur du lien de la carte (un bouton dans un lien est invalide)', () => {

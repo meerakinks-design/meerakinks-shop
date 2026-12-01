@@ -1,6 +1,7 @@
 import type { EmailType, Prisma } from '@prisma/client';
 import { formatAbidjanDateTime, sourceLabel } from '@/lib/analytics/classify';
 import { STORE_SETTINGS_ID } from '@/lib/constants/store';
+import { getServerEnv } from '@/lib/env';
 import { prisma } from '@/server/db';
 import { createResendTransport, getEmailConfig, EmailSendError, scrubError, type EmailConfig, type EmailTransport, type OutgoingEmail } from '@/server/integrations/resend';
 import { renderReceiptPdf } from '@/server/integrations/pdf';
@@ -73,6 +74,12 @@ interface ComposedEmail extends EmailContent {
   attachments?: OutgoingEmail['attachments'];
 }
 
+/** Adresse de la commande dans le back-office, pour le bouton « Ouvrir la commande » de l'alerte ; null sans NEXT_PUBLIC_SITE_URL (pas de bouton). */
+function adminOrderUrl(orderId: string): string | null {
+  const site = getServerEnv().NEXT_PUBLIC_SITE_URL;
+  return site ? new URL(`/admin/commandes/${encodeURIComponent(orderId)}`, site).toString() : null;
+}
+
 /** Construit l'email d'une ligne. Le reçu PDF n'est joint qu'à l'alerte de la vendeuse. */
 async function composeEmail(row: DueRow): Promise<ComposedEmail> {
   if (row.type === 'NEW_VISITOR') {
@@ -116,7 +123,7 @@ async function composeEmail(row: DueRow): Promise<ComposedEmail> {
     case 'NEW_ORDER_SELLER': {
       const pdf = await renderReceiptPdf({ number: order.receipt.number, reference: order.reference, receipt, payments: order.payments });
       return {
-        ...buildSellerNewOrderEmail({ reference: order.reference, receipt, customerNote: order.customerNote, storeName }),
+        ...buildSellerNewOrderEmail({ reference: order.reference, receipt, customerNote: order.customerNote, storeName, adminUrl: adminOrderUrl(order.id) }),
         ...(receipt.customer.email ? { replyTo: receipt.customer.email } : {}),
         attachments: [{ filename: `${order.receipt.number}.pdf`, content: Buffer.from(pdf).toString('base64') }],
       };

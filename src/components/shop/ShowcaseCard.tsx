@@ -5,8 +5,8 @@ import { SHOWCASE, SHOWCASE_CART } from '@/content/vitrine';
 import { cloudinaryResponsive } from '@/lib/cloudinary-url';
 import { productPath } from '@/lib/constants/routes';
 import type { ShowcaseCardData } from '@/lib/shop/catalogue';
-import { effectivePrice, isOutOfStock } from '@/lib/shop/product-display';
-import { Price } from './Price';
+import { effectivePrice, hasPromotion, isOutOfStock, savingAmount } from '@/lib/shop/product-display';
+import { OldPrice, Price, Saving } from './Price';
 import { SoldOutMark } from './StockNotice';
 import { ShowcaseAdd } from './ShowcaseAdd';
 
@@ -59,8 +59,15 @@ export function ShowcaseCard({ card, slot, priority = false }: ShowcaseCardProps
           <h4 className="showcase-name">{card.name}</h4>
           {card.kind && <span className="showcase-kind">{card.kind}</span>}
           <span className="showcase-size showcase-price">
-            {card.gamme ? <GammeDot gamme={card.gamme} /> : <span className="dot" aria-hidden="true" />} <Price amount={effectivePrice(card)} />
+            {card.gamme ? <GammeDot gamme={card.gamme} /> : <span className="dot" aria-hidden="true" />}
+            {/* Offre (duo, gamme complète) : ancien prix barré d'un seul trait, puis le prix réel mis en évidence (règle du dossier produit). */}
+            {hasPromotion(card) && <OldPrice amount={card.price} />} <strong className="showcase-price-now"><Price amount={effectivePrice(card)} /></strong>
           </span>
+          {hasPromotion(card) && (
+            <span className="showcase-saving">
+              <Saving amount={savingAmount(card)} />
+            </span>
+          )}
         </Link>
         {SHOWCASE_CART && <ShowcaseAdd product={card} />}
       </div>

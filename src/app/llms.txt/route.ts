@@ -12,7 +12,7 @@ export async function GET() {
   const body = buildLlmsTxt({
     siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
     depositAmount: settings.depositAmount,
-    contacts: buildContactLinks(settings).map(({ label, href }) => ({ label, href })),
+    contacts: buildContactLinks(settings).map(({ name, label, href }) => ({ name, label, href })),
   });
   return new Response(body, {
     headers: {

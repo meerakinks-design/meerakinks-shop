@@ -12,8 +12,8 @@ const flatten = (sections: LegalSection[]) =>
 describe('textes de confidentialité', () => {
   const variants = [false, true].map((homeAnalytics) => ({ homeAnalytics, cookies: flatten(cookiesSections({ homeAnalytics })), privacy: flatten(privacySections({ homeAnalytics })) }));
 
-  it('restent provisoires : la validation par un professionnel n’est pas faite', () => {
-    expect(PRIVACY_TEXTS_VALIDATED).toBe(false);
+  it('sont publiés sans mention « provisoire » (30 novembre 2026)', () => {
+    expect(PRIVACY_TEXTS_VALIDATED).toBe(true);
   });
 
   it('ne contiennent aucun crochet ni marqueur à compléter (jamais de contenu inventé)', () => {

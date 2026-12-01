@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { cld } from '@/lib/cloudinary-static';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { hasContactSection } from '@/lib/shop/contact';
 import { buildContactLinks, contactLinkTarget, type ContactLink } from '@/lib/shop/socials';
 import type { PublicSettings } from '@/server/services/catalog.queries';
 import { FooterCredit } from './FooterCredit';
+import { FooterMark } from './FooterMark';
 import { SmashGame } from './SmashGame';
 import { SocialIcon } from './SocialIcons';
 
@@ -12,9 +12,11 @@ const SIGNATURE = 'Embrassez vos kinks !';
 
 /**
  * Pied de page en trois parties (référence Skarlett) :
- *  1. en haut : logo (version beige, posée directement sur le fond marron), signature et contact (icônes) à gauche · navigation au milieu · informations (légal, crédits, à propos) à droite ;
+ *  1. en haut : emplacement du logo, signature et contact (icônes) à gauche · navigation au milieu · informations (légal, crédits, à propos) à droite ;
  *  2. au milieu : le mini-jeu, sur toute la largeur du pied de page (carré sur téléphone) ;
- *  3. en bas : le nom de la marque écrit en grand (filigrane en texte, pas de logo) et le crédit « Créé par AKATech Studio ».
+ *  3. en bas : emplacement d'arrivée du logo (à la place de l'ancien filigrane) et le crédit « Créé par AKATech Studio ».
+ * Le logo (le nom de la marque, sans la tête aux cheveux crépus) est UN seul élément (FooterMark) : il part de l'emplacement du haut, descend avec le
+ * défilement jusqu'à celui du bas, puis grossit un peu à la fin ; en remontant il reprend sa place. Sans JavaScript, il reste en bas.
  * Une icône n'apparaît que si son lien est configuré : aucun lien fabriqué.
  */
 export function Footer({ settings, showCollections, accents = [] }: { settings: PublicSettings; showCollections: boolean; accents?: readonly string[] }) {
@@ -29,8 +31,7 @@ export function Footer({ settings, showCollections, accents = [] }: { settings: 
       <div className="container footer-top">
         <section className="footer-brand" aria-label={storeName}>
           <Link href={PUBLIC_ROUTES.home} className="footer-logo" aria-label={`${storeName} — accueil`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cld('/brand/logo-meera-kinks-beige.png', { width: 600 })} alt={storeName} width={600} height={234} loading="lazy" />
+            <span className="footer-mark-slot footer-mark-from" data-mark-slot="from" aria-hidden="true" />
           </Link>
           <p className="footer-signature">{SIGNATURE}</p>
           {icons.length > 0 && (
@@ -81,9 +82,9 @@ export function Footer({ settings, showCollections, accents = [] }: { settings: 
 
       {/* Partie 3 */}
       <div className="footer-bottom">
-        <p className="footer-watermark" aria-hidden="true">
-          MEËRA KINKS
-        </p>
+        <div className="footer-mark-slot footer-mark-to" data-mark-slot="to">
+          <FooterMark>MEËRA KINKS</FooterMark>
+        </div>
         <div className="container footer-credit-row">
           <p>
             © {new Date().getFullYear()} {storeName}. Tous droits réservés.

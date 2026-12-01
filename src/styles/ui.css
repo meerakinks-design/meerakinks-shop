@@ -260,16 +260,16 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
   .uniform-grid > li, .shop-grid > li { position: sticky; top: 5rem; }
 }
 
-/* ---------- Pied de page (Skarlett) : 1 haut · 2 jeu pleine largeur · 3 filigrane en texte et crédit ---------- */
-.site-footer { margin-top: var(--space-8); padding: 0; overflow: hidden; background: var(--color-brown); color: var(--color-beige); }
+/* ---------- Pied de page (Skarlett) : 1 haut · 2 jeu pleine largeur · 3 arrivée du logo et crédit ---------- */
+.site-footer { position: relative; margin-top: var(--space-8); padding: 0; overflow: hidden; background: var(--color-brown); color: var(--color-beige); }
 .site-footer a { color: inherit; }
 
 /* Partie 1 : logo, signature, contact · navigation · informations */
 .footer-top { display: grid; gap: 2rem; padding-block: var(--space-8) var(--space-6); }
 .footer-brand { display: grid; justify-items: start; align-content: start; gap: var(--space-4); }
-/* Logo posé directement sur le fond marron, sans plaque ni teinte claire derrière : on utilise sa version beige (comme l'espace d'administration), car le logo orange et marron s'y fondrait. */
-.footer-logo { display: block; width: min(100%, 14.5rem); }
-.footer-logo img { display: block; width: 100%; height: auto; }
+/* Emplacement d'origine du logo (le logo lui-même est FooterMark, il en sort en défilant) : pas de plaque ni d'ombre derrière. */
+.footer-logo { display: block; width: min(100%, 16rem); }
+.footer-mark-slot { display: block; }
 .footer-signature { margin: 0; font-family: var(--font-brand); font-size: 2.25rem; line-height: 1; color: var(--color-peach); }
 .footer-icons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .footer-icons a { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1.5px solid color-mix(in srgb, var(--color-beige) 55%, transparent); border-radius: 50%; color: var(--color-beige); }
@@ -284,9 +284,12 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 /* Partie 2 : le jeu occupe toute la largeur du pied de page (son style : smash.css) */
 .footer-game { padding-block: var(--space-4) var(--space-8); }
 
-/* Partie 3 : nom de la marque en grand (texte, jamais un logo) puis copyright et crédit */
+/* Partie 3 : emplacement d'arrivée du logo, puis copyright et crédit */
 .footer-bottom { position: relative; }
-.footer-watermark { margin: 0; overflow: hidden; color: var(--color-peach); opacity: 0.4; font-family: var(--font-logo); font-size: clamp(2.2rem, 14.5vw, 11.5rem); font-weight: 400; font-synthesis: none; letter-spacing: 0; line-height: 1.02; text-align: center; white-space: nowrap; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); user-select: none; pointer-events: none; }
+/* Le logo : le nom de la marque dans la police du logo, en beige. Il est rendu ici (arrivée) ; avec JavaScript il en sort pour partir de sa place d'origine
+   (data-travel) et suit le défilement (src/components/shop/FooterMark.tsx). Il ne bloque jamais un clic : le jeu et les liens restent utilisables dessous. */
+.footer-mark { --mark-size: clamp(3rem, 15vw, 13rem); display: block; width: max-content; margin: 0 auto; color: var(--color-beige); font-family: var(--font-logo); font-size: var(--mark-size); font-weight: 400; font-synthesis: none; letter-spacing: 0; line-height: 1.02; white-space: nowrap; user-select: none; pointer-events: none; }
+.site-footer[data-travel='on'] .footer-mark { position: absolute; left: 0; top: 0; z-index: 3; margin: 0; transform-origin: 0 0; will-change: transform; }
 .footer-credit-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1.5rem; padding-block: var(--space-3) var(--space-6); border-top: 1px solid rgb(255 255 255 / 0.18); font-size: 0.875rem; }
 .footer-credit-row p { margin: 0; }
 

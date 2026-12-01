@@ -18,7 +18,7 @@ const receipt = (overrides: Partial<Parameters<typeof buildReceiptData>[0]> = {}
     ...overrides,
   });
 
-const seller = (data = receipt(), customerNote: string | null = null) => buildSellerNewOrderEmail({ reference: 'CMD-7K3M9QXP', receipt: data, customerNote, storeName: 'Awa Beauty' });
+const seller = (data = receipt(), customerNote: string | null = null, adminUrl: string | null = null) => buildSellerNewOrderEmail({ reference: 'CMD-7K3M9QXP', receipt: data, customerNote, storeName: 'Awa Beauty', adminUrl });
 const customer = (data = receipt()) => buildCustomerReceivedEmail({ reference: 'CMD-7K3M9QXP', receipt: data, storeName: 'Awa Beauty' });
 
 describe('outils', () => {
@@ -156,6 +156,38 @@ describe('forme des emails', () => {
       expect(email.text.length).toBeGreaterThan(50);
       expect(email.text).not.toContain('<');
     }
+  });
+});
+
+describe('mise en page aux couleurs de la marque', () => {
+  it('reprend la charte (orange, beige, marron) et le code couleur jaune / orange / marron du dossier produit', () => {
+    const { html } = seller();
+    for (const color of ['#F47C26', '#F8EEDC', '#7F3F20', '#FF9500']) expect(html).toContain(color);
+  });
+
+  it('la référence est une pastille et le texte d’aperçu résume la commande (client, lieu, total)', () => {
+    const { html } = seller();
+    expect(html).toContain('border-radius:999px');
+    expect(html).toContain('Awa Koné · Cocody (Abidjan) · total à confirmer');
+  });
+
+  it('les étapes de la vendeuse et de la cliente sont numérotées (c’est un ordre à suivre)', () => {
+    for (const { html } of [seller(), customer()]) {
+      expect(html).toContain('line-height:24px;text-align:center">1</span>');
+      expect(html).toContain('line-height:24px;text-align:center">4</span>');
+      expect(html).toContain('Vérifier les informations fournies');
+    }
+  });
+
+  it('le bouton « Ouvrir la commande » n’existe que si l’adresse du back-office est connue, et elle est échappée', () => {
+    expect(seller().html).not.toContain('Ouvrir la commande');
+    const withLink = seller(receipt(), null, 'https://boutique.example/admin/commandes/abc?x="1"').html;
+    expect(withLink).toContain('Ouvrir la commande');
+    expect(withLink).toContain('href="https://boutique.example/admin/commandes/abc?x=&quot;1&quot;"');
+  });
+
+  it('le bouton WhatsApp est une cellule colorée (s’affiche aussi sous Outlook), pas un simple lien', () => {
+    expect(seller().html).toMatch(/<td bgcolor="#F47C26"[^>]*><a href="https:\/\/wa\.me\/2250700000000"/);
   });
 });
 

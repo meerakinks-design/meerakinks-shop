@@ -1,6 +1,7 @@
 'use client';
 
 import { cartCurrencyNote, checkoutCurrencyNote } from '@/content/devises';
+import { FICHE } from '@/content/fiche-produit';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { formatFcfa } from '@/lib/money';
 import { useCurrency } from './CurrencyProvider';
@@ -14,6 +15,11 @@ export function Price({ amount }: { amount: number }) {
 export function OldPrice({ amount }: { amount: number }) {
   const text = useCurrency().format(amount);
   return <s aria-label={`Ancien prix ${text}`}>{text}</s>;
+}
+
+/** « Économie : 500 FCFA » (texte seul), dans la devise choisie : sous le prix d'une offre. */
+export function Saving({ amount }: { amount: number }) {
+  return <>{FICHE.saving(useCurrency().format(amount))}</>;
 }
 
 /**

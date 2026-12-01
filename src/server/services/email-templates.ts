@@ -18,10 +18,20 @@ export interface EmailContent {
   text: string;
 }
 
-const INK = '#231f1c';
-const MUTED = '#6b625b';
-const RULE = '#e6dfd6';
-const BG = '#faf7f2';
+// Palette de la charte Meëra Kinks (src/styles/tokens.css) : orange de marque, beige crème, marron chocolat. Les emails n'ont ni image
+// distante ni police web (bloquées par beaucoup de messageries) : tout passe par des tableaux et des styles en ligne.
+const INK = '#4A2210'; // marron profond : texte courant (contraste élevé sur blanc et sur beige)
+const BROWN = '#7F3F20';
+const ORANGE = '#F47C26';
+const GOLD = '#FF9500';
+const BEIGE = '#F8EEDC';
+const SURFACE = '#FFF9F0';
+const BORDER = '#E8C8AD';
+const MUTED = '#96664D';
+const TINT = '#FDE7D3';
+const FONT = "Poppins,'Segoe UI',Helvetica,Arial,sans-serif";
+/** Coins inégaux des boutons du site (« forme déformée » de la charte), en valeurs fixes pour les messageries. */
+const BLOB = '30px 22px 34px 24px';
 
 export const escapeHtml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -47,27 +57,99 @@ function noticeFor(receipt: ReceiptData): string {
 }
 
 // ---------------------------------------------------------------------------
-// Briques HTML
+// Briques HTML (tableaux + styles en ligne : seul moyen fiable d'obtenir le même rendu partout, Gmail et Outlook compris)
 // ---------------------------------------------------------------------------
 
-const heading = (text: string) => `<p style="margin:22px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:${MUTED};font-weight:700">${escapeHtml(text)}</p>`;
-const paragraph = (html: string) => `<p style="margin:0 0 8px;font-size:15px;line-height:1.5;color:${INK}">${html}</p>`;
+const ROW_PAD = '0 24px 12px';
+
+/** Ligne libre (hors carte) : salutation, phrase d'introduction. */
+const intro = (html: string) => `<tr><td style="padding:0 24px 14px;font-family:${FONT};font-size:15px;line-height:1.55;color:${INK}">${html}</td></tr>`;
+
+const paragraph = (html: string) => `<p style="margin:0 0 8px;font-size:15px;line-height:1.55;color:${INK}">${html}</p>`;
+const muted = (html: string) => `<span style="color:${MUTED}">${html}</span>`;
+
+/** Carte blanche à bordure beige-orangé : un bloc d'information (client, livraison, articles…). */
+const card = (title: string | null, inner: string) =>
+  `<tr><td style="padding:${ROW_PAD}"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="background:#ffffff;border:1px solid ${BORDER};border-radius:14px"><tr><td style="padding:16px 18px 10px;font-family:${FONT};color:${INK}">${
+    title ? `<p style="margin:0 0 8px;font-size:13px;font-weight:700;color:${BROWN}">${escapeHtml(title)}</p>` : ''
+  }${inner}</td></tr></table></td></tr>`;
+
+/** Encadré teinté orange : ce qu'il faut absolument voir (acompte à régler, modalité de paiement). */
+const callout = (html: string) =>
+  `<tr><td style="padding:${ROW_PAD}"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="${TINT}" style="background:${TINT};border-radius:14px"><tr><td style="padding:14px 18px;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK}">${html}</td></tr></table></td></tr>`;
+
+/** Bouton « bulletproof » (un lien dans une cellule colorée) : s'affiche aussi sous Outlook. */
+const button = (label: string, href: string) =>
+  `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:10px 0 6px"><tr><td bgcolor="${ORANGE}" style="background:${ORANGE};border-radius:${BLOB}"><a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 24px;font-family:${FONT};font-size:15px;font-weight:700;color:${INK};text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`;
+
+/** Pastille de référence de commande. */
+const referencePill = (reference: string) =>
+  `<span style="display:inline-block;padding:4px 14px;border-radius:999px;background:${ORANGE};color:${INK};font-family:${FONT};font-size:13px;font-weight:700;letter-spacing:.04em">${escapeHtml(reference)}</span>`;
+
+/** Étapes numérotées : le numéro a un sens (c'est un ordre à suivre). */
+function stepList(steps: readonly string[]): string {
+  const rows = steps
+    .map(
+      (step, index) =>
+        `<tr><td width="34" valign="top" style="padding:0 0 8px"><span style="display:inline-block;width:24px;height:24px;border-radius:12px;background:${BROWN};color:#ffffff;font-family:${FONT};font-size:12px;font-weight:700;line-height:24px;text-align:center">${index + 1}</span></td><td valign="top" style="padding:2px 0 8px;font-family:${FONT};font-size:14px;line-height:1.45;color:${INK}">${escapeHtml(step.charAt(0).toUpperCase() + step.slice(1))}</td></tr>`,
+    )
+    .join('');
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${rows}</table>`;
+}
+
+/** Lignes « libellé / valeur » (alerte de visite). */
+function keyValueRows(rows: readonly [string, string][]): string {
+  const html = rows
+    .map(
+      ([label, value], index) =>
+        `<tr><td valign="top" style="padding:8px 12px 8px 0;${index > 0 ? `border-top:1px dashed ${BORDER};` : ''}font-family:${FONT};font-size:13px;color:${MUTED};white-space:nowrap">${escapeHtml(label)}</td><td valign="top" style="padding:8px 0;${index > 0 ? `border-top:1px dashed ${BORDER};` : ''}font-family:${FONT};font-size:14px;color:${INK}">${escapeHtml(value)}</td></tr>`,
+    )
+    .join('');
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${html}</table>`;
+}
 
 function linesTable(receipt: ReceiptData): string {
   const rows = receipt.lines
     .map(
       (line) =>
-        `<tr><td style="padding:6px 0;border-bottom:1px solid ${RULE};font-size:14px;color:${INK}">${escapeHtml(line.name)}<br><span style="color:${MUTED};font-size:12px">${line.quantity} × ${escapeHtml(formatFcfa(line.unitPrice))}</span></td><td style="padding:6px 0;border-bottom:1px solid ${RULE};font-size:14px;text-align:right;white-space:nowrap;color:${INK}">${escapeHtml(formatFcfa(line.lineTotal))}</td></tr>`,
+        `<tr><td style="padding:9px 12px 9px 0;border-bottom:1px dashed ${BORDER};font-family:${FONT};font-size:14px;line-height:1.35;color:${INK}"><strong>${escapeHtml(line.name)}</strong><br><span style="color:${MUTED};font-size:12px">${line.quantity} × ${escapeHtml(formatFcfa(line.unitPrice))}</span></td><td valign="top" style="padding:9px 0;border-bottom:1px dashed ${BORDER};font-family:${FONT};font-size:14px;font-weight:700;text-align:right;white-space:nowrap;color:${INK}">${escapeHtml(formatFcfa(line.lineTotal))}</td></tr>`,
     )
     .join('');
   const total = (label: string, value: string, strong = false) =>
-    `<tr><td style="padding:4px 0;font-size:14px;color:${strong ? INK : MUTED};${strong ? 'font-weight:700;' : ''}">${escapeHtml(label)}</td><td style="padding:4px 0;font-size:14px;text-align:right;color:${INK};${strong ? 'font-weight:700;' : ''}">${escapeHtml(value)}</td></tr>`;
+    `<tr><td style="padding:${strong ? '10px' : '4px'} 0 4px;font-family:${FONT};font-size:${strong ? '16px' : '14px'};color:${strong ? INK : MUTED};${strong ? 'font-weight:800;' : ''}">${escapeHtml(label)}</td><td style="padding:${strong ? '10px' : '4px'} 0 4px;font-family:${FONT};font-size:${strong ? '18px' : '14px'};text-align:right;color:${strong ? BROWN : INK};${strong ? 'font-weight:800;' : ''}">${escapeHtml(value)}</td></tr>`;
   const { amounts } = receipt;
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">${rows}${total('Sous-total', money(amounts.subtotal))}${total('Frais de livraison', money(amounts.deliveryFee))}${total('Total', money(amounts.total), true)}</table>`;
 }
 
-function layout(input: { title: string; body: string; storeName: string }): string {
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(input.title)}</title></head><body style="margin:0;padding:0;background:${BG}"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${BG}"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid ${RULE};border-radius:12px"><tr><td style="padding:24px;font-family:Arial,Helvetica,sans-serif;color:${INK}"><p style="margin:0 0 16px;font-size:18px;font-weight:700">${escapeHtml(input.storeName)}</p>${input.body}</td></tr></table></td></tr></table></body></html>`;
+interface LayoutInput {
+  /** Titre du document (onglet, aperçu). */
+  title: string;
+  /** Texte d'aperçu affiché par la messagerie à côté de l'objet (invisible dans l'email). */
+  preheader: string;
+  /** Grand titre de l'email. */
+  heading: string;
+  /** Pastille sous le titre (référence de commande). */
+  badgeHtml?: string;
+  /** Lignes <tr> du corps (briques ci-dessus). */
+  body: string;
+  storeName: string;
+}
+
+function layout(input: LayoutInput): string {
+  const band = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td width="34%" height="6" bgcolor="${GOLD}" style="background:${GOLD};height:6px;font-size:6px;line-height:6px">&nbsp;</td><td width="33%" height="6" bgcolor="${ORANGE}" style="background:${ORANGE};height:6px;font-size:6px;line-height:6px">&nbsp;</td><td width="33%" height="6" bgcolor="${BROWN}" style="background:${BROWN};height:6px;font-size:6px;line-height:6px">&nbsp;</td></tr></table>`;
+  const hidden = 'display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all';
+  return (
+    `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${escapeHtml(input.title)}</title></head>` +
+    `<body style="margin:0;padding:0;background:${BEIGE}" bgcolor="${BEIGE}"><div style="${hidden}">${escapeHtml(input.preheader)}</div>` +
+    `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="${BEIGE}" style="background:${BEIGE}"><tr><td align="center" style="padding:24px 12px">` +
+    `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="${SURFACE}" style="max-width:600px;background:${SURFACE};border:1px solid ${BORDER};border-radius:18px;overflow:hidden">` +
+    `<tr><td>${band}</td></tr>` +
+    `<tr><td style="padding:20px 24px 4px;font-family:${FONT};font-size:15px;font-weight:800;letter-spacing:.14em;color:${BROWN}">${escapeHtml(input.storeName)}</td></tr>` +
+    `<tr><td style="padding:14px 24px 16px;font-family:${FONT}"><h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;font-weight:800;color:${INK}">${escapeHtml(input.heading)}</h1>${input.badgeHtml ?? ''}</td></tr>` +
+    `${input.body}` +
+    `<tr><td style="padding:10px 24px 22px;font-family:${FONT};font-size:12px;line-height:1.5;color:${MUTED};text-align:center">Email envoyé automatiquement par ${escapeHtml(input.storeName)}.</td></tr>` +
+    `</table></td></tr></table></body></html>`
+  );
 }
 
 const textLines = (receipt: ReceiptData): string[] =>
@@ -88,6 +170,8 @@ export interface SellerEmailInput {
   receipt: ReceiptData;
   customerNote: string | null;
   storeName: string;
+  /** Adresse de la commande dans le back-office : ajoute le bouton « Ouvrir la commande » (absente = pas de bouton). */
+  adminUrl?: string | null;
 }
 
 export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent {
@@ -100,20 +184,15 @@ export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent 
   const steps = ORDER_NOTICE_CONFIRMATION_STEPS;
 
   const body = [
-    paragraph(`<strong>Nouvelle commande ${escapeHtml(reference)}</strong>`),
-    heading('Client'),
-    paragraph(`${escapeHtml(name)}<br>${escapeHtml(phone)}${contactLink ? ` — <a href="${escapeHtml(contactLink)}" style="color:${INK}">écrire sur WhatsApp</a>` : ''}${receipt.customer.email ? `<br>${escapeHtml(receipt.customer.email)}` : ''}`),
-    heading('Livraison'),
-    paragraph(`<strong>${escapeHtml(placeOf(receipt))}</strong><br>${escapeHtml(receipt.delivery.address).replace(/\n/g, '<br>')}<br><span style="color:${MUTED}">${escapeHtml(delayOf(receipt))}</span>`),
-    heading('Articles'),
-    linesTable(receipt),
-    paragraph(`<span style="color:${MUTED}">${escapeHtml(upfrontLabel)} :</span> <strong>${escapeHtml(upfront)}</strong>`),
-    ...(input.customerNote ? [heading('Note du client'), paragraph(escapeHtml(input.customerNote).replace(/\n/g, '<br>'))] : []),
-    heading('Modalité de paiement annoncée'),
-    paragraph(escapeHtml(receipt.paymentTerms)),
-    heading('À faire'),
-    paragraph(`Contactez le client sur WhatsApp afin de : ${escapeHtml(steps.join(' ; '))}.`),
-    paragraph(`<span style="color:${MUTED}">Le reçu est joint en PDF. Aucun paiement n’est enregistré à ce stade.</span>`),
+    card('Client', `${paragraph(`<strong style="font-size:17px">${escapeHtml(name)}</strong><br>${escapeHtml(phone)}${receipt.customer.email ? `<br>${escapeHtml(receipt.customer.email)}` : ''}`)}${contactLink ? button('Écrire sur WhatsApp', contactLink) : ''}`),
+    card('Livraison', paragraph(`<strong>${escapeHtml(placeOf(receipt))}</strong><br>${escapeHtml(receipt.delivery.address).replace(/\n/g, '<br>')}<br>${muted(escapeHtml(delayOf(receipt)))}`)),
+    card('Articles', linesTable(receipt)),
+    callout(`${escapeHtml(upfrontLabel)} : <strong style="font-size:17px;color:${BROWN};white-space:nowrap">${escapeHtml(upfront)}</strong>`),
+    ...(input.customerNote ? [card('Note du client', paragraph(escapeHtml(input.customerNote).replace(/\n/g, '<br>')))] : []),
+    card('Modalité de paiement annoncée', paragraph(escapeHtml(receipt.paymentTerms))),
+    card('À faire', `${paragraph('Contactez le client sur WhatsApp afin de :')}${stepList(steps)}`),
+    ...(input.adminUrl ? [`<tr><td style="padding:0 24px 8px">${button('Ouvrir la commande', input.adminUrl)}</td></tr>`] : []),
+    intro(muted('Le reçu est joint en PDF. Aucun paiement n’est enregistré à ce stade.')),
   ].join('');
 
   const text = [
@@ -140,7 +219,12 @@ export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent 
     'Le reçu est joint en PDF. Aucun paiement n’est enregistré à ce stade.',
   ].join('\n');
 
-  return { subject: toSubject(`Nouvelle commande ${reference} — ${name}`), html: layout({ title: `Nouvelle commande ${reference}`, body, storeName: input.storeName }), text };
+  const preheader = `${name} · ${placeOf(receipt)} · ${money(receipt.amounts.total, 'total à confirmer')}`;
+  return {
+    subject: toSubject(`Nouvelle commande ${reference} — ${name}`),
+    html: layout({ title: `Nouvelle commande ${reference}`, preheader, heading: 'Nouvelle commande', badgeHtml: referencePill(reference), body, storeName: input.storeName }),
+    text,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -160,16 +244,13 @@ export function buildCustomerReceivedEmail(input: CustomerEmailInput): EmailCont
   const contact = [receipt.shop.contactPhone, receipt.shop.contactEmail].filter((value): value is string => Boolean(value));
 
   const body = [
-    paragraph(`Bonjour ${escapeHtml(receipt.customer.fullName)},`),
-    paragraph(`${escapeHtml(ORDER_THANKS)} Votre commande <strong>${escapeHtml(reference)}</strong> est bien enregistrée.`),
-    heading('Récapitulatif'),
-    linesTable(receipt),
-    paragraph(`<span style="color:${MUTED}">Livraison : ${escapeHtml(placeOf(receipt))}</span>`),
-    heading('Paiement et livraison'),
-    paragraph(escapeHtml(notice)),
-    paragraph(escapeHtml(`${delayOf(receipt)} ${DELAY_DISCLAIMER}`)),
-    paragraph(`Après réception de la commande, l’équipe vous contacte sur WhatsApp afin de : ${escapeHtml(steps.join(' ; '))}.`),
-    ...(contact.length > 0 ? [paragraph(`<span style="color:${MUTED}">Une question ? ${escapeHtml(contact.join(' · '))}</span>`)] : []),
+    intro(`Bonjour ${escapeHtml(receipt.customer.fullName)},`),
+    intro(`${escapeHtml(ORDER_THANKS)} Votre commande <strong>${escapeHtml(reference)}</strong> est bien enregistrée.`),
+    card('Récapitulatif', linesTable(receipt)),
+    card('Livraison', `${paragraph(`<strong>${escapeHtml(placeOf(receipt))}</strong>`)}${paragraph(muted(escapeHtml(`${delayOf(receipt)} ${DELAY_DISCLAIMER}`)))}`),
+    callout(`<strong>Paiement</strong><br>${escapeHtml(notice)}`),
+    card('Et ensuite ?', `${paragraph('Après réception de la commande, l’équipe vous contacte sur WhatsApp afin de :')}${stepList(steps)}`),
+    ...(contact.length > 0 ? [intro(muted(`Une question ? ${escapeHtml(contact.join(' · '))}`))] : []),
   ].join('');
 
   const text = [
@@ -189,7 +270,11 @@ export function buildCustomerReceivedEmail(input: CustomerEmailInput): EmailCont
     ...(contact.length > 0 ? ['', `Une question ? ${contact.join(' · ')}`] : []),
   ].join('\n');
 
-  return { subject: toSubject(`Votre commande ${reference} est enregistrée`), html: layout({ title: `Commande ${reference}`, body, storeName: input.storeName }), text };
+  return {
+    subject: toSubject(`Votre commande ${reference} est enregistrée`),
+    html: layout({ title: `Commande ${reference}`, preheader: `Récapitulatif de votre commande ${reference} · ${money(receipt.amounts.total, 'total à confirmer')}`, heading: 'Votre commande est enregistrée', badgeHtml: referencePill(reference), body, storeName: input.storeName }),
+    text,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -207,11 +292,15 @@ export function buildStatusChangedEmail(input: StatusEmailInput): EmailContent {
   const label = DELIVERY_STATUS_LABELS[input.deliveryStatus];
   const name = input.receipt.customer.fullName;
   const body = [
-    paragraph(`Bonjour ${escapeHtml(name)},`),
-    paragraph(`Le statut de votre commande <strong>${escapeHtml(input.reference)}</strong> est maintenant : <strong>${escapeHtml(label)}</strong>.`),
+    intro(`Bonjour ${escapeHtml(name)},`),
+    card(null, paragraph(`Le statut de votre commande <strong>${escapeHtml(input.reference)}</strong> est maintenant : <strong>${escapeHtml(label)}</strong>.`)),
   ].join('');
   const text = [`Bonjour ${name},`, '', `Le statut de votre commande ${input.reference} est maintenant : ${label}.`].join('\n');
-  return { subject: toSubject(`Votre commande ${input.reference} : ${label}`), html: layout({ title: `Commande ${input.reference}`, body, storeName: input.storeName }), text };
+  return {
+    subject: toSubject(`Votre commande ${input.reference} : ${label}`),
+    html: layout({ title: `Commande ${input.reference}`, preheader: `Votre commande ${input.reference} : ${label}`, heading: 'Mise à jour de votre commande', badgeHtml: referencePill(input.reference), body, storeName: input.storeName }),
+    text,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -237,18 +326,15 @@ export function buildNewVisitorEmail(input: NewVisitorEmailInput): EmailContent 
   const details = [input.city && input.city !== input.region ? input.city : null, input.region, input.country].filter(Boolean).join(', ') || 'non précisée';
   const device = [input.device, input.browser].filter(Boolean).join(' · ') || 'non précisé';
   const body = [
-    paragraph('<strong>Un nouveau visiteur a accepté les statistiques anonymes et vient d’arriver sur le site.</strong>'),
-    heading('Zone approximative'),
-    paragraph(escapeHtml(details)),
-    heading('Provenance'),
-    paragraph(escapeHtml(input.sourceLabel)),
-    heading('Page d’arrivée'),
-    paragraph(escapeHtml(input.landingPath || '/')),
-    heading('Appareil'),
-    paragraph(escapeHtml(device)),
-    heading('Heure (Abidjan)'),
-    paragraph(escapeHtml(input.arrivedAt)),
-    paragraph(`<span style="color:${MUTED}">Aucune adresse IP, aucune identité et aucune donnée de commande ne figurent dans cette alerte. Le détail est dans l’onglet Analytics du back-office.</span>`),
+    intro('<strong>Un nouveau visiteur a accepté les statistiques anonymes et vient d’arriver sur le site.</strong>'),
+    card(null, keyValueRows([
+      ['Zone approximative', details],
+      ['Provenance', input.sourceLabel],
+      ['Page d’arrivée', input.landingPath || '/'],
+      ['Appareil', device],
+      ['Heure (Abidjan)', input.arrivedAt],
+    ])),
+    intro(muted('Aucune adresse IP, aucune identité et aucune donnée de commande ne figurent dans cette alerte. Le détail est dans l’onglet Analytics du back-office.')),
   ].join('');
   const text = [
     'Nouvelle visite',
@@ -261,5 +347,9 @@ export function buildNewVisitorEmail(input: NewVisitorEmailInput): EmailContent 
     '',
     'Aucune adresse IP, aucune identité et aucune donnée de commande ne figurent dans cette alerte.',
   ].join('\n');
-  return { subject: toSubject(`Nouvelle visite depuis ${place}`), html: layout({ title: 'Nouvelle visite', body, storeName: input.storeName }), text };
+  return {
+    subject: toSubject(`Nouvelle visite depuis ${place}`),
+    html: layout({ title: 'Nouvelle visite', preheader: `${input.sourceLabel} · ${place}`, heading: 'Nouvelle visite', body, storeName: input.storeName }),
+    text,
+  };
 }

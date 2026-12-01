@@ -37,13 +37,13 @@ describe('absoluteUrl', () => {
     expect(absoluteUrl('/produit/bonnet', undefined)).toBeNull();
   });
   it('accepte un domaine configuré sans protocole', () => {
-    expect(absoluteUrl('/produit/bonnet', 'boutique.vercel.app')).toBe('https://boutique.vercel.app/produit/bonnet');
+    expect(absoluteUrl('/produit/bonnet', 'meerakinks.com')).toBe('https://meerakinks.com/produit/bonnet');
   });
 });
 
 describe('normalizeSiteUrl', () => {
   it('ajoute https à un nom de domaine nu', () => {
-    expect(normalizeSiteUrl('meerakinks.vercel.app')).toBe('https://meerakinks.vercel.app');
+    expect(normalizeSiteUrl('meerakinks.com')).toBe('https://meerakinks.com');
   });
   it('préserve http/https et retire le chemin', () => {
     expect(normalizeSiteUrl('https://boutique.ci/')).toBe('https://boutique.ci');

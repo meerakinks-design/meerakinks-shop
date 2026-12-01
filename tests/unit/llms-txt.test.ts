@@ -16,7 +16,7 @@ describe('/llms.txt', () => {
     expect(title).toBe('# Meëra Kinks');
     expect(blank).toBe('');
     expect(summary).toMatch(/^> .{80,}/);
-    for (const heading of ['## À propos', '## Le système par couleur', '## Les soins (prix en FCFA)', '## Duos et gamme complète', '## Commander, payer, être livré', '## Pages principales', '## Contact', '## Optional', '## Notes pour les assistants IA']) {
+    for (const heading of ['## À propos', '## Le système par couleur', '## Les soins (prix en FCFA)', '## Duos et gamme complète', '## Commander, payer, être livré', '## Pages principales', '## Réseaux sociaux', '## Contact', '## Optional', '## Notes pour les assistants IA']) {
       expect(text, heading).toContain(`\n${heading}\n`);
     }
     expect(text.endsWith('\n')).toBe(true);
@@ -81,6 +81,48 @@ describe('/llms.txt', () => {
     const withMail = build({ contacts: [{ label: 'E-mail', href: 'mailto:contact@exemple.org' }] });
     expect(withMail).toContain('- **E-mail** : contact@exemple.org');
     expect(withMail).not.toContain(COMMON.contactEmail);
+  });
+
+  it('réseaux sociaux et contact sont deux sections : Instagram, TikTok, Facebook d’un côté, WhatsApp et e-mail de l’autre', () => {
+    const full = build({
+      contacts: [
+        { name: 'whatsapp', label: 'WhatsApp', href: 'https://wa.me/message/exemple' },
+        { name: 'instagram', label: 'Instagram', href: 'https://instagram.com/exemple' },
+        { name: 'tiktok', label: 'TikTok', href: 'https://tiktok.com/@exemple' },
+        { name: 'facebook', label: 'Facebook', href: 'https://www.facebook.com/profile.php?id=61573797842925' },
+        { name: 'mail', label: 'E-mail', href: 'mailto:contact@exemple.org' },
+      ],
+    });
+    const social = full.slice(full.indexOf('## Réseaux sociaux'), full.indexOf('## Contact'));
+    const contact = full.slice(full.indexOf('## Contact'), full.indexOf('## Optional'));
+    for (const label of ['Instagram', 'TikTok', 'Facebook']) {
+      expect(social, label).toContain(`- **${label}** :`);
+      expect(contact, label).not.toContain(`- **${label}** :`);
+    }
+    expect(social).toContain('facebook.com/profile.php?id=61573797842925');
+    expect(contact).toContain('- **WhatsApp** : https://wa.me/message/exemple');
+    expect(contact).toContain('- **E-mail** : contact@exemple.org');
+    expect(social).not.toContain('WhatsApp');
+  });
+
+  it('sans réseau configuré, la section le dit au lieu d’inventer un lien', () => {
+    const none = build({ contacts: [] });
+    expect(none).toContain('## Réseaux sociaux');
+    expect(none).toContain('Aucun réseau social n’est renseigné');
+    expect(none).not.toMatch(/instagram\.com|tiktok\.com|facebook\.com/);
+  });
+
+  it('frais « à partir de », services de livraison, disponibilité et monnaie reflètent l’état réel du site', () => {
+    const flat = norm(text);
+    expect(flat).toContain('Livraison à Abidjan : à partir de 1 000 FCFA');
+    expect(flat).toContain('Expédition à l’intérieur du pays : à partir de 2 500 FCFA');
+    expect(flat).toContain('Expédition internationale (Afrique et Europe) : à partir de 6 000 FCFA');
+    for (const service of ['licy express', 'yango', 'zoliv express', 'un livreur personnel']) expect(text.toLowerCase()).toContain(service);
+    expect(text).toContain(`(${SITE}/aide#organisation-des-livraisons)`);
+    expect(text).toContain(`[Aide](${SITE}/aide)`);
+    for (const label of ['Disponible', 'Presque épuisé', 'Déjà presque épuisé', 'Produit épuisé']) expect(text).toContain(`« ${label} »`);
+    expect(text).toContain('chacun de ses soins');
+    expect(text).toContain('le paiement se fait toujours en FCFA');
   });
 
   it('texte propre : apostrophes typographiques, tréma, aucun champ à compléter', () => {

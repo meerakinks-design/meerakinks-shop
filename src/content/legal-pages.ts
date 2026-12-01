@@ -2,7 +2,8 @@ import { DEFAULT_DELAYS, faqDelayAnswer, type DelaySummary, type DeliveryNotes }
 import { formatFcfa } from '@/lib/money';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { AKATECH_NAME } from '@/lib/constants/credits';
-import { PAYMENT_OUTSIDE, paymentAbidjan } from '@/content/livraison';
+import { AIDE } from '@/content/aide';
+import { DELIVERY_FEES_FROM_NOTE, PAYMENT_OUTSIDE, deliveryFeeLine, paymentAbidjan } from '@/content/livraison';
 import { HOST, LEGAL_DETAILS } from '@/content/legal-details';
 import { COOKIES_TITLE, type LegalSection } from '@/content/cookies';
 import { PRIVACY_TITLE } from '@/content/privacy';
@@ -10,7 +11,8 @@ import { PRIVACY_TITLE } from '@/content/privacy';
 // CGV, CGU et mentions légales (MD « Textes du site » §9, cahier §14, Module 8 du Juriste AKATech v8).
 // 🟡 TEXTES PROPOSÉS, rédigés à partir de ce que le site fait réellement : à valider par notre équipe ET par un professionnel
 // avant publication — ceci n'est pas un avis juridique. Réécrits le 28 novembre 2026 en langage simple (phrases courtes, aucun mot
-// technique). Aucune raison sociale, aucune adresse, aucun identifiant n'est inventé : ils viennent des paramètres (`legalName`,
+// technique), puis mis à jour le 30 novembre 2026 pour refléter le site tel qu'il fonctionne (stock affiché, frais « à partir de », services
+// de livraison, devise et langue, assistance WhatsApp, retours de clientes, prestataires). Aucune raison sociale, aucune adresse, aucun identifiant n'est inventé : ils viennent des paramètres (`legalName`,
 // `address`) ou de `legal-details.ts`, et une information absente n'est pas affichée. Les règles de paiement et les délais viennent
 // de la source unique (`livraison.ts`, `delivery-delay.ts`) : ces pages ne peuvent pas contredire la FAQ ni le formulaire.
 // Ce qui dépend d'un choix de notre équipe (retours, remboursement de l'acompte) n'est PAS inventé : le texte le dit.
@@ -52,29 +54,40 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
       ],
     },
     {
-      id: 'prix',
-      title: '3. Prix et frais',
+      id: 'stock',
+      title: '3. Stock et disponibilité',
       paragraphs: [
-        'Les prix sont en francs CFA (FCFA), tels qu’ils s’affichent sur le site au moment de votre commande.',
-        'Le montant du panier est une estimation. Notre équipe vous donne le total définitif, avec les frais de livraison, après avoir reçu votre commande.',
-        'Les frais de livraison dépendent de votre destination. Hors d’Abidjan et à l’international, les frais d’expédition sont inclus dans le montant à payer avant l’envoi.',
+        'Chaque soin a un stock limité, affiché sur sa fiche : « Disponible », « Presque épuisé », « Déjà presque épuisé » ou « Produit épuisé ». Un produit épuisé ne peut pas être ajouté au panier.',
+        'Un duo ou la gamme complète est disponible tant que chacun de ses soins l’est.',
+        'Quand votre commande est enregistrée, les produits commandés sont mis de côté pour vous : ils sont retirés du stock. Si la commande est annulée, ils y sont remis.',
       ],
     },
     {
+      id: 'prix',
+      title: '4. Prix et frais',
+      paragraphs: [
+        'Les prix sont en francs CFA (FCFA), tels qu’ils s’affichent sur le site au moment de votre commande.',
+        'Le site peut aussi afficher les prix dans une autre monnaie (euro, dollar…), pour vous informer : c’est une conversion approximative. Le paiement se fait toujours en FCFA.',
+        'Le montant du panier est une estimation. Notre équipe vous donne le total définitif, avec les frais de livraison, après avoir reçu votre commande.',
+        'Les frais de livraison dépendent de votre destination et du transporteur. Voici nos repères « à partir de » :',
+      ],
+      items: [deliveryFeeLine('ABIDJAN'), deliveryFeeLine('INTERIOR'), deliveryFeeLine('INTERNATIONAL')],
+    },
+    {
       id: 'commande',
-      title: '4. Passer et confirmer une commande',
+      title: '5. Passer et confirmer une commande',
       paragraphs: ['Commander se fait en français, en quelques étapes :'],
       items: [
         'Vous ajoutez les produits au panier, puis vous remplissez le formulaire de commande.',
         'Avant d’envoyer, vous pouvez modifier votre panier et vos informations, et relire la note sur le paiement et la livraison.',
-        'Une fois la commande envoyée, elle reçoit une référence. Une page de confirmation s’affiche, avec un reçu à télécharger. Si vous avez donné votre adresse email, vous recevez aussi un message de confirmation.',
+        'Une fois la commande envoyée, elle reçoit une référence et vos produits sont mis de côté. Une page de confirmation s’affiche, avec un reçu à télécharger. Si vous avez donné votre adresse email, vous recevez aussi un message de confirmation.',
         'Notre équipe vous écrit ensuite sur WhatsApp pour vérifier les informations que vous avez données, confirmer la disponibilité des produits, préciser les frais de livraison et vous indiquer comment payer.',
-        'Votre commande est confirmée quand tout est validé et que le paiement demandé est reçu.',
+        'Quand notre équipe a vérifié votre commande, elle la confirme : la commande est alors prise en charge. Elle est définitivement réglée quand le paiement demandé est reçu.',
       ],
     },
     {
       id: 'paiement',
-      title: '5. Paiement',
+      title: '6. Paiement',
       paragraphs: [
         paymentAbidjan(depositAmount),
         'L’acompte est une première partie du prix, payée pour confirmer la commande.',
@@ -84,33 +97,36 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
     },
     {
       id: 'livraison',
-      title: '6. Livraison',
+      title: '7. Livraison',
       paragraphs: [
-        'Nous livrons les zones proposées dans le formulaire de commande. Pour l’intérieur du pays et pour l’étranger, notre équipe vérifie d’abord votre destination, la disponibilité des produits et la façon d’expédier, puis confirme.',
+        'Nous livrons les zones proposées dans le formulaire de commande : Abidjan, l’intérieur du pays et l’international (Afrique et Europe). Pour l’intérieur du pays et pour l’étranger, notre équipe vérifie d’abord votre destination, la disponibilité des produits et la façon d’expédier, puis confirme.',
+        `${AIDE.delivery.services.text} ${AIDE.delivery.services.items.map((item) => (item.startsWith('Un ') ? item.charAt(0).toLowerCase() + item.slice(1) : item)).join(', ')}.`,
+        DELIVERY_FEES_FROM_NOTE,
         faqDelayAnswer(delays),
         'Un délai indicatif n’est pas une date garantie : il peut varier selon votre destination et votre commande.',
         ...(notes?.leadTimeNote ? [notes.leadTimeNote] : []),
         ...(notes?.rules ? [notes.rules] : []),
         'Pour que la livraison se passe bien, indiquez une adresse précise et un numéro de téléphone où l’on peut vous joindre.',
       ],
+      link: { href: PUBLIC_ROUTES.helpDelivery, label: 'Voir l’organisation des livraisons' },
     },
     {
       id: 'annulation',
-      title: '7. Modifier ou annuler une commande, retours et remboursements',
+      title: '8. Modifier ou annuler une commande, retours et remboursements',
       paragraphs: [
-        'Pour modifier ou annuler une commande, écrivez vite à notre équipe sur WhatsApp en indiquant votre référence de commande. C’est possible ou non selon l’avancement de la préparation.',
+        'Pour modifier ou annuler une commande, écrivez vite à notre équipe sur WhatsApp en indiquant votre référence de commande. C’est possible ou non selon l’avancement de la préparation. Si la commande est annulée, les produits réservés reviennent en stock.',
         `Les retours et les remboursements, y compris celui de l’acompte de ${formatFcfa(depositAmount)}, sont confirmés par notre équipe selon la situation de votre commande.`,
       ],
     },
     {
       id: 'reclamations',
-      title: '8. Une question ou une réclamation ?',
+      title: '9. Une question ou une réclamation ?',
       paragraphs: ['Contactez-nous en indiquant votre référence de commande.'],
       showContact: true,
     },
     {
       id: 'droit',
-      title: '9. En cas de désaccord',
+      title: '10. En cas de désaccord',
       paragraphs: [
         'Ces conditions sont soumises au droit ivoirien et aux règles communes du commerce de l’OHADA.',
         'En cas de difficulté, contactez-nous d’abord : nous cherchons une solution à l’amiable. Si aucun accord n’est trouvé, le litige est porté devant les tribunaux compétents.',
@@ -118,7 +134,7 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
     },
     {
       id: 'donnees',
-      title: '10. Vos données',
+      title: '11. Vos données',
       paragraphs: ['Ce que nous faisons des informations de votre commande est expliqué dans la politique de confidentialité.'],
       link: { href: PUBLIC_ROUTES.privacy, label: PRIVACY_TITLE },
     },
@@ -132,6 +148,7 @@ export function cguSections({ storeName }: { storeName: string }): LegalSection[
       title: '1. À quoi sert le site ?',
       paragraphs: [
         `Le site ${storeName} présente nos soins pour cheveux crépus et vous permet d’envoyer une commande à notre équipe. Le mini-jeu Cosmetic Smash, au bas des pages, est un simple divertissement : il est gratuit, sans lot ni gain, et vos scores ne sont pas enregistrés.`,
+        'Le site propose aussi un bouton « Assistance », qui ouvre une conversation WhatsApp avec notre équipe, un formulaire de contact, un choix de langue et un choix de devise.',
       ],
     },
     {
@@ -167,8 +184,25 @@ export function cguSections({ storeName }: { storeName: string }): LegalSection[
       ],
     },
     {
+      id: 'langue-devise',
+      title: '6. Langue et devise',
+      paragraphs: [
+        'Le site est écrit en français. Si vous choisissez une autre langue, le texte est traduit automatiquement par Google Traduction : cette traduction est indicative et peut contenir des erreurs. Le texte français fait foi.',
+        'Si vous choisissez une autre devise (euro, dollar…), les prix sont convertis de façon approximative pour vous informer. Les prix en FCFA font foi et le paiement se fait toujours en FCFA.',
+      ],
+    },
+    {
+      id: 'retours-clientes',
+      title: '7. Retours de clientes',
+      paragraphs: [
+        'La page d’accueil présente des retours de clientes : des messages écrits, signés d’un prénom ou d’un pseudo, et des captures d’écran de conversations. Ce sont leurs mots, ils ne sont pas une promesse de résultat : chaque chevelure réagit à sa manière.',
+        'Si vous apparaissez dans un retour publié et que vous souhaitez le faire retirer, contactez-nous : nous le retirons.',
+      ],
+      showContact: true,
+    },
+    {
       id: 'responsabilite',
-      title: '6. Erreurs et liens vers d’autres sites',
+      title: '8. Erreurs et liens vers d’autres sites',
       paragraphs: [
         'Nous apportons le plus grand soin aux informations du site, mais nous ne pouvons pas garantir qu’il ne contienne aucune erreur. En cas d’erreur évidente sur une fiche produit, notre équipe vous prévient avant de confirmer votre commande.',
         'Les liens vers d’autres services (WhatsApp, Instagram, TikTok, Facebook) mènent à des sites que nous ne contrôlons pas : leurs règles leur sont propres.',
@@ -176,13 +210,13 @@ export function cguSections({ storeName }: { storeName: string }): LegalSection[
     },
     {
       id: 'donnees',
-      title: '7. Données personnelles et cookies',
+      title: '9. Données personnelles et cookies',
       paragraphs: ['Ce que nous collectons, et vos choix sur la mesure d’audience, sont expliqués dans deux pages dédiées.'],
       link: { href: PUBLIC_ROUTES.privacy, label: PRIVACY_TITLE },
     },
     {
       id: 'droit',
-      title: '8. Contact et loi applicable',
+      title: '10. Contact et loi applicable',
       paragraphs: ['Pour toute question sur l’utilisation du site, contactez-nous. Ces conditions sont soumises au droit ivoirien.'],
       showContact: true,
       link: { href: PUBLIC_ROUTES.cookies, label: COOKIES_TITLE },
@@ -211,7 +245,9 @@ export function legalNoticeSections({ storeName }: { storeName: string }): Legal
     {
       id: 'hebergeur',
       title: 'Où le site est-il hébergé ?',
-      paragraphs: [`Le site est hébergé par ${HOST.name}, l’entreprise qui le garde accessible sur internet. Adresse : ${HOST.address}. Site web : ${HOST.website.replace('https://', '')}.`],
+      paragraphs: [`Le site est hébergé par ${HOST.name}, l’entreprise qui le garde accessible sur internet. Adresse : ${HOST.address}. Site web : ${HOST.website.replace('https://', '')}.`,
+        'Pour fonctionner, le site s’appuie aussi sur d’autres services : Neon (la base où sont enregistrées les commandes), Cloudinary (l’affichage des photos), Resend (l’envoi des emails) et Vercel Web Analytics (la mesure d’audience, si vous l’acceptez). Leur rôle est détaillé dans la politique de confidentialité.',
+      ],
     },
     {
       id: 'conception',

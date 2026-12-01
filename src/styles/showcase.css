@@ -70,7 +70,11 @@
 
 
 /* ---------- Prix sous le sous-titre (à la place de la contenance) ---------- */
-.showcase-card .showcase-price { font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.02em; text-transform: none; font-variant-numeric: tabular-nums; }
+.showcase-card .showcase-price { font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.02em; text-transform: none; flex-wrap: wrap; row-gap: 0; font-variant-numeric: tabular-nums; }
+/* Offre : ancien prix barré d'un seul trait (plus petit, plus clair) sur sa propre ligne, puis la pastille et le prix réel en gras, puis « Économie : … ». */
+.showcase-card .showcase-price s { order: -1; flex-basis: 100%; font-size: 0.8125rem; font-weight: 500; color: var(--color-text-muted); text-decoration-line: line-through; text-decoration-thickness: 1px; }
+.showcase-card .showcase-price-now { font-weight: 800; }
+.showcase-card .showcase-saving { margin-top: 0.15rem; font-size: 0.75rem; font-weight: 600; line-height: 1.3; color: var(--color-terracotta); }
 
 /* ---------- Bouton « + » sur la photo ----------
    Le bouton est le FRÈRE du lien de la carte (jamais dedans). La couche `.showcase-add` recouvre exactement la photo (même rapport

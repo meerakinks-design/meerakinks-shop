@@ -9,7 +9,8 @@ import { QuantityStepper } from './QuantityStepper';
 import { StockNotice } from './StockNotice';
 
 interface ProductPurchaseProps {
-  product: { id: string; name: string; price: number; salePrice?: number | null; stock: number | null; optionLabel?: string; variants?: { id: string; label: string; price: number | null; salePrice: number | null; stock: number | null }[] };
+  /** `price` : prix FACTURÉ (promotion comprise). `regularPrice` : prix normal d'une offre, affiché barré à côté (absent = pas d'ancien prix). */
+  product: { id: string; name: string; price: number; regularPrice?: number | null; salePrice?: number | null; stock: number | null; optionLabel?: string; variants?: { id: string; label: string; price: number | null; salePrice: number | null; stock: number | null }[] };
   /** Barre d'achat collée en bas du téléphone : prévue pour la FICHE PRODUIT seulement (cahier §4.3). Désactivée pour le produit mis en avant de la landing. */
   stickyBar?: boolean;
 }
@@ -31,6 +32,14 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
   const resetTimer = useRef<number | undefined>(undefined);
   const variant = product.variants?.find((item) => item.id === variantId) ?? null;
   const currentPrice = variant?.salePrice ?? variant?.price ?? product.salePrice ?? product.price;
+  // Ancien prix d'une offre (duo, gamme complète) : affiché barré à côté du total, jamais utilisé pour facturer (le serveur recalcule).
+  const regularUnit = variant
+    ? variant.price !== null && variant.salePrice !== null && variant.salePrice < variant.price
+      ? variant.price
+      : null
+    : product.regularPrice != null && product.salePrice != null && product.salePrice < product.regularPrice
+      ? product.regularPrice
+      : null;
   const currentStock = variant ? variant.stock : product.stock;
   const max = maxOrderableQuantity(currentStock);
   const inCart = hydrated ? quantityOf(product.id, variantId) : 0;
@@ -66,6 +75,7 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
 
   const chosen = Math.max(1, Math.min(quantity, max));
   const total = format(currentPrice * chosen);
+  const oldTotal = regularUnit === null ? null : format(regularUnit * chosen);
 
   function handleAdd() {
     add({ ...product, price: currentPrice, stock: currentStock, variantId }, chosen);
@@ -101,7 +111,9 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
               <span>
                 {justAdded ? PRODUCT_TEXT.added : PRODUCT_TEXT.add} <span aria-hidden="true">↗</span>
               </span>
-              <span className="purchase-add-price">{total}</span>
+              <span className="purchase-add-price">
+                {oldTotal && <s className="purchase-add-old" aria-label={`Ancien prix ${oldTotal}`}>{oldTotal}</s>} {total}
+              </span>
             </button>
           </>
         )}
@@ -112,7 +124,9 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
         <div className={`sticky-buy${barVisible ? ' is-visible' : ''}`} aria-hidden={!barVisible}>
           <div className="sticky-buy-info">
             <span className="sticky-buy-name">{product.name}</span>
-            <strong>{total}</strong>
+            <strong>
+              {oldTotal && <s className="sticky-buy-old" aria-label={`Ancien prix ${oldTotal}`}>{oldTotal}</s>} {total}
+            </strong>
           </div>
           <button type="button" className="sticky-buy-add" onClick={handleAdd} tabIndex={barVisible ? 0 : -1}>
             {justAdded ? PRODUCT_TEXT.added : PRODUCT_TEXT.stickyAdd}

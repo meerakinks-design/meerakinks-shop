@@ -65,7 +65,7 @@ describe('sitemap.xml', () => {
     expect(entries[5]?.lastModified).toEqual(new Date('2026-11-01T10:00:00Z'));
   });
 
-  it('ne contient ni le back-office, ni la commande, ni les pages légales encore provisoires', async () => {
+  it('ne contient ni le back-office, ni la commande, ni les pages légales ni /cookies', async () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://boutique.ci');
     const urls = (await sitemap()).map((entry) => entry.url).join('\n');
     for (const hidden of ['/admin', '/api', '/commande', '/cookies', '/cgv', '/cgu', '/mentions-legales', '/politique-de-confidentialite']) {
@@ -97,8 +97,11 @@ describe('robots.txt', () => {
 });
 
 describe('pages non indexées', () => {
-  it('pages légales provisoires, cookies et connexion du back-office : noindex', () => {
-    for (const metadata of [cgvMetadata, cguMetadata, legalNoticeMetadata, cookiesMetadata, adminLoginMetadata]) {
+  it('pages légales publiées (CGV, CGU, mentions légales) : indexables ; cookies et connexion du back-office : noindex', () => {
+    for (const metadata of [cgvMetadata, cguMetadata, legalNoticeMetadata]) {
+      expect(metadata.robots).toMatchObject({ index: true });
+    }
+    for (const metadata of [cookiesMetadata, adminLoginMetadata]) {
       expect(metadata.robots).toMatchObject({ index: false });
     }
   });

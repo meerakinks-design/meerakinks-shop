@@ -35,9 +35,9 @@ describe('environnement', () => {
   it('normalise le domaine du site quand le protocole est omis', async () => {
     const env = await load({
       DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
-      NEXT_PUBLIC_SITE_URL: 'meerakinks.vercel.app',
+      NEXT_PUBLIC_SITE_URL: 'meerakinks.com',
     });
-    expect(env.NEXT_PUBLIC_SITE_URL).toBe('https://meerakinks.vercel.app');
+    expect(env.NEXT_PUBLIC_SITE_URL).toBe('https://meerakinks.com');
   });
 
   it('exige DATABASE_URL', async () => {

@@ -1,7 +1,7 @@
 /* ---------- Fiche produit de la vitrine (/produit/<id>) ----------
    Ordinateur : la galerie reste collée à gauche (styles/shop.css, .product-layout) et la colonne de droite défile à côté : étiquette, nom,
-   sous-titre, prix, achat, fiche express, puis tout le détail (mode d'emploi, précautions, ingrédients, contenu des offres) en une colonne de cartes.
-   Téléphone : tout s'empile, dans le même ordre.
+   sous-titre, prix, achat, fiche express, paiement et livraison, puis la description. Le reste (mode d'emploi, précautions, ingrédients, contenu des
+   offres, offres liées) est dessous, en UNE seule colonne, avec les marges de la landing (.container). Téléphone : tout s'empile, dans le même ordre.
    Couleurs et polices : uniquement celles de la charte (Modak pour les titres, Great Vibes pour le sous-titre, marron et orange). */
 
 .showcase-product .product-info { gap: var(--space-3); }
@@ -126,16 +126,19 @@
   .fiche-table tbody th { white-space: normal; padding-left: 0.25rem; }
 }
 
-/* Ordinateur : le détail vit dans la colonne de droite (à côté de la galerie collée), donc une seule colonne de cartes, alignée à gauche. */
-@media (min-width: 900px) {
-  .product-column .fiche-about { max-width: none; margin-inline: 0; margin-top: var(--space-8); }
-  .product-column .fiche-sheet, .product-column .fiche-offers { margin-top: var(--space-8); }
-  .product-column .fiche-grid, .product-column .fiche-contents, .product-column .fiche-contents[data-count], .product-column .fiche-offer-list { grid-template-columns: minmax(0, 1fr); }
-  .product-column .fiche-label { grid-auto-flow: row; }
-  .product-column .fiche-table { min-width: 28rem; }
-}
+/* Ordinateur : la description est dans la colonne de droite, alignée à gauche. */
+@media (min-width: 900px) { .product-column .fiche-about { max-width: none; margin-inline: 0; margin-top: var(--space-6); } }
+
+/* Détail sous la fiche : UNE seule colonne, à la largeur et avec les marges des sections de la landing (.container), du téléphone à l'ordinateur. */
+.fiche-detail { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.fiche-detail .fiche-grid, .fiche-detail .fiche-contents, .fiche-detail .fiche-contents[data-count], .fiche-detail .fiche-offer-list { grid-template-columns: minmax(0, 1fr); }
+.fiche-detail .fiche-table { min-width: 34rem; }
+@media (max-width: 520px) { .fiche-detail .fiche-table { min-width: 0; } }
 
 /* Achat de la fiche : sélecteur « − 1 + » puis grand bouton « Ajouter au panier », sous le prix (c'est ici, et dans le panier, que la quantité se règle : les cartes de la vitrine n'ont que le « + »). */
 .showcase-product .purchase { margin-top: var(--space-2); }
 .showcase-product .purchase-add { border-radius: var(--radius-blob); background: linear-gradient(135deg, color-mix(in srgb, var(--color-orange) 78%, #fff) 0%, var(--color-orange) 58%, color-mix(in srgb, var(--color-orange) 90%, #000) 100%); box-shadow: 0 0.6rem 1.2rem -0.8rem rgb(74 34 16 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.35); }
 .showcase-product .purchase-row { border-radius: 1.1rem; }
+
+/* Offre : l'ancien total barré, à gauche du total réel, dans le bouton « Ajouter au panier » et dans la barre collée. */
+.purchase-add-old, .sticky-buy-old { margin-right: 0.35rem; font-size: 0.8em; font-weight: 500; opacity: 0.7; text-decoration-line: line-through; text-decoration-thickness: 1px; }

@@ -34,19 +34,19 @@ describe('réseaux de la marque', () => {
     expect(buildContactLinks(base)).toEqual([]);
   });
 
-  it('pied de page : les quatre icônes sont sous le logo, dans la zone de marque', () => {
+  it('pied de page : les quatre icônes sont sous l’emplacement du logo, dans la zone de marque', () => {
     const html = renderToStaticMarkup(<Footer settings={all} showCollections={false} />);
     const brand = html.slice(html.indexOf('class="footer-brand"'), html.indexOf('footer-col-nav'));
     expect(brand).toContain('class="footer-icons"');
     for (const label of ['WhatsApp', 'Instagram', 'TikTok', 'Facebook']) expect(brand).toContain(`aria-label="${label}"`);
-    expect(brand.indexOf('<img')).toBeLessThan(brand.indexOf('footer-icons'));
+    expect(brand.indexOf('data-mark-slot="from"')).toBeLessThan(brand.indexOf('footer-icons'));
   });
 
-  it('filigrane du pied de page : écrit dans la police du logo (variable --font-logo)', async () => {
+  it('logo du pied de page : écrit dans la police du logo (variable --font-logo)', async () => {
     const { readFileSync } = await import('node:fs');
     const path = await import('node:path');
     const ui = readFileSync(path.resolve(__dirname, '../../src/styles/ui.css'), 'utf-8');
-    const rule = ui.split('\n').find((line) => line.startsWith('.footer-watermark')) ?? '';
+    const rule = ui.split('\n').find((line) => line.startsWith('.footer-mark {')) ?? '';
     expect(rule).toContain('font-family: var(--font-logo)');
     const tokens = readFileSync(path.resolve(__dirname, '../../src/styles/tokens.css'), 'utf-8');
     expect(tokens).toMatch(/--font-logo: 'Modak'/);
