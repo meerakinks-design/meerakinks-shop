@@ -1,9 +1,9 @@
 import { stockNotice } from '@/lib/shop/stock';
 
 /**
- * Disponibilité d'un produit sur sa fiche : une pastille de couleur, le mot, puis la quantité.
- * Rouge sous 5 (« Déjà presque épuisé »), jaune de 5 à 10 (« Presque épuisé »), vert au-dessus de 10 (« Disponible »), rouge à 0 (« Produit épuisé »).
- * Rien n'est affiché quand le stock n'est pas suivi. La couleur n'est jamais seule : le mot et la quantité portent la même information.
+ * Disponibilité d'un produit sur sa fiche : une pastille de couleur et le mot, jamais de quantité.
+ * Vert « Disponible », rouge « Presque épuisé » (moins de 5, signalé par la vendeuse ou calculé), rouge « Produit épuisé » à 0.
+ * Rien n'est affiché quand le stock n'est pas suivi. La couleur n'est jamais seule : le mot porte la même information.
  */
 export function StockNotice({ stock }: { stock: number | null }) {
   const notice = stockNotice(stock);
@@ -12,7 +12,6 @@ export function StockNotice({ stock }: { stock: number | null }) {
     <p className="stock-notice" data-level={notice.level} role="status">
       <span className="stock-dot" aria-hidden="true" />
       <strong>{notice.label}</strong>
-      {notice.count && <span className="stock-count">{notice.count}</span>}
     </p>
   );
 }

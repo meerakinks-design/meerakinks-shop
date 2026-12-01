@@ -213,6 +213,10 @@ export interface FicheCardRow {
   salePrice: number | null;
   /** Les « Caractéristiques » du back-office, une par ligne (voir product-sheet.ts). */
   characteristics: readonly string[];
+  /** Mode d'emploi du soin, une étape par ligne (sert au mode d'emploi d'une offre) ; absent = on retombe sur celui du dossier produit. */
+  usageAdvice?: string | null;
+  /** Vidéo d'utilisation du soin (Cloudinary), s'il y en a une. */
+  usageVideoUrl?: string | null;
   /** Première photo (Cloudinary), s'il y en a une. */
   image: { url: string; alt: string } | null;
   /** Stock suivi (null = non suivi, jamais épuisé). Absent = non suivi : sert au bouton « + » des cartes. */

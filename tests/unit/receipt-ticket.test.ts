@@ -97,7 +97,7 @@ describe('modèle du reçu', () => {
 
   it('ne contient aucune donnée personnelle : seulement ce que la page de confirmation affiche', () => {
     expect(Object.keys(buildTicketModel(order(), { issuedAt: ISSUED })).sort()).toEqual(
-      ['barcodeText', 'footer', 'issuedLabel', 'lines', 'placeLabel', 'reference', 'shopName', 'stamp', 'stampNote', 'steps', 'stepsIntro', 'thanks', 'title', 'totals'].sort(),
+      ['barcodeText', 'footer', 'issuedLabel', 'lines', 'placeLabel', 'reference', 'shopName', 'stamp', 'stampNote', 'stampTone', 'steps', 'stepsIntro', 'thanks', 'title', 'totals'].sort(),
     );
   });
 

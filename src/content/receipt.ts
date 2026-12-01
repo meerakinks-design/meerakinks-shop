@@ -15,12 +15,19 @@ export const RECEIPT_TEXT = {
   toConfirm: 'à confirmer',
   stamp: 'PAIEMENT NON REÇU',
   stampNote: 'Commande enregistrée, en attente de confirmation.',
+  // Version « confirmée » : remise par l'équipe après confirmation depuis le back-office. Elle ne dit toujours pas qu'un paiement est reçu (RM-10).
+  confirmedStamp: 'COMMANDE CONFIRMÉE',
+  confirmedStampNote: 'Commande prise en charge par notre équipe.',
+  confirmedStepsIntro: 'Et maintenant :',
+  confirmedSteps: ['Notre équipe vous précise le paiement et la livraison.', 'Les délais de livraison sont indicatifs.'],
   /** P-35, mot pour mot. */
   footer: 'Reçu de commande — ne constitue pas une facture.',
   /** Marque affichée si le nom de la boutique n'est pas transmis. */
   fallbackShopName: 'Ma commande',
   section: 'Votre reçu de commande',
   downloadCta: 'Télécharger mon reçu (PNG)',
+  adminDownloadCta: 'Télécharger le reçu (PNG)',
+  adminDownloadConfirmedCta: 'Télécharger le reçu confirmé (PNG)',
   downloaded: 'Votre reçu a été téléchargé sur votre appareil.',
   downloadHint: 'Gardez-le : il rappelle votre référence et le détail de votre commande.',
   failed: 'Le reçu n’a pas pu être généré. Le récapitulatif ci-dessous reste valable : gardez votre référence.',

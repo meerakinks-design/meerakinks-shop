@@ -377,8 +377,17 @@
   .admin-root .product-row .badge { grid-column: 2; justify-self: start; }
 }
 @media (min-width: 48rem) { .admin-root .product-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); gap: var(--space-4); } }
-.admin-root .product-list > li { display: flex; }
+.admin-root .product-list > li { display: flex; flex-direction: column; gap: var(--space-2); }
 .admin-root .product-list > li > .product-row { flex: 1; }
+/* Signalement du stock par la vendeuse : trois boutons, l'état actuel est plein. */
+.admin-root .stock-signal-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.admin-root .stock-signal-button { flex: 1 1 auto; min-height: 2.5rem; padding: 0.4rem 0.9rem; border: 1px solid var(--a-line); border-radius: 999px; background: var(--a-surface); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.admin-root .stock-signal-button:disabled { opacity: 0.6; cursor: progress; }
+.admin-root .stock-signal-button[aria-pressed='true'][data-signal='AVAILABLE'] { background: #e4f3e5; border-color: #2e7d32; color: #1f5a23; }
+.admin-root .stock-signal-button[aria-pressed='true'][data-signal='LOW'] { background: #fff3c4; border-color: #e0a100; color: #5e4400; }
+.admin-root .stock-signal-button[aria-pressed='true'][data-signal='OUT'] { background: #fdeaea; border-color: #c62828; color: #8f1d1d; }
+.admin-root .stock-signal-ok { color: #1f5a23; margin: 0.3rem 0 0; }
+.admin-root .stock-signal-bundle { margin: 0; }
 
 .admin-root .pagination { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-6); }
 .admin-root .pagination .help-text { margin: 0; font-weight: 600; text-align: center; }
@@ -586,3 +595,17 @@
 .admin-root .low-stock-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .admin-root .low-stock-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .admin-root .low-stock-list a { color: inherit; }
+
+/* Envoi de vidéos et médias du héro : aperçu, barre de progression, états succès et erreur. */
+.admin-root .video-preview { display: grid; gap: var(--space-2); justify-items: start; margin-bottom: var(--space-3); }
+.admin-root .video-preview video { display: block; width: min(100%, 20rem); max-height: 24rem; border-radius: 0.8rem; background: #1c1410; }
+.admin-root .file-button.is-busy { opacity: 0.6; pointer-events: none; }
+.admin-root .upload-progress { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }
+.admin-root .upload-progress progress { flex: 1; max-width: 22rem; height: 0.75rem; accent-color: var(--color-brown); }
+.admin-root .upload-success { color: #1f5a23; font-weight: 600; }
+.admin-root .hero-list { display: grid; gap: var(--space-3); }
+.admin-root .hero-row { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 48rem) { .admin-root .hero-row { grid-template-columns: 9rem minmax(0, 1fr); } }
+.admin-root .hero-row-media img, .admin-root .hero-row-media video, .admin-root .hero-row-default img { display: block; width: min(100%, 9rem); height: auto; border-radius: 0.8rem; background: #1c1410; }
+.admin-root .hero-row-default { grid-template-columns: 9rem minmax(0, 1fr); align-items: center; }
+.admin-root .hero-dates { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }

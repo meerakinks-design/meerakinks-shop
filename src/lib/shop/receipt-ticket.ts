@@ -39,6 +39,8 @@ export interface TicketModel {
   totals: TicketTotal[];
   stamp: string;
   stampNote: string;
+  /** « pending » : tampon d'alerte (commande enregistrée) ; « confirmed » : tampon de la marque (commande prise en charge). */
+  stampTone: 'pending' | 'confirmed';
   stepsIntro: string;
   steps: string[];
   thanks: string;
@@ -68,7 +70,8 @@ export function formatIssuedAt(date: Date): string {
   return `${part('day')} ${part('month')} ${part('year')} · ${part('hour')}:${part('minute')}`;
 }
 
-export function buildTicketModel(order: OrderRecap, options: { shopName?: string | undefined; issuedAt: Date }): TicketModel {
+export function buildTicketModel(order: OrderRecap, options: { shopName?: string | undefined; issuedAt: Date; confirmed?: boolean | undefined }): TicketModel {
+  const confirmed = options.confirmed === true;
   const totals: TicketTotal[] = [
     { label: RECEIPT_TEXT.subtotalLabel, value: money(order.subtotal), emphasis: false },
     { label: RECEIPT_TEXT.deliveryFeeLabel, value: moneyOrPending(order.deliveryFee), emphasis: false },
@@ -87,10 +90,11 @@ export function buildTicketModel(order: OrderRecap, options: { shopName?: string
       unitNote: `${money(line.unitPrice)} l’unité`,
     })),
     totals,
-    stamp: RECEIPT_TEXT.stamp,
-    stampNote: RECEIPT_TEXT.stampNote,
-    stepsIntro: ORDER_NOTICE_CONFIRMATION_INTRO,
-    steps: [...ORDER_NOTICE_CONFIRMATION_STEPS],
+    stamp: confirmed ? RECEIPT_TEXT.confirmedStamp : RECEIPT_TEXT.stamp,
+    stampNote: confirmed ? RECEIPT_TEXT.confirmedStampNote : RECEIPT_TEXT.stampNote,
+    stampTone: confirmed ? 'confirmed' : 'pending',
+    stepsIntro: confirmed ? RECEIPT_TEXT.confirmedStepsIntro : ORDER_NOTICE_CONFIRMATION_INTRO,
+    steps: confirmed ? [...RECEIPT_TEXT.confirmedSteps] : [...ORDER_NOTICE_CONFIRMATION_STEPS],
     thanks: ORDER_THANKS,
     footer: RECEIPT_TEXT.footer,
     barcodeText: order.reference,
@@ -98,7 +102,7 @@ export function buildTicketModel(order: OrderRecap, options: { shopName?: string
 }
 
 /** Nom du fichier téléchargé. La référence est déjà au format sûr CMD-XXXXXXXX. */
-export const receiptFilename = (reference: string): string => `recu-${reference}.png`;
+export const receiptFilename = (reference: string, confirmed = false): string => `recu-${reference}${confirmed ? '-confirme' : ''}.png`;
 
 /** Texte alternatif de l'image du ticket (jamais « paiement reçu »). */
 export function ticketAltText(order: OrderRecap): string {
@@ -197,10 +201,12 @@ export interface TicketTheme {
   ink: string;
   muted: string;
   accent: string;
+  /** Tampon de la version « commande confirmée ». */
+  success: string;
   backdrop: string;
 }
 
-const FALLBACK_THEME: TicketTheme = { ink: '#231f1c', muted: '#6b625b', accent: '#b42318', backdrop: '#faf7f2' };
+const FALLBACK_THEME: TicketTheme = { ink: '#231f1c', muted: '#6b625b', accent: '#b42318', success: '#2f6b2f', backdrop: '#faf7f2' };
 
 /** Couleurs de la charte (tokens.css) : le reçu suivra la marque quand la charte remplacera les tokens provisoires. */
 export function readTicketTheme(): TicketTheme {
@@ -211,6 +217,8 @@ export function readTicketTheme(): TicketTheme {
     ink: token('--color-text', FALLBACK_THEME.ink),
     muted: token('--color-text-muted', FALLBACK_THEME.muted),
     accent: token('--color-danger', FALLBACK_THEME.accent),
+    // La teinte du jeton --color-success est claire : on la fonce pour que le tampon reste lisible sur le papier.
+    success: FALLBACK_THEME.success,
     backdrop: token('--color-bg', FALLBACK_THEME.backdrop),
   };
 }
@@ -363,14 +371,15 @@ function paintTicket(p: Painter, model: TicketModel, theme: TicketTheme): number
   paintDashed(p, y, theme.muted);
   y += 26;
 
-  // --- Tampon « paiement non reçu » (RM-10, RM-25) ---
+  // --- Tampon : « paiement non reçu » (RM-10, RM-25) ou, après confirmation par l'équipe, « commande confirmée » ---
+  const stampColor = model.stampTone === 'confirmed' ? theme.success : theme.accent;
   const stampWidth = inner - 28;
   const stampHeight = 66;
   if (p.draw) {
     ctx.save();
     ctx.translate(center, y + stampHeight / 2);
     ctx.rotate(-0.028);
-    ctx.strokeStyle = theme.accent;
+    ctx.strokeStyle = stampColor;
     ctx.globalAlpha = 0.9;
     ctx.lineWidth = 2;
     roundedRectPath(ctx, -stampWidth / 2, -stampHeight / 2, stampWidth, stampHeight, 6);
@@ -379,9 +388,9 @@ function paintTicket(p: Painter, model: TicketModel, theme: TicketTheme): number
     roundedRectPath(ctx, -stampWidth / 2 + 4, -stampHeight / 2 + 4, stampWidth - 8, stampHeight - 8, 3);
     ctx.stroke();
     const sub: Painter = { ctx, draw: true };
-    paintSpaced(sub, model.stamp, 0, -9, 14, 700, theme.accent, 1.5);
+    paintSpaced(sub, model.stamp, 0, -9, 14, 700, stampColor, 1.5);
     const noteLines = clampLines(wrapText(model.stampNote, stampWidth - 24, measure(9.5, 400)), 2, measure(9.5, 400), stampWidth - 24);
-    noteLines.forEach((text, index) => paintText(sub, text, 0, 8 + index * 11.5, 9.5, 400, theme.accent, 'center'));
+    noteLines.forEach((text, index) => paintText(sub, text, 0, 8 + index * 11.5, 9.5, 400, stampColor, 'center'));
     ctx.restore();
   }
   y += stampHeight + 26;

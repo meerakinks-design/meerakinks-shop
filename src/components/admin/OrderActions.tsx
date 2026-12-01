@@ -6,7 +6,9 @@ import { adminApi } from '@/lib/admin-api';
 import { ADMIN_NOTE_MAX } from '@/lib/constants/admin-orders';
 import { DELIVERY_STATUS_LABELS, type DeliveryStatusValue } from '@/lib/constants/order-status';
 import { formatFcfa } from '@/lib/money';
+import type { OrderRecap } from '@/lib/shop/order-types';
 import { DELIVERY_ADVANCE_LABELS, deliveryActions } from '@/lib/shop/order-admin';
+import { downloadAdminReceipt } from '@/lib/shop/receipt-download';
 
 interface OrderActionsProps {
   orderId: string;
@@ -15,12 +17,14 @@ interface OrderActionsProps {
   paid: number;
   /** Reste à payer (null : total à confirmer). */
   remaining: number | null;
+  /** Pour télécharger tout de suite le reçu « confirmé » quand la vendeuse confirme la commande. */
+  receipt?: { recap: OrderRecap; shopName?: string | undefined } | undefined;
 }
 
 type Pending = 'advance' | 'cancel' | null;
 
 /** Le prochain geste de la vendeuse, et l'annulation (avec retour du stock). Livrée ou annulée : définitif (RM-16). */
-export function OrderActions({ orderId, status, paid, remaining }: OrderActionsProps) {
+export function OrderActions({ orderId, status, paid, remaining, receipt }: OrderActionsProps) {
   const router = useRouter();
   const { next, canCancel } = deliveryActions(status);
   const [confirming, setConfirming] = useState<'advance' | 'cancel' | null>(null);
@@ -46,7 +50,21 @@ export function OrderActions({ orderId, status, paid, remaining }: OrderActionsP
       if (result.data.refundDue > 0) parts.push(`Pense à rembourser ${formatFcfa(result.data.refundDue)} au client.`);
       setMessage(parts.join(' '));
     } else {
-      setMessage(target === 'CONFIRMED' ? 'Commande confirmée : elle est prise en charge. Le stock reste réservé pour elle.' : `Statut mis à jour : ${DELIVERY_STATUS_LABELS[target]}.`);
+      if (target === 'CONFIRMED') {
+        const confirmedText = 'Commande confirmée : elle est prise en charge. Le stock reste réservé pour elle.';
+        setMessage(confirmedText);
+        // Le reçu « confirmé » (le même que celui de la cliente) se télécharge tout de suite, pour être remis à son client.
+        if (receipt) {
+          try {
+            await downloadAdminReceipt(receipt.recap, { shopName: receipt.shopName, issuedAt: new Date(), confirmed: true });
+            setMessage(`${confirmedText} Le reçu confirmé a été téléchargé : tu peux le donner à ton client.`);
+          } catch {
+            setMessage(`${confirmedText} Le reçu n’a pas pu être téléchargé : utilise le bouton « Télécharger le reçu confirmé » plus bas.`);
+          }
+        }
+      } else {
+        setMessage(`Statut mis à jour : ${DELIVERY_STATUS_LABELS[target]}.`);
+      }
     }
     router.refresh();
   }

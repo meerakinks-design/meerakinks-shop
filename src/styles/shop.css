@@ -451,11 +451,8 @@ body:has(dialog[open]) { overflow: hidden; }
 /* Rouge sous 5 et à 0, jaune de 5 à 10, vert au-dessus de 10. Le mot et la quantité disent la même chose que la couleur. */
 .stock-notice { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.6rem; margin: 0 0 var(--space-3); padding: 0.4rem 0.9rem; border-radius: 999px; font-size: 0.9375rem; line-height: 1.3; color: var(--stock-ink); background: var(--stock-bg); }
 .stock-notice strong { font-weight: 800; }
-.stock-notice .stock-count { font-variant-numeric: tabular-nums; }
-.stock-notice .stock-count::before { content: '· '; }
 .stock-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--stock-dot); flex: none; }
 .stock-notice[data-level='out'], .stock-notice[data-level='low'] { --stock-ink: #8f1d1d; --stock-bg: #fdeaea; --stock-dot: #c62828; }
-.stock-notice[data-level='medium'] { --stock-ink: #5e4400; --stock-bg: #fff3c4; --stock-dot: #e0a100; }
 .stock-notice[data-level='high'] { --stock-ink: #1f5a23; --stock-bg: #e4f3e5; --stock-dot: #2e7d32; }
 
 /* Produit épuisé : photo en noir et blanc, filigrane rouge en travers, « + » grisé. */

@@ -3,10 +3,12 @@ import { deleteJson, postJson, putJson } from '@/lib/api-client';
 import { ADMIN_ORDERS_API_PATH } from '@/lib/constants/admin-orders';
 import type { CloudinaryResourceType, UploadKind } from '@/lib/constants/images';
 import type { DeliveryStatusValue } from '@/lib/constants/order-status';
+import type { StockSignal } from '@/lib/shop/stock';
 import type { CategoryFormInput } from '@/lib/validation/category.schema';
 import type { DeliveryNotesFormInput, DeliveryZoneFormInput } from '@/lib/validation/delivery-zone.schema';
 import type { ProductFormInput } from '@/lib/validation/product.schema';
 import type { StoreSettingsFormInput } from '@/lib/validation/settings.schema';
+import type { HeroMediaCreateInput, HeroMediaUpdateInput } from '@/lib/validation/hero-media.schema';
 import type { TestimonialCreateInput, TestimonialUpdateInput } from '@/lib/validation/testimonial.schema';
 import type { DeliveryChangeResult, FeeResult, PaymentResult } from '@/server/services/orders-admin.service';
 
@@ -37,6 +39,8 @@ export const adminApi = {
     create: (input: ProductFormInput) => postJson<{ id: string; slug: string }>(`${BASE}/products`, input),
     update: (id: string, input: ProductFormInput) => putJson<{ id: string; slug: string }>(`${BASE}/products/${encodeURIComponent(id)}`, input),
     remove: (id: string) => deleteJson<Record<string, never>>(`${BASE}/products/${encodeURIComponent(id)}`),
+    /** La vendeuse signale l'état du stock d'un soin : disponible, presque épuisé ou épuisé. */
+    setStock: (id: string, signal: StockSignal) => putJson<{ id: string; signal: StockSignal; stock: number }>(`${BASE}/products/${encodeURIComponent(id)}/stock`, { signal }),
   },
   categories: {
     create: (input: CategoryFormInput) => postJson<{ id: string; slug: string }>(`${BASE}/categories`, input),
@@ -72,6 +76,12 @@ export const adminApi = {
     update: (id: string, input: TestimonialUpdateInput) => putJson<{ id: string }>(`${BASE}/testimonials/${encodeURIComponent(id)}`, input),
     remove: (id: string) => deleteJson<Record<string, never>>(`${BASE}/testimonials/${encodeURIComponent(id)}`),
     reorder: (ids: string[]) => putJson<Record<string, never>>(`${BASE}/testimonials/order`, { ids }),
+  },
+  // Médias du héro de la landing (écran /admin/hero) : image, GIF ou courte vidéo pour les événements.
+  hero: {
+    create: (input: HeroMediaCreateInput) => postJson<{ id: string }>(`${BASE}/hero`, input),
+    update: (id: string, input: HeroMediaUpdateInput) => putJson<{ id: string }>(`${BASE}/hero/${encodeURIComponent(id)}`, input),
+    remove: (id: string) => deleteJson<Record<string, never>>(`${BASE}/hero/${encodeURIComponent(id)}`),
   },
   uploads: {
     sign: (kind: UploadKind = 'image') => postJson<UploadSignature>(`${BASE}/uploads/sign`, { kind }),

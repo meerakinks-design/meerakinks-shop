@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DeliveryFeeForm, InternalNoteForm } from '@/components/admin/OrderSideForms';
 import { OrderActions } from '@/components/admin/OrderActions';
+import { OrderReceipt } from '@/components/admin/OrderReceipt';
 import { OrderEmails, type OrderEmailView } from '@/components/admin/OrderEmails';
 import { DeliveryBadge, PaymentBadge } from '@/components/admin/OrderBadges';
 import { PaymentPanel, type PaymentLineView } from '@/components/admin/PaymentPanel';
@@ -16,7 +17,9 @@ import { netPaid, remainingToPay } from '@/lib/shop/payments';
 import { formatPhoneDisplay } from '@/lib/shop/phone';
 import { whatsappLink } from '@/lib/shop/whatsapp';
 import { requireAdminPage } from '@/server/auth/guards';
+import { recapFromAdminOrder } from '@/lib/shop/receipt-download';
 import { getAdminOrder } from '@/server/services/orders-admin.service';
+import { getStoreSettings } from '@/server/services/settings.service';
 
 export const metadata: Metadata = { title: 'Commande' };
 export const dynamic = 'force-dynamic';
@@ -32,6 +35,9 @@ export default async function OrderDetailPage({ params }: { params: { id: string
   const order = await getAdminOrder(params.id);
   if (!order) notFound();
 
+  const settings = await getStoreSettings();
+  const recap = recapFromAdminOrder(order);
+  const confirmedAt = order.history.find((entry) => entry.kind === 'DELIVERY' && entry.newValue === 'CONFIRMED')?.createdAt ?? order.createdAt;
   const paid = netPaid(order.payments);
   const remaining = remainingToPay(order.total, paid);
   const owed = refundDue(order.deliveryStatus, order.payments);
@@ -95,7 +101,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
       )}
 
       <div className="stack">
-        <OrderActions orderId={order.id} status={order.deliveryStatus} paid={paid} remaining={remaining} />
+        <OrderActions orderId={order.id} status={order.deliveryStatus} paid={paid} remaining={remaining} receipt={{ recap, shopName: settings?.storeName }} />
 
         <div className="detail-grid">
           <section className="card detail-card" aria-labelledby="client-title">
@@ -223,6 +229,9 @@ export default async function OrderDetailPage({ params }: { params: { id: string
           <section className="card detail-card" aria-labelledby="notes-title">
             <h2 id="notes-title">Note et reçu</h2>
             <InternalNoteForm orderId={order.id} initial={order.internalNote} />
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <OrderReceipt recap={recap} status={order.deliveryStatus} shopName={settings?.storeName} issuedAt={(order.deliveryStatus === 'PENDING' ? order.createdAt : confirmedAt).toISOString()} />
+            </div>
             {order.receipt && (
               <p style={{ marginBottom: 0, marginTop: 'var(--space-3)' }}>
                 <a className="btn btn-quiet" href={`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(order.id)}/receipt`} target="_blank" rel="noopener noreferrer">

@@ -142,3 +142,17 @@
 
 /* Offre : l'ancien total barré, à gauche du total réel, dans le bouton « Ajouter au panier » et dans la barre collée. */
 .purchase-add-old, .sticky-buy-old { margin-right: 0.35rem; font-size: 0.8em; font-weight: 500; opacity: 0.7; text-decoration-line: line-through; text-decoration-thickness: 1px; }
+
+/* Vidéo d'utilisation (fiche d'un soin ou d'une offre) : en bas de la fiche, dans la colonne unique, à la largeur de la page. */
+.fiche-video video { display: block; width: 100%; max-width: 44rem; max-height: 75vh; margin-inline: auto; border-radius: var(--radius-lg, 1rem); background: #1c1410; }
+.fiche-video h2 { margin-bottom: var(--space-3); }
+
+/* Mode d'emploi de chaque soin d'une offre (duo, gamme complète) : une carte par soin, les étapes numérotées, la vidéo à la demande. */
+.fiche-howto-list { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .fiche-howto-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fiche-howto-item h3 { margin: 0 0 var(--space-2); font-size: 1.0625rem; }
+.fiche-howto-item h3 a { text-decoration: none; color: inherit; }
+.fiche-howto-item h3 a:hover { text-decoration: underline; }
+.fiche-howto-video { margin-top: var(--space-3); }
+.fiche-howto-video summary { cursor: pointer; font-weight: 700; }
+.fiche-howto-video video { display: block; width: 100%; max-height: 60vh; margin-top: var(--space-2); border-radius: var(--radius-lg, 1rem); background: #1c1410; }

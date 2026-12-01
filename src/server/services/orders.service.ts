@@ -137,7 +137,7 @@ export async function createOrder(input: OrderInput): Promise<{ order: OrderCrea
     try {
       const order = await prisma.$transaction((tx) => insertOrder(tx, input), TRANSACTION_OPTIONS);
       logInfo('order.created', { reference: order.reference, lines: order.lines.length, zoneType: order.zoneType });
-      // Le stock vient de baisser : les pages de la boutique (compteur « disponibles », bouton « + ») sont rafraîchies sans attendre l'heure.
+      // Le stock vient de baisser : les pages de la boutique (état « Disponible » ou « Presque épuisé », bouton « + ») sont rafraîchies sans attendre l'heure.
       await refreshStockPagesById(input.items.map((item) => item.productId));
       return { order, created: true };
     } catch (error) {

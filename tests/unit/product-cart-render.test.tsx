@@ -90,16 +90,14 @@ describe('achat sur la fiche produit', () => {
     expect(out).not.toContain('sticky-buy');
   });
 
-  it('affiche le stock avec sa couleur : rouge sous 5, jaune de 5 à 10, vert au-dessus de 10, rien si non suivi', () => {
+  it('affiche l’état du stock avec sa couleur, sans jamais montrer le nombre : rouge sous 5, vert sinon, rien si non suivi', () => {
     const level = (stock: number | null) => wrap(<ProductPurchase product={{ id: 'p9', name: 'Soin', price: 4000, stock }} />);
     expect(level(3)).toContain('data-level="low"');
-    expect(level(3)).toContain('3 disponibles');
-    expect(level(3)).toContain('Déjà presque épuisé');
-    expect(level(10)).toContain('data-level="medium"');
-    expect(level(10)).toContain('Presque épuisé');
-    expect(level(11)).toContain('data-level="high"');
-    expect(level(30)).toContain('30 disponibles');
-    expect(level(30)).toContain('Disponible');
+    expect(level(3)).toContain('Presque épuisé');
+    expect(level(3)).not.toContain('disponibles');
+    expect(level(10)).toContain('data-level="high"');
+    expect(level(10)).toContain('Disponible');
+    expect(level(30)).not.toMatch(/30 disponibles|stock-count/);
     expect(level(null)).not.toContain('stock-notice');
   });
 });

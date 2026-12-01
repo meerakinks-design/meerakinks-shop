@@ -13,6 +13,10 @@ export const FICHE = {
   tag: { offerDuo: 'Offre duo', offerRange: 'Offre gamme complète', offer: 'Offre' },
   facts: { size: 'Contenance', type: 'Type', benefits: 'Bienfaits', need: 'Besoin', contents: 'Contenu' },
   usage: 'Mode d’emploi',
+  /** Sous le mode d'emploi : la vidéo montrant comment utiliser le produit ou l'offre. */
+  video: { title: 'Voir comment l’utiliser', titleOffer: 'Voir comment utiliser cette offre', unsupported: 'Votre navigateur ne sait pas lire cette vidéo.', label: (name: string) => `Vidéo d’utilisation : ${name}` },
+  /** Fiche d'une offre : le mode d'emploi de chaque soin qu'elle contient. */
+  howto: { title: 'Comment utiliser chaque soin', video: 'Voir la vidéo' },
   precautions: 'Précautions',
   extras: 'Caractéristiques',
   inci: 'Ingrédients (INCI)',

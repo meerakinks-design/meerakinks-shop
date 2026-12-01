@@ -16,6 +16,9 @@ export const productImageSchema = z.object({
   alt: z.string().trim().min(2, 'Décris chaque photo en quelques mots.').max(125, 'Description trop longue (125 caractères maximum).'),
 });
 
+/** Vidéo d'utilisation déjà envoyée chez Cloudinary (l'adresse est revérifiée côté serveur). */
+export const usageVideoSchema = z.object({ url: z.string().url().max(500), publicId: z.string().min(1).max(200) });
+
 const emptyToNull = (max: number) =>
   z
     .string()
@@ -72,6 +75,8 @@ export const productInputSchema = z
     // 600 caractères par ligne : la liste d'ingrédients (INCI) d'un soin tient sur une ligne « Ingrédients (INCI) : Aqua, … ».
     characteristics: z.array(z.string().trim().min(1).max(600, 'Ligne trop longue (600 caractères maximum).')).max(20, '20 caractéristiques maximum.'),
     usageAdvice: emptyToNull(3000),
+    // Vidéo d'utilisation facultative (soin, duo ou gamme complète) ; null = aucune.
+    usageVideo: usageVideoSchema.nullish().transform((value) => value ?? null),
     price: z
       .number({ required_error: 'Indique un prix en FCFA.', invalid_type_error: 'Indique un prix en FCFA.' })
       .int('Le prix doit être un nombre entier.')

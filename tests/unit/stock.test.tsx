@@ -9,12 +9,16 @@ import {
   BUNDLE_SLUGS,
   INITIAL_CARE_STOCK,
   RESTOCK_ALERT_AT,
+  STOCK_SIGNALS,
+  STOCK_SIGNAL_LABELS,
+  STOCK_SIGNAL_VALUES,
   affectedSlugs,
   bundleComponentSlugs,
   bundleStock,
   expandStockClaims,
   initialStockFor,
   needsRestock,
+  signalFromStock,
   stockLevel,
   stockNotice,
 } from '@/lib/shop/stock';
@@ -30,44 +34,78 @@ const read = (file: string) => readFileSync(path.join(__dirname, '..', '..', fil
 const CARE_SLUGS = CATALOGUE.filter(isProduct).map((entry) => entry.slug);
 
 describe('niveaux de stock affichés au client', () => {
-  it('rouge sous 5, jaune de 5 à 10, vert au-dessus de 10, épuisé à 0, rien si non suivi', () => {
+  it('rouge sous 5, vert à partir de 5, épuisé à 0, rien si non suivi', () => {
     expect(stockLevel(null)).toBe('untracked');
     expect(stockLevel(0)).toBe('out');
     expect(stockLevel(1)).toBe('low');
     expect(stockLevel(4)).toBe('low');
-    expect(stockLevel(5)).toBe('medium');
-    expect(stockLevel(10)).toBe('medium');
-    expect(stockLevel(11)).toBe('high');
+    expect(stockLevel(5)).toBe('high');
     expect(stockLevel(30)).toBe('high');
   });
 
-  it('les mots et les quantités', () => {
+  it('les mots, sans aucune quantité', () => {
     expect(stockNotice(null)).toBeNull();
-    expect(stockNotice(0)).toEqual({ level: 'out', label: 'Produit épuisé', count: '' });
-    expect(stockNotice(1)).toEqual({ level: 'low', label: 'Déjà presque épuisé', count: '1 disponible' });
-    expect(stockNotice(4)?.count).toBe('4 disponibles');
-    expect(stockNotice(8)).toEqual({ level: 'medium', label: 'Presque épuisé', count: '8 disponibles' });
-    expect(stockNotice(30)).toEqual({ level: 'high', label: 'Disponible', count: '30 disponibles' });
+    expect(stockNotice(0)).toEqual({ level: 'out', label: 'Produit épuisé' });
+    expect(stockNotice(1)).toEqual({ level: 'low', label: 'Presque épuisé' });
+    expect(stockNotice(4)).toEqual({ level: 'low', label: 'Presque épuisé' });
+    expect(stockNotice(8)).toEqual({ level: 'high', label: 'Disponible' });
+    expect(stockNotice(30)).toEqual({ level: 'high', label: 'Disponible' });
   });
 
-  it('la pastille rend le mot, la quantité et le niveau (couleur) ; rien si le stock n’est pas suivi', () => {
+  it('la pastille rend le mot et le niveau (couleur), jamais le nombre ; rien si le stock n’est pas suivi', () => {
     const html = renderToStaticMarkup(<StockNotice stock={12} />);
     expect(html).toContain('data-level="high"');
     expect(html).toContain('Disponible');
-    expect(html).toContain('12 disponibles');
+    expect(html).not.toMatch(/12|disponibles|stock-count/);
     expect(renderToStaticMarkup(<StockNotice stock={null} />)).toBe('');
     expect(renderToStaticMarkup(<StockNotice stock={0} />)).toContain('Produit épuisé');
+    expect(renderToStaticMarkup(<StockNotice stock={3} />)).not.toMatch(/\b3\b/);
     expect(renderToStaticMarkup(<SoldOutMark />)).toContain('Produit épuisé');
   });
 
-  it('le CSS : rouge, jaune, vert, filigrane rouge, photo en noir et blanc', () => {
+  it('le CSS : rouge, vert, filigrane rouge, photo en noir et blanc, plus de compteur', () => {
     const css = read('src/styles/shop.css');
     expect(css).toMatch(/\.stock-notice\[data-level='low'\]/);
-    expect(css).toMatch(/\.stock-notice\[data-level='medium'\][^}]*#e0a100/);
     expect(css).toMatch(/\.stock-notice\[data-level='high'\][^}]*#2e7d32/);
+    expect(css).not.toContain('stock-count');
     expect(css).toMatch(/\.is-sold-out img[^{]*\{ filter: grayscale\(1\)/);
     expect(css).toMatch(/\.sold-out-mark \{[^}]*rgb\(198 40 40/);
     expect(read('src/styles/showcase.css')).toContain('.showcase-add-btn.is-disabled');
+  });
+});
+
+describe('signalement du stock par la vendeuse (admin)', () => {
+  it('trois états : disponible (30), presque épuisé (4, sous 5), épuisé (0)', () => {
+    expect(STOCK_SIGNALS).toEqual(['AVAILABLE', 'LOW', 'OUT']);
+    expect(STOCK_SIGNAL_VALUES).toEqual({ AVAILABLE: 30, LOW: 4, OUT: 0 });
+    expect(STOCK_SIGNAL_LABELS).toEqual({ AVAILABLE: 'Disponible', LOW: 'Presque épuisé', OUT: 'Épuisé' });
+  });
+
+  it('chaque signalement donne le niveau que le client voit, et on retrouve l’état depuis le stock', () => {
+    expect(stockLevel(STOCK_SIGNAL_VALUES.AVAILABLE)).toBe('high');
+    expect(stockLevel(STOCK_SIGNAL_VALUES.LOW)).toBe('low');
+    expect(stockLevel(STOCK_SIGNAL_VALUES.OUT)).toBe('out');
+    expect(signalFromStock(null)).toBeNull();
+    expect(signalFromStock(0)).toBe('OUT');
+    expect(signalFromStock(3)).toBe('LOW');
+    expect(signalFromStock(5)).toBe('AVAILABLE');
+    for (const signal of STOCK_SIGNALS) expect(signalFromStock(STOCK_SIGNAL_VALUES[signal])).toBe(signal);
+  });
+
+  it('la route, le service et l’écran existent : trois boutons par soin, rien sur les offres', () => {
+    const route = read('src/app/api/v1/admin/products/[id]/stock/route.ts');
+    expect(route).toContain('requireAdminApi');
+    expect(route).toContain('assertSameOrigin');
+    expect(route).toContain('setProductStockSignal');
+    const service = read('src/server/services/products.service.ts');
+    expect(service).toContain('BUNDLE_SLUGS.includes(product.slug)');
+    expect(service).toContain('refreshStockPages');
+    const page = read('src/app/admin/(protege)/produits/page.tsx');
+    expect(page).toContain('<StockSignal');
+    expect(page).toContain('suit celui de ses soins');
+    const widget = read('src/components/admin/StockSignal.tsx');
+    expect(widget).toContain('aria-pressed');
+    expect(widget).toContain('role={message.kind');
   });
 });
 

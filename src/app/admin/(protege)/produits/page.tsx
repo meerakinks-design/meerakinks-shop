@@ -4,7 +4,8 @@ import { EmptyState } from '@/components/admin/EmptyState';
 import { cloudinaryThumbnail } from '@/lib/cloudinary-url';
 import { PRODUCT_STATUS_LABELS, type ProductStatusValue } from '@/lib/constants/product';
 import { formatFcfa } from '@/lib/money';
-import { BUNDLE_SLUGS, needsRestock } from '@/lib/shop/stock';
+import { BUNDLE_SLUGS, needsRestock, signalFromStock } from '@/lib/shop/stock';
+import { StockSignal } from '@/components/admin/StockSignal';
 import { requireAdminPage } from '@/server/auth/guards';
 import { listAdminProducts } from '@/server/services/products.service';
 
@@ -27,7 +28,7 @@ const BADGE_BY_STATUS: Record<ProductStatusValue, string> = {
   ARCHIVED: 'badge-warn',
 };
 
-const stockLabel = (stock: number | null) => (stock === null ? 'Stock non suivi' : stock === 0 ? 'Épuisé' : `${stock} en stock`);
+const stockLabel = (stock: number | null) => (stock === null ? 'Stock non suivi' : stock <= 0 ? 'Épuisé' : stock < 5 ? 'Presque épuisé' : 'Disponible');
 const isBundleProduct = (slug: string) => BUNDLE_SLUGS.includes(slug);
 
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
@@ -109,6 +110,11 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     <span className={`badge ${BADGE_BY_STATUS[product.status]}`}>{PRODUCT_STATUS_LABELS[product.status]}</span>
                   </span>
                 </Link>
+                {isBundleProduct(product.slug) ? (
+                  <p className="help-text stock-signal-bundle">Le stock de cette offre suit celui de ses soins.</p>
+                ) : (
+                  <StockSignal productId={product.id} name={product.name} current={signalFromStock(product.stock)} />
+                )}
               </li>
             );
           })}

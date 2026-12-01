@@ -57,7 +57,7 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
       id: 'stock',
       title: '3. Stock et disponibilité',
       paragraphs: [
-        'Chaque soin a un stock limité, affiché sur sa fiche : « Disponible », « Presque épuisé », « Déjà presque épuisé » ou « Produit épuisé ». Un produit épuisé ne peut pas être ajouté au panier.',
+        'Chaque soin a un stock limité, affiché sur sa fiche, sans quantité : « Disponible », « Presque épuisé » ou « Produit épuisé ». Un produit épuisé ne peut pas être ajouté au panier.',
         'Un duo ou la gamme complète est disponible tant que chacun de ses soins l’est.',
         'Quand votre commande est enregistrée, les produits commandés sont mis de côté pour vous : ils sont retirés du stock. Si la commande est annulée, ils y sont remis.',
       ],

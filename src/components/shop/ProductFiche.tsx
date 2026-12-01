@@ -5,7 +5,7 @@ import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { FICHE } from '@/content/fiche-produit';
 import { hasPromotion, isOutOfStock } from '@/lib/shop/product-display';
 import { parseSheet } from '@/lib/shop/product-sheet';
-import { BundleSections, FicheFacts, FicheTag, ProductSheetSections, RelatedOffers } from './FicheSections';
+import { BundleSections, FicheFacts, FicheTag, ProductSheetSections, RelatedOffers, UsageVideo } from './FicheSections';
 import { FichePrice } from './FichePrice';
 import { ProductGallery } from './ProductGallery';
 
@@ -18,6 +18,8 @@ export interface FicheProduct {
   salePrice: number | null;
   characteristics: string[];
   usageAdvice: string | null;
+  /** Vidéo d'utilisation (Cloudinary), si la vendeuse en a envoyé une depuis l'admin. */
+  usageVideoUrl?: string | null;
   images: Array<{ url: string; alt: string }>;
   isNew?: boolean;
   /** Stock suivi (null ou absent = non suivi) : à 0, la photo passe en noir et blanc avec le filigrane « Produit épuisé ». */
@@ -87,7 +89,18 @@ export function ProductFiche({ product, components = [], offers = [], order, inf
       {/* Le reste du détail (mode d'emploi, précautions, ingrédients ; contenu d'une offre ; offres liées) : UNE seule colonne sous la galerie et la colonne de droite,
           avec les mêmes marges que les sections de la landing (.container). */}
       <div className="fiche-detail">
-        {entry && isBundle(entry) ? <BundleSections components={components} sheet={sheet} entry={entry} /> : <ProductSheetSections sheet={sheet} />}
+        {entry && isBundle(entry) ? (
+          <BundleSections components={components} sheet={sheet} entry={entry} video={product.usageVideoUrl} name={product.name} />
+        ) : (
+          <>
+            <ProductSheetSections sheet={sheet} />
+            {product.usageVideoUrl && (
+              <div className="fiche-sheet">
+                <UsageVideo url={product.usageVideoUrl} name={product.name} title={FICHE.video.title} />
+              </div>
+            )}
+          </>
+        )}
         <RelatedOffers offers={offers} {...(entry ? { entry } : {})} />
       </div>
 

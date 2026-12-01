@@ -7,7 +7,8 @@ import type { ShopCategory, ShopProduct } from '@/lib/shop/sections';
 import type { ShopParams } from '@/lib/shop/search';
 import { emptyZones, type PublicZones } from '@/lib/shop/zones';
 import { DEFAULT_DELAYS, summarizeDelays, type DeliveryNotes, type DelaySummary } from '@/lib/shop/delivery-delay';
-import { MAX_TESTIMONIALS } from '@/lib/constants/images';
+import { MAX_HERO_MEDIA, MAX_TESTIMONIALS } from '@/lib/constants/images';
+import { pickHeroMedia } from '@/lib/shop/hero-media';
 import { prisma } from '@/server/db';
 import { withBundleStock } from '@/server/services/stock.service';
 
@@ -241,6 +242,8 @@ const FICHE_CARD_SELECT = {
   salePrice: true,
   stock: true,
   characteristics: true,
+  usageAdvice: true,
+  usageVideoUrl: true,
   images: { orderBy: { position: 'asc' }, take: 1, select: { url: true, alt: true } },
 } satisfies Prisma.ProductSelect;
 
@@ -254,6 +257,8 @@ const toFicheCard = (row: FicheCardRecord): FicheCardRow => ({
   salePrice: row.salePrice,
   stock: row.stock,
   characteristics: row.characteristics,
+  usageAdvice: row.usageAdvice,
+  usageVideoUrl: row.usageVideoUrl,
   image: row.images[0] ?? null,
 });
 
@@ -405,6 +410,7 @@ export async function getProductPage(id: string, now: Date = new Date()) {
       description: true,
       characteristics: true,
       usageAdvice: true,
+      usageVideoUrl: true,
       weightGrams: true,
       sku: true,
       seoTitle: true,
@@ -422,6 +428,7 @@ export async function getProductPage(id: string, now: Date = new Date()) {
     description: row.description,
     characteristics: row.characteristics,
     usageAdvice: row.usageAdvice,
+    usageVideoUrl: row.usageVideoUrl,
     weightGrams: row.weightGrams,
     sku: row.sku,
     seoTitle: row.seoTitle,
@@ -450,4 +457,19 @@ export async function listSitemapEntries() {
     prisma.category.findMany({ where: { isArchived: false, products: { some: PUBLISHED } }, select: { slug: true } }),
   ]);
   return { products, categories };
+}
+
+/**
+ * Média du héro de la landing choisi dans l'admin (« Héro (accueil) ») : celui qui est en cours aujourd'hui, ou null (l'affiche d'origine).
+ * Jamais bloquant : une panne de base laisse l'affiche d'origine.
+ */
+export async function getHeroMedia(now: Date = new Date()): Promise<{ kind: 'IMAGE' | 'VIDEO'; url: string; alt: string } | null> {
+  if (skipDatabase()) return null;
+  try {
+    const active = await prisma.heroMedia.findMany({ where: { isActive: true }, orderBy: { createdAt: 'desc' }, take: MAX_HERO_MEDIA, select: { kind: true, url: true, alt: true, startsOn: true, endsOn: true, isActive: true, createdAt: true } });
+    const current = pickHeroMedia(active, now);
+    return current ? { kind: current.kind, url: current.url, alt: current.alt } : null;
+  } catch {
+    return null;
+  }
 }

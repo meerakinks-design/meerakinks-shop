@@ -53,6 +53,15 @@ export function createUploadSignature(nowMs: number = Date.now(), kind: UploadKi
  * sans cette vérification, un client pourrait enregistrer n'importe quelle URL externe comme photo.
  */
 export function isOwnCloudinaryImage(image: { url: string; publicId: string }, cloudName: string, folder: string = CLOUDINARY_UPLOAD_FOLDER): boolean {
+  return isOwnCloudinaryAsset(image, cloudName, folder, 'image');
+}
+
+/** Même vérification pour une vidéo : adresse `/video/upload/` de NOTRE compte, dossier attendu. */
+export function isOwnCloudinaryVideo(video: { url: string; publicId: string }, cloudName: string, folder: string): boolean {
+  return isOwnCloudinaryAsset(video, cloudName, folder, 'video');
+}
+
+function isOwnCloudinaryAsset(image: { url: string; publicId: string }, cloudName: string, folder: string, resourceType: 'image' | 'video'): boolean {
   let parsed: URL;
   try {
     parsed = new URL(image.url);
@@ -60,14 +69,14 @@ export function isOwnCloudinaryImage(image: { url: string; publicId: string }, c
     return false;
   }
   if (parsed.protocol !== 'https:' || parsed.search !== '' || parsed.hash !== '') return false;
-  if (!parsed.pathname.startsWith(`/${cloudName}/image/upload/`)) return false;
+  if (!parsed.pathname.startsWith(`/${cloudName}/${resourceType}/upload/`)) return false;
   if (parsed.hostname !== 'res.cloudinary.com') return false;
   if (!image.publicId.startsWith(`${folder}/`) || image.publicId.includes('..')) return false;
   return parsed.pathname.includes(`/${image.publicId}.`) || parsed.pathname.endsWith(`/${image.publicId}`);
 }
 
 /** Supprime des images chez Cloudinary. Au mieux : une panne ici ne doit jamais faire échouer l'enregistrement. */
-export async function deleteCloudinaryAssets(publicIds: string[]): Promise<void> {
+export async function deleteCloudinaryAssets(publicIds: string[], resourceType: 'image' | 'video' = 'image'): Promise<void> {
   if (publicIds.length === 0) return;
   let config: ReturnType<typeof getCloudinaryConfig>;
   try {
@@ -86,7 +95,7 @@ export async function deleteCloudinaryAssets(publicIds: string[]): Promise<void>
         api_key: config.apiKey,
         signature: signCloudinaryParams({ invalidate: 'true', public_id: publicId, timestamp }, config.apiSecret),
       });
-      const response = await fetch(`https://api.cloudinary.com/v1_1/${config.cloudName}/image/destroy`, {
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${config.cloudName}/${resourceType}/destroy`, {
         method: 'POST',
         body,
         signal: AbortSignal.timeout(8000),

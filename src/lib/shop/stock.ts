@@ -16,24 +16,20 @@ export function initialStockFor(slug: string): number | null {
 /** À partir de ce stock (inclus) et en dessous, l'admin demande à la vendeuse de recharger. */
 export const RESTOCK_ALERT_AT = 2;
 
-/** Côté client : en dessous de 5 → rouge ; de 5 à 10 → jaune ; au-dessus de 10 → vert. */
+/** Côté client, aucun nombre n'est affiché : sous 5 → « Presque épuisé » (rouge) ; 0 → « Produit épuisé » ; sinon « Disponible » (vert). */
 export const STOCK_RED_BELOW = 5;
-export const STOCK_YELLOW_UP_TO = 10;
 
-export type StockLevel = 'untracked' | 'out' | 'low' | 'medium' | 'high';
+export type StockLevel = 'untracked' | 'out' | 'low' | 'high';
 
 export interface StockNotice {
   level: Exclude<StockLevel, 'untracked'>;
-  /** Mot affiché : « Produit épuisé », « Déjà presque épuisé », « Presque épuisé », « Disponible ». */
+  /** Mot affiché : « Produit épuisé », « Presque épuisé », « Disponible ». Jamais de quantité. */
   label: string;
-  /** Quantité en toutes lettres : « 12 disponibles », « 1 disponible » ; vide si épuisé. */
-  count: string;
 }
 
 export const STOCK_LABELS: Record<Exclude<StockLevel, 'untracked'>, string> = {
   out: 'Produit épuisé',
-  low: 'Déjà presque épuisé',
-  medium: 'Presque épuisé',
+  low: 'Presque épuisé',
   high: 'Disponible',
 };
 
@@ -41,15 +37,31 @@ export function stockLevel(stock: number | null): StockLevel {
   if (stock === null) return 'untracked';
   if (stock <= 0) return 'out';
   if (stock < STOCK_RED_BELOW) return 'low';
-  if (stock <= STOCK_YELLOW_UP_TO) return 'medium';
   return 'high';
 }
 
 /** Ce que la fiche produit affiche sous le prix ; null quand le stock n'est pas suivi (rien à dire). */
 export function stockNotice(stock: number | null): StockNotice | null {
   const level = stockLevel(stock);
-  if (level === 'untracked' || stock === null) return null;
-  return { level, label: STOCK_LABELS[level], count: stock <= 0 ? '' : `${stock} ${stock > 1 ? 'disponibles' : 'disponible'}` };
+  return level === 'untracked' ? null : { level, label: STOCK_LABELS[level] };
+}
+
+// ---------------------------------------------------------------------------
+// Signalement par la vendeuse (admin) : trois états, sans chiffre à saisir
+// ---------------------------------------------------------------------------
+
+export const STOCK_SIGNALS = ['AVAILABLE', 'LOW', 'OUT'] as const;
+export type StockSignal = (typeof STOCK_SIGNALS)[number];
+
+/** Stock enregistré pour chaque signalement : « Disponible » = stock de départ (30), « Presque épuisé » = 4 (sous 5), « Épuisé » = 0. */
+export const STOCK_SIGNAL_VALUES: Record<StockSignal, number> = { AVAILABLE: INITIAL_CARE_STOCK, LOW: STOCK_RED_BELOW - 1, OUT: 0 };
+
+export const STOCK_SIGNAL_LABELS: Record<StockSignal, string> = { AVAILABLE: 'Disponible', LOW: 'Presque épuisé', OUT: 'Épuisé' };
+
+/** L'état que la vendeuse voit actuellement (null : stock non suivi). */
+export function signalFromStock(stock: number | null): StockSignal | null {
+  const level = stockLevel(stock);
+  return level === 'untracked' ? null : level === 'out' ? 'OUT' : level === 'low' ? 'LOW' : 'AVAILABLE';
 }
 
 /** La vendeuse doit recharger : stock suivi à 2 ou moins (épuisé compris). */

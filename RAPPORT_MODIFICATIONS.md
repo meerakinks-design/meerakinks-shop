@@ -1,9 +1,43 @@
-# Rapport des modifications : 30 novembre 2026 (logo du footer animé, fiche produit en deux zones, llms.txt, textes légaux)
+# Rapport des modifications : 1er décembre 2026 (stock signalé par la vendeuse, reçu confirmé, vidéos d'utilisation, héro modifiable)
 
-Base : `boutique-12.zip`.
+Base : `boutique-13-prix-barres-email.zip` (prix barrés et e-mails fusionnés tels quels).
+
+## Stock : plus de chiffre côté client, la vendeuse signale elle-même
+- **Côté client** : plus aucun nombre. Seulement « Disponible » (vert), « Presque épuisé » (rouge, moins de 5) ou « Produit épuisé » (« + » grisé, filigrane rouge).
+- **Admin → Produits** : sous chaque soin, trois boutons **Disponible / Presque épuisé / Épuisé**. Un clic met le site à jour tout de suite (message de succès ou d'erreur). Chaque état enregistre un stock : 30, 4 ou 0. Les duos et la gamme complète suivent leurs soins (rien à signaler dessus).
+- Les commandes continuent de retirer le stock automatiquement ; la vendeuse peut corriger à tout moment avec les trois boutons.
+- Fichiers : `src/lib/shop/stock.ts`, `StockNotice.tsx`, `components/admin/StockSignal.tsx`, route `PUT /api/v1/admin/products/[id]/stock`, `setProductStockSignal` (products.service).
+
+## Reçu confirmé téléchargeable depuis l'admin
+- Fiche commande → bouton **« Télécharger le reçu (PNG) »** : le même ticket que celui de la cliente, avec frais et total à jour.
+- **Quand la vendeuse clique sur « Confirmer »**, le reçu « COMMANDE CONFIRMÉE » se télécharge tout de suite : elle peut le donner à son client. Ensuite le bouton devient « Télécharger le reçu confirmé ».
+- Le reçu confirmé ne dit jamais qu'un paiement est reçu. Commande annulée : pas de reçu.
+- Fichiers : `receipt-download.ts`, `receipt-ticket.ts` (tampon vert), `components/admin/OrderReceipt.tsx`, `OrderActions.tsx`.
+
+## Vidéos d'utilisation (produits, duos, gamme complète)
+- **Admin → Produits → fiche du produit** : nouvelle section « Vidéo d'utilisation ». Envoi direct chez Cloudinary avec **barre de progression, message de succès et message d'erreur** (format, taille 100 Mo max, réseau). Remplacer ou retirer supprime l'ancien fichier chez Cloudinary.
+- **Sur le site** : la vidéo s'affiche en bas de la fiche (« Voir comment l'utiliser »), chargée seulement au clic.
+- **Duos et gamme complète** : nouvelle section « Comment utiliser chaque soin » (mode d'emploi numéroté de chaque soin, lien vers sa fiche, sa vidéo à la demande). Une offre peut aussi avoir sa propre vidéo.
+- Base : colonnes `usageVideoUrl` / `usageVideoPublicId` (migration `20261201000000_usage_video_and_hero_media`).
+
+## Héro de l'accueil modifiable (image, GIF, vidéo)
+- **Admin → « Héro (accueil) »** : ajout d'une image, d'un GIF ou d'une courte vidéo avec nom d'événement (Noël, Saint-Valentin, Nouvel An…), **dates de début et de fin facultatives** (fin incluse), case « Afficher sur l'accueil ». Plusieurs médias peuvent être programmés : le plus récent parmi ceux en cours s'affiche.
+- **L'affiche d'origine n'est jamais supprimée** : elle revient dès qu'aucun média n'est en cours.
+- Vidéo : lecture automatique, sans son, en boucle ; figée si le visiteur a demandé de réduire les animations.
+- La landing se rafraîchit à l'enregistrement et au plus tard dans l'heure (changement de date automatique).
+- Base : table `HeroMedia`. Fichiers : `hero-media.ts`, `hero-media.service.ts`, `HeroManager.tsx`, `HeroVideo.tsx`.
+
+## Tests
+`stock`, `product-cart-render`, `llms-txt`, `receipt-ticket` adaptés ; nouveaux : `receipt-admin`, `usage-video`, `hero-media`. Non lancés ici (pas de `node_modules`).
+
+## À faire de ton côté
+- `prisma migrate deploy` (deux migrations : prix barrés/e-mail et vidéos/héro), puis `npm test` et `npm run typecheck`.
+- Pour les vidéos : le plan Cloudinary gratuit limite chaque vidéo à 100 Mo.
+
+---
 
 ## 1er décembre 2026 (matin) : logs Vercel — 403 sur les emails et le formulaire de contact, erreur Prisma `visitorKey`
-Base : `boutique-14.zip`. Source : 24 lignes de logs Vercel (05:16 → 05:46 UTC, production).
+Base : `boutique-14.zip` (patch fourni dans `boutique-15.zip`, fusionné ici). Source : 24 lignes de logs Vercel (05:16 → 05:46 UTC, production).
 
 **Ce que disaient les logs**
 - `email.failed` (type `NEW_VISITOR`, `status: 403`) ×4 sur `/api/v1/track/arrival` et `contact.failed` (`status: 403`) ×3 sur `/api/v1/contact` : c'est **Resend qui refuse l'envoi**, pas une route qui plante. Les deux chemins passent par le même client Resend, donc une seule cause de configuration.
@@ -27,12 +61,11 @@ Base : `boutique-14.zip`. Source : 24 lignes de logs Vercel (05:16 → 05:46 UTC
 **Vérifié** : syntaxe de tous les fichiers modifiés ; suite complète `vitest` avant/après avec les mêmes 65 échecs (liés à mon environnement : client Prisma non généré, photos absentes) et aucun nouvel échec ; 23 nouveaux tests verts ; `tsc` : même nombre d'erreurs avant et après (toutes dues au client Prisma non généré).
 **Non vérifié** : `next build`, `prisma generate` et un envoi réel par Resend (réseau bloqué ici). Lance `npm test` et `npm run typecheck` chez toi.
 
-## 1er décembre 2026 : fusion boutique-13 + patch « prix barrés / emails », domaine officiel
-- **Fusion** : `boutique-13.zip` + `boutique-13-prix-barres-email.zip` (14 fichiers : 13 modifiés, dont `Price`, `ProductPurchase`, `ShowcaseCard`, `email-templates`, `notifications.service`, `fiche.css`, `showcase.css` et 3 tests, plus la migration `20261130120000_offer_old_prices`). Le patch est appliqué par-dessus boutique-13.
-- **Domaine officiel : `https://meerakinks.com`**. L'ancien `meerakinks.vercel.app` est remplacé dans `.env` (`NEXT_PUBLIC_SITE_URL`) et dans les tests (`env.test.ts`, `shop-seo.test.ts`). Rien d'autre n'était écrit en dur : sitemap, robots, métadonnées et `llms.txt` lisent tous `NEXT_PUBLIC_SITE_URL`. Le lien « AKATech » du pied de page (`akatech.vercel.app`) n'est pas concerné et reste inchangé.
-- **À faire côté Vercel** : ajouter `meerakinks.com` dans Settings > Domains, mettre `NEXT_PUBLIC_SITE_URL=https://meerakinks.com` dans Environment Variables (le `.env` du dépôt n'est pas celui de Vercel), puis redéployer.
-- **Resend** : le domaine étant maintenant à vous, on peut le vérifier dans Resend et utiliser `EMAIL_FROM="Meëra Kinks <commandes@meerakinks.com>"` (voir la section « Resend » ci-dessous).
+---
 
+# Rapport des modifications : 30 novembre 2026 (logo du footer animé, fiche produit en deux zones, llms.txt, textes légaux)
+
+Base : `boutique-12.zip`.
 
 ## Prix barrés des offres (landing + fiche) et nouveau design des emails
 - **Landing** : chaque carte d'offre (3 duos + gamme complète) affiche l'**ancien prix barré d'un seul trait**, puis le prix réel en gras, puis « Économie : … » (règle du dossier produit, page 3). Un soin seul n'a toujours qu'un prix. Fichiers : `ShowcaseCard.tsx`, `Price.tsx` (nouveau `Saving`), `showcase.css`.
@@ -48,7 +81,7 @@ Le code envoie bien l'alerte à l'adresse du réglage **Paramètres > Email qui 
 2. **`EMAIL_FROM=onboarding@resend.dev`** (mode test) : Resend n'envoie alors **qu'à l'adresse du compte Resend**. Si le compte a été créé avec une autre adresse que celle de la vendeuse, l'alerte est refusée pour elle.
 3. **Réglage « Email qui reçoit les alertes » différent de l'adresse de la vendeuse** : il est rempli une seule fois au premier seed (avec `ADMIN_EMAIL`) et jamais réécrit ; l'adresse est de plus copiée dans la ligne d'email au moment de la commande.
 4. **`RESEND_API_KEY` / `EMAIL_FROM` absents dans Vercel** (le `.env` local n'est pas celui de Vercel) : les emails restent « En attente d'envoi ».
-**Pour le savoir en 10 secondes** : back-office > Commandes > la commande > bloc « Emails automatiques » : statut + « Dernière erreur » (le message de Resend y est écrit). **Réparer** : vérifier un domaine dans Resend (impossible avec un domaine `vercel.app` ; possible avec `meerakinks.com`), `EMAIL_FROM="Meëra Kinks <commandes@ton-domaine>"` dans Vercel, redéployer, puis « Renvoyer » sur les emails abandonnés. Sans domaine, en attendant : créer le compte Resend avec l'adresse de la vendeuse + `EMAIL_FROM=onboarding@resend.dev` (l'alerte vendeuse part, les accusés aux clientes non). À noter : la reprise automatique ne tourne qu'**une fois par jour** (cron `0 6 * * *`).
+**Pour le savoir en 10 secondes** : back-office > Commandes > la commande > bloc « Emails automatiques » : statut + « Dernière erreur » (le message de Resend y est écrit). **Réparer** : vérifier un domaine dans Resend (impossible avec `meerakinks.vercel.app`), `EMAIL_FROM="Meëra Kinks <commandes@ton-domaine>"` dans Vercel, redéployer, puis « Renvoyer » sur les emails abandonnés. Sans domaine, en attendant : créer le compte Resend avec l'adresse de la vendeuse + `EMAIL_FROM=onboarding@resend.dev` (l'alerte vendeuse part, les accusés aux clientes non). À noter : la reprise automatique ne tourne qu'**une fois par jour** (cron `0 6 * * *`).
 
 **Vérifié** (sans réseau, sans `node_modules`) : rendu des 4 emails en Chromium (390 et 700 px), mêmes garanties que `email-templates.test.ts` (doctype, aucune image distante ni script, textes, échappement, WhatsApp), rendu serveur React des cartes (prix du dossier : 10 500 → 10 000, 12 000 → 11 500 ×2, 34 500 → 32 500) et de la fiche.
 **Non vérifié** : `npm test`, `npm run typecheck`, `next build` et la migration contre une vraie base (à lancer chez toi) ; l'envoi réel par Resend.

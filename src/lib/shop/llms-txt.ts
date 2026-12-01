@@ -2,7 +2,7 @@ import { ABOUT, BRAND_FACTS } from '@/content/about';
 import { BUNDLES, COMMON, GAMMES, PRODUCTS, type CatalogueBundle, type CatalogueProduct, type GammeKey } from '@/content/catalogue';
 import { AIDE } from '@/content/aide';
 import { DELIVERY_FEE_LABELS, DELIVERY_FEES_FROM_NOTE, ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, deliveryFeeFrom, paymentAbidjan } from '@/content/livraison';
-import { INITIAL_CARE_STOCK, STOCK_LABELS } from '@/lib/shop/stock';
+import { STOCK_LABELS } from '@/lib/shop/stock';
 import { AKATECH_NAME, AKATECH_URL } from '@/lib/constants/credits';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { formatFcfa } from '@/lib/money';
@@ -123,7 +123,7 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     `- **Frais de livraison** : repères « à partir de » — ${feeLine('ABIDJAN')} ; ${feeLine('INTERIOR')} ; ${feeLine('INTERNATIONAL')}. ${DELIVERY_FEES_FROM_NOTE} Ces frais ne sont pas ajoutés au total du panier, qui reste « À confirmer » jusqu’à la confirmation par l’équipe.`,
     `- **Qui livre** : selon la destination, ${deliveryServices} (voir [Aide](${link(PUBLIC_ROUTES.helpDelivery)})).`,
     `- **Délais** : indicatifs, jamais garantis ; ils sont précisés par l’équipe (voir la [FAQ](${link(FAQ_ANCHOR)})).`,
-    `- **Disponibilité** : le stock est suivi pour chaque soin (${INITIAL_CARE_STOCK} unités au départ) et affiché sur la fiche produit : « ${STOCK_LABELS.high} », « ${STOCK_LABELS.medium} », « ${STOCK_LABELS.low} » ou « ${STOCK_LABELS.out} » (ajout au panier impossible). Un duo ou la gamme complète est disponible tant que chacun de ses soins l’est. Le stock est réservé à l’enregistrement de la commande et remis en rayon si elle est annulée.`,
+    `- **Disponibilité** : l’état de chaque soin est affiché sur la fiche produit, sans quantité : « ${STOCK_LABELS.high} », « ${STOCK_LABELS.low} » (moins de 5 en rayon) ou « ${STOCK_LABELS.out} » (ajout au panier impossible). L’équipe met cet état à jour elle-même. Un duo ou la gamme complète est disponible tant que chacun de ses soins l’est. Le stock est réservé à l’enregistrement de la commande et remis en rayon si elle est annulée.`,
     '- **Monnaie** : les prix sont en FCFA. Le site peut afficher une conversion indicative dans une autre monnaie ; le paiement se fait toujours en FCFA.',
     '',
     '## Pages principales',

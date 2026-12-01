@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { COMMON, GAMMES, type CatalogueEntry } from '@/content/catalogue';
+import { cloudinaryVideoPoster, cloudinaryVideoSrc } from '@/lib/cloudinary-url';
 import { FICHE } from '@/content/fiche-produit';
 import { productPath } from '@/lib/constants/routes';
-import { isBundle } from '@/lib/shop/catalogue';
+import { findEntry, isBundle, isProduct } from '@/lib/shop/catalogue';
 import type { FicheCardRow } from '@/lib/shop/catalogue';
 import { effectivePrice } from '@/lib/shop/product-display';
 import { PRECAUTION_COLUMNS, parseSheet, precautionFlags, splitEmails, type ProductSheet } from '@/lib/shop/product-sheet';
@@ -83,6 +84,28 @@ function FicheLabel({ sheet }: { sheet: ProductSheet }) {
   );
 }
 
+/** Vidéo d'utilisation (Cloudinary) : image d'attente, commandes, lecture sans son au départ ; le téléchargement ne démarre qu'au clic (preload none). */
+export function UsageVideo({ url, name, title }: { url: string; name: string; title: string }) {
+  return (
+    <section className="fiche-card fiche-video" aria-labelledby="fiche-video">
+      <h2 id="fiche-video">{title}</h2>
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <video controls playsInline preload="none" poster={cloudinaryVideoPoster(url)} aria-label={FICHE.video.label(name)}>
+        <source src={cloudinaryVideoSrc(url)} />
+        {FICHE.video.unsupported}
+      </video>
+    </section>
+  );
+}
+
+/** Étapes du mode d'emploi d'un soin réuni dans une offre : celles de la base (modifiables dans l'admin), sinon celles du dossier produit. */
+function usageStepsOf(row: FicheCardRow): string[] {
+  const fromBase = parseSheet(row.characteristics, row.usageAdvice ?? null).usage;
+  if (fromBase.length > 0) return fromBase;
+  const entry = findEntry(row.slug);
+  return entry && isProduct(entry) ? [...entry.usage] : [];
+}
+
 /** Sous la fiche d'un soin : mode d'emploi (étapes numérotées), précautions, ingrédients (INCI), mentions de l'étiquette, autres caractéristiques. */
 export function ProductSheetSections({ sheet }: { sheet: ProductSheet }) {
   const hasCards = sheet.usage.length > 0 || sheet.precautions.length > 0;
@@ -158,8 +181,9 @@ function ContentCard({ row }: { row: FicheCardRow }) {
 }
 
 /** Sous la fiche d'une offre : les produits réunis (avec leur lien), la matrice des précautions du dossier, puis les mentions de l'étiquette. */
-export function BundleSections({ components, sheet, entry }: { components: readonly FicheCardRow[]; sheet: ProductSheet; entry?: CatalogueEntry }) {
+export function BundleSections({ components, sheet, entry, video, name }: { components: readonly FicheCardRow[]; sheet: ProductSheet; entry?: CatalogueEntry; video?: string | null | undefined; name?: string }) {
   const sheets = components.map((row) => ({ row, sheet: parseSheet(row.characteristics, null) }));
+  const howto = components.map((row) => ({ row, steps: usageStepsOf(row) })).filter((item) => item.steps.length > 0 || item.row.usageVideoUrl);
   const hasMatrix = sheets.some((item) => item.sheet.precautions.length > 0);
   return (
     <div className="fiche-sheet">
@@ -174,6 +198,40 @@ export function BundleSections({ components, sheet, entry }: { components: reado
             ))}
           </ul>
           <p className="fiche-hint">{FICHE.sheetHint}</p>
+        </section>
+      )}
+
+      {video && <UsageVideo url={video} name={name ?? ''} title={FICHE.video.titleOffer} />}
+
+      {howto.length > 0 && (
+        <section className="fiche-card fiche-howto" aria-labelledby="fiche-howto">
+          <h2 id="fiche-howto">{FICHE.howto.title}</h2>
+          <div className="fiche-howto-list">
+            {howto.map(({ row, steps }) => (
+              <div key={row.slug} className="fiche-howto-item">
+                <h3>
+                  <Link href={productPath(row.slug)}>{row.name}</Link>
+                </h3>
+                {steps.length > 0 && (
+                  <ol className="fiche-steps">
+                    {steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                )}
+                {row.usageVideoUrl && (
+                  <details className="fiche-howto-video">
+                    <summary>{FICHE.howto.video}</summary>
+                    {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                    <video controls playsInline preload="none" poster={cloudinaryVideoPoster(row.usageVideoUrl, 640)} aria-label={FICHE.video.label(row.name)}>
+                      <source src={cloudinaryVideoSrc(row.usageVideoUrl, 640)} />
+                      {FICHE.video.unsupported}
+                    </video>
+                  </details>
+                )}
+              </div>
+            ))}
+          </div>
         </section>
       )}
 

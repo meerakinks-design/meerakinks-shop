@@ -51,3 +51,53 @@ export async function uploadMediaToCloudinary(
 
 /** Nom conservé : le formulaire produit envoie des photos. */
 export const uploadImageToCloudinary = uploadMediaToCloudinary;
+
+/**
+ * Comme `uploadMediaToCloudinary`, avec le pourcentage d'envoi (pour une vidéo de plusieurs Mo). Le navigateur envoie directement chez Cloudinary ;
+ * `fetch` ne sait pas mesurer l'envoi, d'où XMLHttpRequest. Le résultat est le même : l'adresse et l'identifiant du fichier, ou une erreur lisible.
+ */
+export function uploadMediaWithProgress(
+  file: File,
+  signature: UploadSignature,
+  onProgress: (percent: number) => void,
+): Promise<ApiResult<{ url: string; publicId: string }>> {
+  return new Promise((resolve) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('api_key', signature.apiKey);
+    form.append('timestamp', String(signature.timestamp));
+    form.append('signature', signature.signature);
+    form.append('folder', signature.folder);
+    form.append('allowed_formats', signature.allowedFormats);
+
+    const request = new XMLHttpRequest();
+    request.open('POST', `https://api.cloudinary.com/v1_1/${signature.cloudName}/${signature.resourceType}/upload`);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+    };
+    request.onerror = () => resolve(NETWORK_FAILURE);
+    request.ontimeout = () => resolve(NETWORK_FAILURE);
+    request.onload = () => {
+      let payload: CloudinaryUploadResponse | null = null;
+      try {
+        payload = JSON.parse(request.responseText) as CloudinaryUploadResponse;
+      } catch {
+        payload = null;
+      }
+      if (request.status >= 200 && request.status < 300 && payload?.secure_url && payload.public_id) {
+        onProgress(100);
+        resolve({ ok: true, data: { url: payload.secure_url, publicId: payload.public_id } });
+        return;
+      }
+      resolve({
+        ok: false,
+        error: {
+          code: 'INTERNAL_ERROR',
+          message: `« ${file.name} » n’a pas pu être envoyé. Vérifie le format (${FORMAT_HINT[signature.resourceType]}) et la taille.`,
+          retryable: true,
+        },
+      });
+    };
+    request.send(form);
+  });
+}

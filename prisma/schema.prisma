@@ -190,6 +190,32 @@ model Testimonial {
   @@index([isPublished, position])
 }
 
+// Média du héro de la landing (image, GIF ou courte vidéo), modifiable depuis l'admin pour les événements (Noël, Saint-Valentin, Nouvel An…).
+// L'affiche d'origine (/stage/hero2.webp) n'est jamais supprimée : elle s'affiche quand aucun média n'est actif.
+// Plusieurs médias peuvent être actifs (un par événement, chacun sur ses dates) : le plus récent parmi ceux qui sont en cours s'affiche.
+enum HeroMediaKind {
+  IMAGE
+  VIDEO
+}
+
+model HeroMedia {
+  id       String        @id @default(cuid())
+  kind     HeroMediaKind
+  url      String
+  publicId String        @unique
+  alt      String
+  // Nom de l'événement (« Noël 2026 »), pour s'y retrouver dans la liste.
+  label    String
+  isActive Boolean       @default(false)
+  // Fenêtre facultative : le média ne s'affiche qu'entre ces deux jours (inclus, heure d'Abidjan).
+  startsOn DateTime?
+  endsOn   DateTime?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([isActive, createdAt])
+}
+
 model Category {
   id          String  @id @default(cuid())
   name        String
@@ -218,6 +244,9 @@ model Product {
   // l'assistant IA pourra les lire plus tard sans parser du texte libre.
   characteristics String[]
   usageAdvice     String?  @db.Text
+  // Vidéo d'utilisation (quelques secondes), envoyée chez Cloudinary depuis l'onglet Produits. Facultative.
+  usageVideoUrl      String?
+  usageVideoPublicId String?
 
   price Int // FCFA, entier. Une seule devise au lancement : la devise vit dans StoreSettings.
   // Prix promotionnel facultatif, toujours < price. S'il existe, c'est LUI que le client paie :

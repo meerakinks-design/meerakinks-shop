@@ -120,7 +120,7 @@ describe('/llms.txt', () => {
     for (const service of ['licy express', 'yango', 'zoliv express', 'un livreur personnel']) expect(text.toLowerCase()).toContain(service);
     expect(text).toContain(`(${SITE}/aide#organisation-des-livraisons)`);
     expect(text).toContain(`[Aide](${SITE}/aide)`);
-    for (const label of ['Disponible', 'Presque épuisé', 'Déjà presque épuisé', 'Produit épuisé']) expect(text).toContain(`« ${label} »`);
+    for (const label of ['Disponible', 'Presque épuisé', 'Produit épuisé']) expect(text).toContain(`« ${label} »`);
     expect(text).toContain('chacun de ses soins');
     expect(text).toContain('le paiement se fait toujours en FCFA');
   });

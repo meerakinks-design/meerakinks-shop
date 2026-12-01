@@ -12,6 +12,7 @@ import { BUNDLE_SLUGS, needsRestock } from '@/lib/shop/stock';
 import type { ProductFormInput, ProductImageInput } from '@/lib/validation/product.schema';
 import { parseWeightToGrams, splitGrams, type WeightUnit } from '@/lib/weight';
 import { ImageUploader } from './ImageUploader';
+import { VideoUploader, type UploadedVideo } from './VideoUploader';
 
 export interface ProductFormInitial {
   id: string;
@@ -21,6 +22,8 @@ export interface ProductFormInitial {
   description: string;
   characteristics: string[];
   usageAdvice: string | null;
+  usageVideoUrl?: string | null;
+  usageVideoPublicId?: string | null;
   price: number;
   salePrice: number | null;
   weightGrams: number | null;
@@ -53,6 +56,7 @@ interface FormValues {
   description: string;
   characteristics: string; // une caractéristique par ligne
   usageAdvice: string;
+  usageVideo: UploadedVideo | null;
   status: ProductStatusValue;
   isFeatured: boolean;
   seoTitle: string;
@@ -77,6 +81,7 @@ function toFormValues(initial?: ProductFormInitial): FormValues {
     description: initial?.description ?? '',
     characteristics: initial?.characteristics.join('\n') ?? '',
     usageAdvice: initial?.usageAdvice ?? '',
+    usageVideo: initial?.usageVideoUrl && initial.usageVideoPublicId ? { url: initial.usageVideoUrl, publicId: initial.usageVideoPublicId } : null,
     status: initial?.status ?? 'DRAFT',
     isFeatured: initial?.isFeatured ?? false,
     seoTitle: initial?.seoTitle ?? '',
@@ -141,6 +146,7 @@ export function ProductForm({ initial, categories }: ProductFormProps) {
       description: values.description,
       characteristics: values.characteristics.split('\n').map((line) => line.trim()).filter(Boolean),
       usageAdvice: values.usageAdvice.trim() || null,
+      usageVideo: values.usageVideo,
       price: price as number,
       salePrice,
       weightGrams,
@@ -338,6 +344,16 @@ export function ProductForm({ initial, categories }: ProductFormProps) {
             defaultAlt={values.name.trim()}
             error={fieldError('images')}
           />
+        </section>
+
+        <section className="card form-section">
+          <h2>Vidéo d’utilisation</h2>
+          <VideoUploader
+            value={values.usageVideo}
+            onChange={(usageVideo) => setValues((current) => ({ ...current, usageVideo }))}
+            help="Une courte vidéo qui montre comment utiliser ce produit (ou cette offre) : elle s’affiche en bas de sa page. MP4, WebM ou MOV, 100 Mo maximum, envoyée directement chez Cloudinary."
+          />
+          {renderError('usageVideo')}
         </section>
 
         <section className="card form-section">

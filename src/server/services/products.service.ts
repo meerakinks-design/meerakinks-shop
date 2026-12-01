@@ -4,9 +4,10 @@ import { findFreeSlug, slugify } from '@/lib/slug';
 import type { ProductData } from '@/lib/validation/product.schema';
 import { prisma } from '@/server/db';
 import { HttpError } from '@/server/http';
-import { deleteCloudinaryAssets, getCloudinaryConfig, isOwnCloudinaryImage } from '@/server/integrations/cloudinary';
-import { BUNDLE_SLUGS, RESTOCK_ALERT_AT, affectedSlugs } from '@/lib/shop/stock';
-import { withBundleStock } from '@/server/services/stock.service';
+import { CLOUDINARY_VIDEO_FOLDER } from '@/lib/constants/images';
+import { deleteCloudinaryAssets, getCloudinaryConfig, isOwnCloudinaryImage, isOwnCloudinaryVideo } from '@/server/integrations/cloudinary';
+import { BUNDLE_SLUGS, RESTOCK_ALERT_AT, STOCK_SIGNAL_VALUES, affectedSlugs, signalFromStock, type StockSignal } from '@/lib/shop/stock';
+import { refreshStockPages, withBundleStock } from '@/server/services/stock.service';
 import { revalidateCatalog } from '@/server/services/catalog-cache';
 
 export interface AdminProductFilter {
@@ -96,6 +97,8 @@ export async function getAdminProduct(id: string) {
       description: true,
       characteristics: true,
       usageAdvice: true,
+      usageVideoUrl: true,
+      usageVideoPublicId: true,
       price: true,
       salePrice: true,
       weightGrams: true,
@@ -124,6 +127,17 @@ function assertImagesAreOurs(images: ProductData['images']): void {
   if (!images.every((image) => isOwnCloudinaryImage(image, cloudName))) {
     throw new HttpError(422, 'VALIDATION_ERROR', 'Une des photos n’est pas valide. Renvoie-la depuis le formulaire.', {
       fields: { images: ['Une des photos n’est pas valide. Renvoie-la depuis le formulaire.'] },
+    });
+  }
+}
+
+/** Une vidéo d'utilisation n'est acceptée que si elle vient de NOTRE compte Cloudinary, dossier des vidéos. */
+function assertVideoIsOurs(video: ProductData['usageVideo']): void {
+  if (!video) return;
+  const { cloudName } = getCloudinaryConfig();
+  if (!isOwnCloudinaryVideo(video, cloudName, CLOUDINARY_VIDEO_FOLDER)) {
+    throw new HttpError(422, 'VALIDATION_ERROR', 'Cette vidéo n’est pas valide. Renvoie-la depuis le formulaire.', {
+      fields: { usageVideo: ['Cette vidéo n’est pas valide. Renvoie-la depuis le formulaire.'] },
     });
   }
 }
@@ -172,6 +186,8 @@ function scalarFields(data: ProductData) {
     description: data.description,
     characteristics: data.characteristics,
     usageAdvice: data.usageAdvice,
+    usageVideoUrl: data.usageVideo?.url ?? null,
+    usageVideoPublicId: data.usageVideo?.publicId ?? null,
     price: data.price,
     salePrice: data.salePrice,
     weightGrams: data.weightGrams,
@@ -197,6 +213,7 @@ async function deleteUnreferencedImages(publicIds: string[]): Promise<void> {
 
 export async function createProduct(data: ProductData): Promise<{ id: string; slug: string }> {
   assertImagesAreOurs(data.images);
+  assertVideoIsOurs(data.usageVideo);
 
   let slug: string;
   if (data.slug) {
@@ -227,10 +244,11 @@ export async function createProduct(data: ProductData): Promise<{ id: string; sl
 
 export async function updateProduct(id: string, data: ProductData): Promise<{ id: string; slug: string }> {
   assertImagesAreOurs(data.images);
+  assertVideoIsOurs(data.usageVideo);
 
   const existing = await prisma.product.findUnique({
     where: { id },
-    select: { slug: true, status: true, publishedAt: true, images: { select: { publicId: true } } },
+    select: { slug: true, status: true, publishedAt: true, usageVideoPublicId: true, images: { select: { publicId: true } } },
   });
   if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Produit introuvable.');
 
@@ -286,6 +304,8 @@ export async function updateProduct(id: string, data: ProductData): Promise<{ id
   // Après la transaction : une panne de Cloudinary ne doit pas annuler l'enregistrement.
   const kept = new Set(data.images.map((image) => image.publicId));
   await deleteUnreferencedImages(existing.images.map((image) => image.publicId).filter((publicId) => !kept.has(publicId)));
+  // Vidéo remplacée ou retirée : l'ancienne est supprimée chez Cloudinary (au mieux).
+  if (existing.usageVideoPublicId && existing.usageVideoPublicId !== data.usageVideo?.publicId) await deleteCloudinaryAssets([existing.usageVideoPublicId], 'video');
 
   // Un soin dont le stock change modifie aussi la disponibilité des duos et de la gamme complète qui le contiennent.
   revalidateCatalog({ products: affectedSlugs([slug, existing.slug]) });
@@ -295,7 +315,7 @@ export async function updateProduct(id: string, data: ProductData): Promise<{ id
 export async function deleteProduct(id: string): Promise<void> {
   const product = await prisma.product.findUnique({
     where: { id },
-    select: { slug: true, images: { select: { publicId: true } }, _count: { select: { orderItems: true } } },
+    select: { slug: true, usageVideoPublicId: true, images: { select: { publicId: true } }, _count: { select: { orderItems: true } } },
   });
   if (!product) throw new HttpError(404, 'NOT_FOUND', 'Produit introuvable.');
   if (product._count.orderItems > 0) {
@@ -308,5 +328,23 @@ export async function deleteProduct(id: string): Promise<void> {
     return rethrowKnownErrors(error);
   }
   await deleteUnreferencedImages(product.images.map((image) => image.publicId));
+  if (product.usageVideoPublicId) await deleteCloudinaryAssets([product.usageVideoPublicId], 'video');
   revalidateCatalog({ products: [product.slug] });
+}
+
+/**
+ * La vendeuse signale elle-même l'état d'un soin : « Disponible » (stock de départ), « Presque épuisé » (4, sous le seuil de 5) ou « Épuisé » (0).
+ * Une offre (duo, gamme complète) n'a pas de stock à elle : elle suit ses soins, il n'y a rien à signaler dessus. Les pages concernées
+ * (le soin, et les offres qui le contiennent) sont rafraîchies aussitôt.
+ */
+export async function setProductStockSignal(id: string, signal: StockSignal): Promise<{ id: string; signal: StockSignal; stock: number }> {
+  const product = await prisma.product.findUnique({ where: { id }, select: { slug: true } });
+  if (!product) throw new HttpError(404, 'NOT_FOUND', 'Produit introuvable.');
+  if (BUNDLE_SLUGS.includes(product.slug)) {
+    throw new HttpError(409, 'CONFLICT', 'Un duo ou la gamme complète suit le stock de ses soins : signale l’état du soin concerné.');
+  }
+  const stock = STOCK_SIGNAL_VALUES[signal];
+  await prisma.product.update({ where: { id }, data: { stock } });
+  refreshStockPages([product.slug]);
+  return { id, signal: signalFromStock(stock) ?? signal, stock };
 }

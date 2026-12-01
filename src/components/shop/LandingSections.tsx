@@ -12,7 +12,9 @@ import { categoryPath, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { fill } from '@/lib/shop/template';
 import { hasContactChannels, hasContactSection } from '@/lib/shop/contact';
 import { whatsappLink } from '@/lib/shop/whatsapp';
-import { cloudinaryTransform } from '@/lib/cloudinary-url';
+import { cloudinaryResponsive, cloudinaryTransform, cloudinaryVideoPoster, cloudinaryVideoSrc } from '@/lib/cloudinary-url';
+import { DEFAULT_HERO_POSTER, type HeroMediaKindValue } from '@/lib/shop/hero-media';
+import { HeroVideo } from './HeroVideo';
 import type { CategorySection, ShopProduct } from '@/lib/shop/sections';
 import type { FocusProduct, PublicSettings } from '@/server/services/catalog.queries';
 import { JsonLd } from './JsonLd';
@@ -30,7 +32,14 @@ import { summarize } from '@/lib/shop/seo';
  * joue l'effet élastique dès l'affichage. Aucun surtitre au-dessus des titres, aucune description sous le titre. Les produits viennent du catalogue ; sans photo, la tête aux
  * deux puffs de la marque tient la scène.
  */
-export function Hero({ showCollections, iconSrc }: { showCollections: boolean; products?: readonly ShopProduct[]; iconSrc: string }) {
+/** Média du héro choisi dans l'admin (image, GIF ou vidéo) ; absent = l'affiche d'origine. */
+export interface HeroMediaView {
+  kind: HeroMediaKindValue;
+  url: string;
+  alt: string;
+}
+
+export function Hero({ showCollections, iconSrc, media = null }: { showCollections: boolean; products?: readonly ShopProduct[]; iconSrc: string; media?: HeroMediaView | null }) {
   const hero = LANDING.hero;
   return (
     <section className="hero" aria-labelledby="hero-title">
@@ -54,8 +63,15 @@ export function Hero({ showCollections, iconSrc }: { showCollections: boolean; p
 
         <div className="hero-stage">
           <div className="hero-poster">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="hero-poster-img" src="/stage/hero2.webp" alt={hero.posterAlt} width={1086} height={1448} />
+            {media?.kind === 'VIDEO' ? (
+              <HeroVideo src={cloudinaryVideoSrc(media.url, 1080)} poster={cloudinaryVideoPoster(media.url, 1080)} alt={media.alt} />
+            ) : media ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="hero-poster-img" {...cloudinaryResponsive(media.url, [640, 1080])} sizes="(min-width: 900px) 40vw, 90vw" alt={media.alt} />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="hero-poster-img" src={DEFAULT_HERO_POSTER.src} alt={hero.posterAlt} width={DEFAULT_HERO_POSTER.width} height={DEFAULT_HERO_POSTER.height} />
+            )}
           </div>
           <svg className="hero-badge" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
             <defs>
