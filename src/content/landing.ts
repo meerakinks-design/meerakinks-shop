@@ -137,7 +137,7 @@ export const LANDING = {
       channelAria: 'Moyen de contact',
       replyWhatsapp: 'WhatsApp',
       replyEmail: 'E-mail',
-      
+      phoneHelp: 'Votre pays n’est pas dans la liste ? Tapez simplement son indicatif, il est accepté.',
       emailPlaceholder: 'Votre adresse e-mail',
       referenceLabel: 'Référence de commande',
       referenceHelp: 'Elle commence par CMD-. Vous la trouvez sur votre reçu.',
