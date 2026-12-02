@@ -47,7 +47,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
 
 export async function getPublicZones(): Promise<PublicZones> {
   const zones = emptyZones();
-  zones.ABIDJAN.push({ id: 'zone-cocody', name: 'Cocody', fee: 1500 }, { id: 'zone-marcory', name: 'Marcory', fee: 1500 });
+  zones.ABIDJAN.push({ id: 'zone-cocody', name: 'Cocody' }, { id: 'zone-marcory', name: 'Marcory' });
   return zones;
 }
 

@@ -95,7 +95,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
       )}
       {order.total === null && order.deliveryStatus !== 'CANCELLED' && (
         <p className="notice" role="note">
-          Le total est « à confirmer » : fixe les frais de livraison pour pouvoir enregistrer le paiement intégral et annoncer le montant au client.
+          Le total est « à confirmer » : vérifie le montant avant d’enregistrer un paiement intégral ou d’annoncer un total au client.
         </p>
       )}
 
