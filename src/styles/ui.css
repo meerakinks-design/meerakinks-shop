@@ -21,25 +21,22 @@
 .section-brand .container { text-align: center; }
 .section-brand .lead, .section-brand .help-text { max-width: 40rem; margin-inline: auto; }
 
-/* ---------- En-tête : logo à gauche · Boutique · panier (badge) · menu ---------- */
+/* ---------- En-tête : logo à gauche · loupe (recherche gooey, gooey.css) · panier (badge) · menu ---------- */
 /* L'en-tête n'a aucun fond (voir shop.css) : les boutons gardent le leur pour rester lisibles sur les sections colorées. */
 .header-inner { justify-content: space-between; min-height: 4.25rem; gap: var(--space-2); }
 .header-actions { margin-left: 0; gap: var(--space-2); }
-.header-shop { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0 1.1rem; border-radius: 12px; background: var(--color-orange); color: var(--color-brown); font-size: 1.1875rem; font-weight: 800; text-decoration: none; white-space: nowrap; }
 .header-icon-btn { position: relative; display: inline-grid; place-items: center; width: 3rem; min-width: 3rem; height: 3rem; min-height: 3rem; padding: 0; border: 2px solid var(--color-brown); border-radius: 12px; background: var(--color-bg); color: var(--color-brown); cursor: pointer; text-decoration: none; }
 .header-icon-btn:hover { background: var(--color-brown); color: var(--color-beige); }
 .menu-toggle { display: inline-grid !important; }
 .cart-badge { top: -0.45rem; right: -0.45rem; background: var(--color-orange); color: var(--color-brown); border: 2px solid var(--color-bg); }
-/* Petits téléphones : l'en-tête tient dans 360 px sans déborder. Sous 336 px, « Commander » quitte l'en-tête : le menu propose déjà la boutique. */
+/* Petits téléphones : l'en-tête tient dans 360 px sans déborder (logo, loupe, panier, menu). */
 @media (max-width: 25rem) {
   .brand-logo { height: 2.25rem; }
   .header-inner { gap: 0.25rem; }
   .header-actions { gap: 0.375rem; }
-  .header-shop { min-height: 2.75rem; padding: 0 0.7rem; font-size: 1rem; }
   .header-icon-btn { width: 2.75rem; min-width: 2.75rem; height: 2.75rem; min-height: 2.75rem; }
 }
-@media (max-width: 21rem) { .header-shop { display: none; } }
-@media (min-width: 900px) { .header-inner { min-height: 5rem; } .header-shop { min-height: 3.25rem; padding-inline: 1.5rem; } .header-icon-btn { width: 3.25rem; height: 3.25rem; } }
+@media (min-width: 900px) { .header-inner { min-height: 5rem; } .header-icon-btn { width: 3.25rem; height: 3.25rem; } }
 
 /* ---------- Loader d'entrée ---------- */
 html.is-intro { overflow: hidden; }
@@ -460,7 +457,6 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
    à peine plus bas (3 rem) gardent la même silhouette, un peu moins marquée (le navigateur réduit les rayons à la hauteur du bouton).
    Seul le bouton du héros (.btn-pill) est aussi penché de 2° ; les boutons des formulaires, du panier et de la fiche restent droits. */
 .btn,
-.header-shop,
 .purchase-add,
 .sticky-buy-add,
 .cart-checkout,

@@ -2,11 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { PRODUCT_TEXT } from '@/content/product-page';
+import { MODAL_HASHES } from '@/lib/constants/routes';
+import { openModal } from '@/lib/shop/modal-state';
 import { isOutOfStock, maxOrderableQuantity } from '@/lib/shop/product-display';
 import { useCart } from './CartProvider';
 import { useCurrency } from './CurrencyProvider';
+import { GooFilter } from './GooFilter';
 import { QuantityStepper } from './QuantityStepper';
 import { StockNotice } from './StockNotice';
+import { useSpringVar } from './useSpringVar';
 
 interface ProductPurchaseProps {
   /** `price` : prix FACTURÉ (promotion comprise). `regularPrice` : prix normal d'une offre, affiché barré à côté (absent = pas d'ancien prix). */
@@ -16,19 +20,20 @@ interface ProductPurchaseProps {
 }
 
 /**
- * Achat de la fiche produit : ligne « Quantité − 1 + », grand bouton « Ajouter au panier ↗ » avec le prix à droite,
- * et, sur téléphone, une barre collée en bas qui reprend le bouton dès que le bouton principal sort de l'écran.
- * La barre se range quand le pied de page est à l'écran : elle ne recouvre jamais ses liens ni le mini-jeu.
+ * Achat de la fiche produit, en « gooey » (ressort repris de rabbit-shop) : au départ un seul grand bouton « Ajouter au panier ↗ » avec le prix dessus ;
+ * un clic ajoute 1 au panier et le sélecteur « − 1 + » sort du bouton comme une goutte (le bouton devient « Voir le panier ↗ », avec le total de la ligne).
+ * Le sélecteur règle ensuite la quantité du panier ; descendre à 0 retire le produit et le sélecteur rentre dans le bouton.
+ * Sur téléphone, une barre collée en bas reprend le bouton dès que le bouton principal sort de l'écran ; elle se range quand le pied de page est visible.
  * Le prix affiché est une indication (prix × quantité) : le total officiel est celui du devis du serveur (RM-02).
  */
 export function ProductPurchase({ product, stickyBar = true }: ProductPurchaseProps) {
-  const { add, quantityOf, hydrated } = useCart();
+  const { add, setQuantity, quantityOf, hydrated } = useCart();
   const { format } = useCurrency();
-  const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const [barVisible, setBarVisible] = useState(false);
   const [variantId, setVariantId] = useState<string | null>(product.variants?.[0]?.id ?? null);
-  const anchorRef = useRef<HTMLButtonElement>(null);
+  const { ref: gooRef, to: gooTo, snap: gooSnap } = useSpringVar<HTMLDivElement>('--p');
+  const gooReady = useRef(false);
   const resetTimer = useRef<number | undefined>(undefined);
   const variant = product.variants?.find((item) => item.id === variantId) ?? null;
   const currentPrice = variant?.salePrice ?? variant?.price ?? product.salePrice ?? product.price;
@@ -44,9 +49,22 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
   const max = maxOrderableQuantity(currentStock);
   const inCart = hydrated ? quantityOf(product.id, variantId) : 0;
   const soldOut = isOutOfStock(currentStock);
+  // Le sélecteur n'est visible que lorsque le produit (et cette option) est dans le panier.
+  const revealed = inCart > 0;
+
+  // Premier affichage : le sélecteur est déjà là s'il y avait déjà ce produit dans le panier (pas d'animation) ; ensuite il sort / rentre en gooey.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!gooReady.current) {
+      gooReady.current = true;
+      gooSnap(revealed ? 1 : 0);
+      return;
+    }
+    gooTo(revealed ? 1 : 0);
+  }, [hydrated, revealed, gooSnap, gooTo]);
 
   useEffect(() => {
-    const anchor = anchorRef.current;
+    const anchor = gooRef.current;
     if (!stickyBar || !anchor || typeof IntersectionObserver === 'undefined') return undefined;
     // La barre est visible quand le bouton principal n'est pas à l'écran ET que le pied de page n'y est pas non plus.
     let anchorOnScreen = true;
@@ -69,20 +87,28 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
       anchorObserver.disconnect();
       footerObserver?.disconnect();
     };
-  }, [soldOut, stickyBar]);
+  }, [soldOut, stickyBar, gooRef]);
 
   useEffect(() => () => window.clearTimeout(resetTimer.current), []);
 
-  const chosen = Math.max(1, Math.min(quantity, max));
-  const total = format(currentPrice * chosen);
-  const oldTotal = regularUnit === null ? null : format(regularUnit * chosen);
+  // Prix sur les boutons : celui d'un exemplaire tant que rien n'est au panier, puis le total de la ligne du panier.
+  const shownQuantity = revealed ? inCart : 1;
+  const total = format(currentPrice * shownQuantity);
+  const oldTotal = regularUnit === null ? null : format(regularUnit * shownQuantity);
 
   function handleAdd() {
-    add({ ...product, price: currentPrice, stock: currentStock, variantId }, chosen);
+    add({ ...product, price: currentPrice, stock: currentStock, variantId }, 1);
     setJustAdded(true);
     window.clearTimeout(resetTimer.current);
     resetTimer.current = window.setTimeout(() => setJustAdded(false), 1800);
   }
+
+  const showCart = () => openModal(MODAL_HASHES.cart);
+  const priceNode = (
+    <span className="buy-goo-price">
+      {oldTotal && <s className="purchase-add-old" aria-label={`Ancien prix ${oldTotal}`}>{oldTotal}</s>} {total}
+    </span>
+  );
 
   return (
     <>
@@ -102,34 +128,37 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
             <span>{PRODUCT_TEXT.soldOutButton}</span>
           </button>
         ) : (
-          <>
-            <div className="purchase-row">
-              <span className="purchase-row-label">{PRODUCT_TEXT.quantity}</span>
-              <QuantityStepper min={1} max={max} value={chosen} onChange={(next) => setQuantity(Math.max(1, Math.min(next, max)))} label={product.name} />
+          <div ref={gooRef} className="buy-goo" data-open={revealed ? 'true' : 'false'}>
+            <GooFilter id="goo-buy" blur={7} />
+            <div className="buy-goo-shapes" aria-hidden="true">
+              <span className="buy-goo-blob buy-goo-blob-step" />
+              <span className="buy-goo-blob buy-goo-blob-main" />
             </div>
-            <button ref={anchorRef} type="button" className="purchase-add" onClick={handleAdd}>
-              <span>
-                {justAdded ? PRODUCT_TEXT.added : PRODUCT_TEXT.add} <span aria-hidden="true">↗</span>
-              </span>
-              <span className="purchase-add-price">
-                {oldTotal && <s className="purchase-add-old" aria-label={`Ancien prix ${oldTotal}`}>{oldTotal}</s>} {total}
-              </span>
-            </button>
-          </>
+            <div className="buy-goo-row">
+              <div className="buy-goo-step">
+                <QuantityStepper min={0} max={max} value={inCart} onChange={(next) => setQuantity(product.id, Math.max(0, Math.min(next, max)), max, variantId)} label={product.name} />
+              </div>
+              <button type="button" className="buy-goo-main" onClick={revealed ? showCart : handleAdd}>
+                <span>
+                  {revealed ? (justAdded ? PRODUCT_TEXT.added : PRODUCT_TEXT.viewCart) : PRODUCT_TEXT.add} <span aria-hidden="true">↗</span>
+                </span>
+                {priceNode}
+              </button>
+            </div>
+          </div>
         )}
-        {inCart > 0 && <p className="help-text">Déjà dans votre panier : {inCart}</p>}
       </div>
 
       {stickyBar && !soldOut && (
         <div className={`sticky-buy${barVisible ? ' is-visible' : ''}`} aria-hidden={!barVisible}>
           <div className="sticky-buy-info">
             <span className="sticky-buy-name">{product.name}</span>
-            <strong>
-              {oldTotal && <s className="sticky-buy-old" aria-label={`Ancien prix ${oldTotal}`}>{oldTotal}</s>} {total}
-            </strong>
           </div>
-          <button type="button" className="sticky-buy-add" onClick={handleAdd} tabIndex={barVisible ? 0 : -1}>
-            {justAdded ? PRODUCT_TEXT.added : PRODUCT_TEXT.stickyAdd}
+          <button type="button" className="sticky-buy-add" onClick={revealed ? showCart : handleAdd} tabIndex={barVisible ? 0 : -1}>
+            {revealed ? (justAdded ? PRODUCT_TEXT.added : PRODUCT_TEXT.viewCart) : PRODUCT_TEXT.stickyAdd}
+            <span className="sticky-buy-price">
+              {oldTotal && <s className="sticky-buy-old" aria-label={`Ancien prix ${oldTotal}`}>{oldTotal}</s>} {total}
+            </span>
           </button>
         </div>
       )}

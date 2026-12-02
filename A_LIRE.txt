@@ -1,4 +1,2 @@
-Fichiers modifiés depuis boutique-15 (frais fixes, WhatsApp auto, email de contact, ajustements d'interface) + ta mise à jour « logo du pied de page + Lenis » fusionnée. Copiez-les sur votre projet en gardant les mêmes dossiers, puis lancez : npm install (nouvelle dépendance lenis).
-
-À SUPPRIMER de votre projet :
-./src/app/api/v1/admin/orders/[id]/delivery-fee/route.ts
+boutique-18 : fichiers modifiés depuis boutique-17 (mur de témoignages épinglé sur ordinateur, défilement automatique toutes les 4 s sur téléphone).
+Copiez-les sur votre projet en gardant les mêmes dossiers. Rien à installer, rien à supprimer, aucune migration.

@@ -1,6 +1,6 @@
 
 git add .
-git commit -m "27 indexation"
+git commit -m "28 indexation"
 git branch -M main
 git remote add origin https://github.com/meerakinks-design/meerakinks-shop.git
 git push -u origin main

@@ -134,16 +134,17 @@ describe('carte produit', () => {
 
 describe('en-tête et panier', () => {
   const html = wrap(<Header storeName="Awa Beauty" />);
-  it('affiche le logo à gauche, le bouton Commander, le panier (nom accessible complet) et le bouton menu', () => {
+  it('affiche le logo à gauche, la loupe de recherche (plus de bouton Commander), le panier (nom accessible complet) et le bouton menu', () => {
     expect(html).toContain('Awa Beauty');
-    expect(html).toContain('href="/#boutique"');
+    expect(html).not.toContain('header-shop');
     expect(html).toContain('href="#panier"');
     expect(html).toContain('href="#menu"');
     expect(html).toContain('aria-label="Panier : vide"');
     expect(html).toContain('aria-label="Ouvrir le menu"');
-    expect(html.indexOf('class="brand"')).toBeLessThan(html.indexOf('class="header-shop"'));
-    expect(html.indexOf('class="header-shop"')).toBeLessThan(html.indexOf('cart-button'));
+    expect(html.indexOf('class="brand"')).toBeLessThan(html.indexOf('class="hs"'));
+    expect(html.indexOf('class="hs"')).toBeLessThan(html.indexOf('cart-button'));
     expect(html.indexOf('cart-button')).toBeLessThan(html.indexOf('menu-toggle'));
+    expect(html).toContain('aria-label="Rechercher un produit"');
   });
   it('panier vide : ni badge ni montant', () => {
     expect(html).not.toContain('cart-badge');
@@ -290,7 +291,7 @@ describe('sections de la landing', () => {
 describe('produit mis en avant de la landing', () => {
   it('pas de barre d’achat collée : elle est prévue pour la fiche produit seulement (cahier §4.3)', () => {
     const html = wrap(<Focus product={{ ...product('f1', { price: 8000 }), description: 'Une crème douce.', characteristics: ['Pot de 50 ml'], usageAdvice: null }} />);
-    expect(html).toContain('purchase-add');
+    expect(html).toContain('buy-goo-main');
     expect(html).not.toContain('sticky-buy');
   });
 });

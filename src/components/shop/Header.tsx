@@ -5,6 +5,7 @@ import { cld } from '@/lib/cloudinary-static';
 import { MODAL_HASHES, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { useCart } from './CartProvider';
 import { useCurrency } from './CurrencyProvider';
+import { HeaderSearch } from './HeaderSearch';
 import { ModalLink } from './ModalLink';
 
 function MenuIcon() {
@@ -26,8 +27,8 @@ function CartIcon() {
 }
 
 /**
- * En-tête (référence Bucks Sauce) : logo à gauche, bouton « Commander » (mène au catalogue), icône du panier avec le nombre d'articles
- * en badge, et bouton menu. Même disposition sur téléphone et sur ordinateur. Le menu et le panier sont des modals.
+ * En-tête (référence Bucks Sauce) : logo à gauche, loupe (la barre de recherche de produits s'en déploie en « gooey »), icône du panier avec le nombre
+ * d'articles en badge, et bouton menu. Même disposition sur téléphone et sur ordinateur. Le menu et le panier sont des modals.
  * Le total est une estimation : le montant officiel est calculé par le serveur à l'ouverture du panier.
  */
 interface HeaderProps {
@@ -49,9 +50,7 @@ export function Header({ storeName }: HeaderProps) {
         </Link>
 
         <div className="header-actions">
-          <Link className="header-shop" href={PUBLIC_ROUTES.shop}>
-            Commander
-          </Link>
+          <HeaderSearch />
 
           <ModalLink hash={MODAL_HASHES.cart} className="header-icon-btn cart-button" aria-label={cartLabel}>
             <CartIcon />

@@ -28,6 +28,18 @@ export function parseShopParams(raw: RawParams): ShopParams {
   };
 }
 
+/** Événement navigateur envoyé par la loupe de l'en-tête quand le catalogue est déjà sur la page (la landing) : le catalogue filtre sans recharger. */
+export const SHOP_SEARCH_EVENT = 'meera:shop-search';
+
+/** Texte de recherche nettoyé et borné (mêmes règles que le paramètre `q` de l'adresse). */
+export const cleanShopQuery = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, 80);
+
+/** Adresse de la landing déjà filtrée sur le catalogue : utilisée par la loupe quand on est sur une autre page (fiche produit, aide…). */
+export const shopSearchHref = (text: string): string => {
+  const query = cleanShopQuery(text);
+  return query ? `/?q=${encodeURIComponent(query)}#boutique` : '/#boutique';
+};
+
 /** Vrai dès qu'un filtre, un tri ou une recherche est actif. */
 export const hasShopFilters = (params: ShopParams): boolean =>
   params.categorySlug !== null || params.offers || params.sort !== 'defaut' || params.query !== '';

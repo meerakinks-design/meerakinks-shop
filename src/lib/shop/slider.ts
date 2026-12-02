@@ -25,5 +25,5 @@ export function slideTarget(metrics: SliderMetrics, direction: 1 | -1): number {
 export const fitsWithoutScrolling = (metrics: Pick<SliderMetrics, 'clientWidth' | 'scrollWidth'>): boolean => metrics.scrollWidth <= metrics.clientWidth + EDGE_TOLERANCE;
 
 /** Délai de la lecture automatique, et temps de pause laissé à la visiteuse après un geste de sa part. */
-export const AUTOPLAY_INTERVAL_MS = 4500;
+export const AUTOPLAY_INTERVAL_MS = 4000;
 export const INTERACTION_HOLD_MS = 9000;

@@ -2,12 +2,15 @@ import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { INSTAGRAM_POSTS, MAX_INSTAGRAM_POSTS, MIN_INSTAGRAM_POSTS } from '@/content/instagram';
 import { faqItems } from '@/content/faq';
+import { TestimonialsPin } from '@/components/shop/TestimonialsPin';
 import { TestimonialsSlider, type TestimonialSlide } from '@/components/shop/TestimonialsSlider';
 import type { DelaySummary, DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { LANDING } from '@/content/landing';
 import { REVIEWS } from '@/content/avis';
 import { CLIENT_FEEDBACK, type ClientFeedback } from '@/content/retours';
 import { ClientFeedbackWall } from './ClientFeedback';
+import { sortFeedback } from '@/lib/shop/feedback';
+import { buildWallItems } from '@/lib/shop/testimonial-wall';
 import { categoryPath, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { fill } from '@/lib/shop/template';
 import { hasContactChannels, hasContactSection } from '@/lib/shop/contact';
@@ -313,27 +316,33 @@ export function Instagram({ settings }: { settings: PublicSettings }) {
 }
 
 /**
- * Retours de clientes, juste avant la FAQ : leurs captures d'écran en slide (défilement automatique, flèches aux deux extrémités).
- * Rien n'est affiché tant que la vendeuse n'a publié aucune capture (onglet Témoignages du back-office).
+ * Retours de clientes, juste avant la FAQ : leurs messages écrits, puis leurs captures d'écran.
+ * Ordinateur : un écran entier épinglé pendant que les messages, puis les captures, montent au rythme du défilement (TestimonialsPin).
+ * Téléphone (ou animations réduites) : la version à plat, inchangée : cartes balayées au doigt et slide des captures, qui avancent seuls toutes les 4 s.
+ * Rien n'est affiché sans retour écrit ni capture publiée (onglet Témoignages du back-office).
  */
 export function Testimonials({ items, feedback = CLIENT_FEEDBACK }: { items: readonly TestimonialSlide[]; feedback?: readonly ClientFeedback[] }) {
   const hasCaptures = items.length > 0;
   const hasFeedback = feedback.length > 0;
   if (!hasCaptures && !hasFeedback) return null;
   const copy = LANDING.testimonials;
+  const head = (
+    <div className="container">
+      <Spaghetti as="h2" id="temoignages-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
+      <p className="lead">{hasFeedback ? copy.textWritten : copy.text}</p>
+    </div>
+  );
   return (
     <section id="temoignages" className="section testimonials" aria-labelledby="temoignages-title">
-      <div className="container">
-        <Spaghetti as="h2" id="temoignages-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
-        <p className="lead">{hasFeedback ? copy.textWritten : copy.text}</p>
-      </div>
-      {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} />}
-      {hasCaptures && (
-        <>
-          {hasFeedback && <h3 className="testi-subtitle">{copy.capturesTitle}</h3>}
-          <TestimonialsSlider items={items} labels={{ region: copy.region, previous: copy.previous, next: copy.next, pause: copy.pause, play: copy.play, slide: copy.slide }} />
-        </>
-      )}
+      <TestimonialsPin head={head} items={buildWallItems(sortFeedback(feedback), items)} region={copy.feedbackRegion} slide={copy.slide}>
+        {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} />}
+        {hasCaptures && (
+          <>
+            {hasFeedback && <h3 className="testi-subtitle">{copy.capturesTitle}</h3>}
+            <TestimonialsSlider items={items} labels={{ region: copy.region, previous: copy.previous, next: copy.next, pause: copy.pause, play: copy.play, slide: copy.slide }} />
+          </>
+        )}
+      </TestimonialsPin>
     </section>
   );
 }

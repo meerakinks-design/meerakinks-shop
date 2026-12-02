@@ -18,6 +18,7 @@ export const PRODUCT_TEXT = {
   quantity: 'Quantité',
   add: 'Ajouter au panier',
   added: 'Ajouté ✓',
+  viewCart: 'Voir le panier',
   stickyAdd: 'Ajouter',
   outOfStock: 'Ce produit est épuisé pour le moment.',
   soldOutButton: 'Produit épuisé',

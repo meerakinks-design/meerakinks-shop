@@ -1,0 +1,58 @@
+/* ---------- Effet « gooey » (ressort repris de rabbit-shop : components/shop/useSpringVar.ts, lib/shop/spring.ts) ----------
+   Le JavaScript n'anime qu'UNE variable, `--p` (0 = fermé, 1 = ouvert, avec un léger rebond) ; tout le reste est calculé ici.
+   Des formes pleines de même couleur (couches `aria-hidden`) passent dans le filtre SVG `goo-*` (voir GooFilter.tsx) : elles se rejoignent
+   par un pont liquide. Le texte et les boutons sont sur une couche à part, jamais floutée. */
+
+.goo-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+
+/* ----- Loupe de l'en-tête : la barre de recherche sort de la loupe, vers la gauche ----- */
+.hs { --p: 0; --hs-size: 3rem; --hs-w: 0px; --hs-gap: 0.5rem; --hs-bar: max(0px, calc(var(--p) * (var(--hs-w) - var(--hs-size) - var(--hs-gap)))); position: relative; z-index: 6; flex: none; width: var(--hs-size); height: var(--hs-size); }
+@media (max-width: 25rem) { .hs { --hs-size: 2.75rem; } }
+@media (min-width: 900px) { .hs { --hs-size: 3.25rem; } }
+/* Deux couches identiques : un fond marron, puis un fond clair 2 px plus petit = un contour qui suit la forme liquide (un filtre ne dessine pas de bordure). */
+.hs-goo { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--p) * var(--hs-gap)); height: 100%; pointer-events: none; filter: url(#goo-search); }
+.hs-blob { display: block; flex: none; height: 100%; border-radius: 12px; }
+.hs-blob-dot { width: var(--hs-size); }
+.hs-blob-bar { width: var(--hs-bar); }
+.hs-goo-edge .hs-blob { background: var(--color-brown); }
+.hs-goo-fill .hs-blob { height: calc(100% - 4px); margin: 2px; background: var(--color-bg); }
+.hs-goo-fill .hs-blob-dot { width: calc(var(--hs-size) - 4px); }
+.hs-goo-fill .hs-blob-bar { width: max(0px, calc(var(--hs-bar) - 4px)); }
+.hs-field { position: absolute; top: 0; right: calc(var(--hs-size) + var(--p) * var(--hs-gap)); z-index: 1; width: var(--hs-bar); height: 100%; margin: 0; overflow: hidden; opacity: max(0, min(1, calc((var(--p) - 0.5) * 2))); }
+.hs[data-open='false'] .hs-field { visibility: hidden; transition: visibility 0s linear 0.4s; }
+.hs-field input { position: absolute; top: 0; right: 0; box-sizing: border-box; width: calc(var(--hs-w) - var(--hs-size) - var(--hs-gap)); height: 100%; min-height: 0; margin: 0; padding: 0 0.5rem 0 1rem; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--color-brown); font: inherit; font-size: 1rem; font-weight: 700; outline: none; appearance: none; -webkit-appearance: none; }
+.hs-field input::placeholder { color: var(--color-brown); opacity: 0.6; }
+.hs-field input::-webkit-search-cancel-button, .hs-field input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.hs-toggle { position: absolute; top: 0; right: 0; z-index: 2; display: grid; place-items: center; width: var(--hs-size); height: var(--hs-size); padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--color-brown); cursor: pointer; }
+.hs[data-open='false'] .hs-toggle:hover { background: var(--color-brown); color: var(--color-beige); }
+.hs-toggle:focus-visible { outline: 3px solid var(--color-orange); outline-offset: 2px; }
+
+/* ----- Fiche produit : « Ajouter au panier » → le sélecteur « − 1 + » sort du bouton comme une goutte ----- */
+.buy-goo { --p: 0; --buy-h: 3.75rem; --step-w: 8.75rem; --buy-gap: 0.5rem; position: relative; min-width: 0; max-width: 100%; }
+.buy-goo-shapes, .buy-goo-row { display: flex; gap: calc(var(--p) * var(--buy-gap)); }
+.buy-goo-shapes { position: absolute; inset: 0; pointer-events: none; filter: url(#goo-buy) drop-shadow(0 0.5rem 0.55rem rgb(74 34 16 / 0.22)); }
+.buy-goo-row { position: relative; min-height: var(--buy-h); }
+.buy-goo-blob { border-radius: 1.4rem; background: var(--color-orange); }
+.buy-goo-blob-step { flex: none; width: max(0px, calc(var(--p) * var(--step-w))); }
+.buy-goo-blob-main { flex: 1 1 0; min-width: 0; }
+.buy-goo-step { flex: none; width: max(0px, calc(var(--p) * var(--step-w))); overflow: hidden; opacity: max(0, min(1, calc((var(--p) - 0.4) * 1.8))); }
+.buy-goo:not([data-open='true']) .buy-goo-step { visibility: hidden; transition: visibility 0s linear 0.4s; }
+.buy-goo-step .stepper { width: var(--step-w); height: 100%; justify-content: space-between; border: 0; border-radius: 0; background: transparent; color: var(--color-brown); }
+.buy-goo-step .stepper button { min-width: 3rem; font-size: 1.5rem; font-weight: 800; }
+.buy-goo-step .stepper output { font-size: 1.25rem; font-weight: 800; }
+.buy-goo-main { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.125rem 0.75rem; padding: 0.75rem 1.25rem; border: 0; border-radius: 1.4rem; background: transparent; color: var(--color-brown); font: inherit; font-size: 1.1875rem; font-weight: 800; letter-spacing: 0.02em; text-align: center; text-transform: uppercase; cursor: pointer; }
+.buy-goo-main:active { transform: translateY(1px); }
+.buy-goo-main:focus-visible, .buy-goo-step button:focus-visible { outline: 3px solid var(--color-brown); outline-offset: 2px; }
+.buy-goo-main > span:first-child { white-space: nowrap; }
+.buy-goo-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Une fois dans le panier, le bouton est plus étroit : « Voir le panier » puis le total de la ligne dessous, centrés. */
+.buy-goo[data-open='true'] .buy-goo-main { flex-wrap: nowrap; flex-direction: column; justify-content: center; gap: 0; text-align: center; }
+.buy-goo[data-open='true'] .buy-goo-price { font-size: 0.9em; }
+
+/* Barre collée en bas (téléphone) : le prix est dans le bouton. */
+.sticky-buy-add { display: inline-flex; align-items: center; gap: 0.6rem; padding-inline: var(--space-4); white-space: nowrap; }
+.sticky-buy-price { font-weight: 600; text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.sticky-buy-info { min-width: 0; }
+
+/* Étiquette « Économie » d'une offre : le prix lui-même est sur les boutons d'achat. */
+.fiche-price.is-saving-only { margin-block: calc(var(--space-1) * -1) 0; }

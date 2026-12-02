@@ -70,7 +70,7 @@ export function ProductFiche({ product, components = [], offers = [], order, inf
             <FicheTag sheet={sheet} isOffer={isOffer} {...(entry ? { entry } : {})} />
             <h1 className="product-title fiche-title">{product.name}</h1>
             {sheet.kind && <p className={isOffer ? 'showcase-product-kind is-plain' : 'showcase-product-kind'}>{sheet.kind}</p>}
-            <FichePrice price={product.price} salePrice={product.salePrice} />
+            <FichePrice price={product.price} salePrice={product.salePrice} savingOnly />
             {order}
             <FicheFacts sheet={sheet} isOffer={isOffer} />
             {infoFooter}

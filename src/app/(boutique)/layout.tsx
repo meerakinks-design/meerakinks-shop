@@ -38,6 +38,7 @@ import '@/styles/testimonials.css';
 import '@/styles/stage.css';
 import '@/styles/titles.css';
 import '@/styles/reading.css';
+import '@/styles/gooey.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPublicSettings();

@@ -1,3 +1,56 @@
+# Rapport des modifications : 2 décembre 2026 (boutique-18 : mur de témoignages épinglé sur ordinateur)
+
+Base : `boutique-17.zip` (ta dernière version + loupe et achat gooey). Aucune migration, aucune nouvelle dépendance.
+
+## Ordinateur (900 px et plus, animations non réduites) : un écran épinglé
+- La section **Témoignages** devient un **écran entier collé** (`position: sticky`) : le titre reste en haut, et trois colonnes de témoignages **montent au rythme du défilement**. Dans l'ordre : d'abord les **retours écrits** déjà là (du plus récent au plus ancien), puis les **captures d'écran** publiées dans le back-office. Les futures captures s'ajoutent à la suite, sans rien toucher.
+- Tant que le dernier témoignage n'est pas passé, la page ne bouge pas ; ensuite elle reprend son cours. Remonter fait redescendre le mur. Une fine barre de progression sous le mur montre l'avancement.
+- Le haut et le bas du mur s'effacent (masque) et chaque carte est inclinée d'un degré, comme des messages posés en vrac. Les colonnes ont leur propre course : elles arrivent en bas ensemble (colonnes équilibrées à l'avance d'après la hauteur estimée, puis mesurées dans le navigateur).
+- **Lenis** : le mur lit les événements de défilement de la page, donc il suit le défilement doux sans y toucher (pas de seconde animation par-dessus).
+- Durée de l'épinglage = course de la plus longue colonne, au moins 60 % de la hauteur de l'écran (même avec peu de témoignages, il y a un vrai arrêt).
+- Le mur n'est monté qu'après l'affichage : le HTML du serveur ne contient pas de texte en double (SEO inchangé).
+
+## Téléphone, petite tablette, « mouvement réduit » : inchangé
+- Mêmes cartes balayées au doigt et même slide de captures (flèches, bouton Pause).
+- **Défilement automatique toutes les 4 s** (avant 4,5 s pour les captures ; les retours écrits n'avançaient pas seuls) : `useAutoSlide` pour les retours écrits (`VoicesRegion`), `AUTOPLAY_INTERVAL_MS = 4000` pour les captures. Il s'arrête quand la visiteuse touche, survole ou navigue au clavier (reprise après 9 s), quand la rangée est hors écran, onglet caché, ou « mouvement réduit ».
+
+## Fichiers
+- Nouveaux : `lib/shop/testimonial-wall.ts` (répartition en colonnes, progression : fonctions pures), `components/shop/TestimonialsPin.tsx`, `useAutoSlide.ts`, `VoicesRegion.tsx`, `tests/unit/testimonial-wall.test.tsx`.
+- Modifiés : `LandingSections.tsx` (`Testimonials`), `ClientFeedback.tsx` (`VoiceCard` extrait, partagé avec le mur), `lib/shop/slider.ts`, `styles/testimonials.css`, `SmoothScroll.tsx` (commentaire).
+- Rien n'a pu être exécuté ici (pas de `node_modules`) : lance `npm test` et `npx tsc --noEmit`. Le rendu du mur a été vérifié sur une page de test statique avec les mêmes CSS (début, milieu, fin, 1440 px).
+
+---
+
+# Rapport des modifications : 2 décembre 2026 (boutique-17 : recherche et achat en « gooey »)
+
+Base : `boutique-16.zip` (avec ta mise à jour logo + Lenis fusionnée). Aucune migration, aucune nouvelle dépendance.
+
+## L'effet « gooey » (repris de rabbit-shop)
+- Dans `rabbit-shop-1.zip`, l'effet est le **ressort** de `ContactMorphButton` (une pastille qui se déploie en panneau avec un petit rebond). Il est repris tel quel : `src/lib/shop/spring.ts` (même raideur 0,18 et même frottement 0,65) et `src/components/shop/useSpringVar.ts` (anime une seule variable CSS `--p`, de 0 = fermé à 1 = ouvert, sans re-rendu React ; si le visiteur a demandé de réduire les animations, la valeur saute directement).
+- Rabbit-shop n'a pas de filtre SVG : pour l'aspect « goutte qui se détache », j'ai ajouté `GooFilter.tsx` (flou + seuil sur la transparence). Il s'applique à des formes pleines de même couleur, jamais au texte : le texte et les boutons sont sur une couche à part, nette.
+- Tout le CSS est dans `src/styles/gooey.css` (importé dans le layout de la boutique).
+
+## Loupe dans l'en-tête
+- Le bouton **Commander** (qui menait à la boutique) est retiré de l'en-tête, remplacé par une **loupe** (`HeaderSearch.tsx`). Au clic, la barre de recherche sort de la loupe vers la gauche en gooey (sur téléphone elle passe sur le logo jusqu'au bord de l'écran ; sur ordinateur elle fait au plus 26 rem).
+- Le contour marron suit la forme liquide (deux couches : fond marron, puis fond clair 2 px plus petit).
+- Entrée ou la loupe (quand il y a du texte) lance la recherche ; Échap, un clic ailleurs, ou la loupe sans texte referme la barre.
+- Sur la landing, le catalogue se filtre tout de suite et la page descend sur la boutique (le catalogue écoute l'événement `meera:shop-search`, les filtres en cours sont remplacés : on cherche dans tout le catalogue). Sur une autre page (fiche produit, aide…), on retourne sur `/?q=…#boutique`, qui affiche le catalogue déjà filtré. Le champ de recherche déjà présent dans le catalogue reste.
+- Helpers testés dans `lib/shop/search.ts` : `SHOP_SEARCH_EVENT`, `cleanShopQuery`, `shopSearchHref`. Les règles CSS `.header-shop` sont supprimées.
+
+## Fiche produit : quantité cachée, prix sur les boutons
+- Le **prix n'est plus écrit sous le titre** : il est sur les boutons (`ProductFiche.tsx` : `FichePrice … savingOnly`). Seule l'étiquette « Économie » d'une offre est conservée (dis-moi si tu préfères la retirer aussi).
+- La ligne « Quantité » et le sélecteur « − 1 + » sont **cachés** : au départ, un seul grand bouton « Ajouter au panier ↗ » avec le prix dessus (ancien prix barré pour une offre).
+- Au clic : **1 exemplaire est ajouté au panier** et le sélecteur sort du bouton en gooey. Le bouton devient « Voir le panier ↗ » (après un « Ajouté ✓ » de 1,8 s), avec le total de la ligne ; il ouvre le panier. Le sélecteur règle la quantité du panier ; **− à 1 retire le produit** et le sélecteur rentre dans le bouton.
+- Si le produit (ou l'option choisie, ex. pot/taille) est déjà dans le panier à l'arrivée sur la page, le sélecteur est déjà sorti (sans animation). Le texte « Déjà dans votre panier » est supprimé.
+- Barre collée en bas (téléphone) : le prix est maintenant **dans le bouton** (« Ajouter · 6 000 FCFA » puis « Voir le panier · total »).
+- Produit épuisé : inchangé (bouton grisé).
+
+## Tests
+- Nouveau `tests/unit/gooey.test.tsx` (ressort, loupe, helpers de recherche, écoute du catalogue, fiche sans prix, sélecteur gooey, prix dans la barre collée). Mis à jour : `shop-render.test.tsx`, `product-cart-render.test.tsx` (loupe à la place du bouton, bloc d'achat gooey).
+- Rien n'a pu être exécuté ici (pas de `node_modules`) : lance `npm test` et `npx tsc --noEmit`. Le rendu a été vérifié sur une page de test statique avec les mêmes CSS (fermé, en cours, ouvert ; 360 px et 1100 px).
+
+---
+
 # Rapport des modifications : 1er décembre 2026 (frais fixes par zone, WhatsApp automatique, email de contact)
 
 Base : `boutique-15.zip` (fusion de tes fichiers resend / contact / notifications / analytics + tests, sur le travail de boutique-14).

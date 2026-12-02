@@ -31,7 +31,6 @@ main:focus { outline: none; }
 .main-nav a { text-decoration: none; min-height: var(--tap-target); display: inline-flex; align-items: center; }
 .main-nav a:hover, .main-nav a[aria-current='page'] { text-decoration: underline; text-underline-offset: 6px; }
 .header-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
-.header-shop { display: none; }
 .cart-button {
   position: relative; display: inline-flex; align-items: center; gap: var(--space-2);
   min-height: var(--tap-target); min-width: var(--tap-target); padding: 0 var(--space-3);
@@ -51,7 +50,6 @@ main:focus { outline: none; }
 .mobile-menu a { padding: var(--space-3) 0; text-decoration: none; font-weight: 600; min-height: var(--tap-target); display: flex; align-items: center; }
 @media (min-width: 900px) {
   .main-nav { display: flex; }
-  .header-shop { display: inline-flex; }
   .cart-label, .cart-total { display: inline; }
   .menu-toggle, .mobile-menu { display: none !important; }
 }

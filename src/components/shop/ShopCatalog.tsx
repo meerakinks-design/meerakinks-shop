@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { LANDING } from '@/content/landing';
-import { filterShopProducts, hasShopFilters, parseShopParams, type ShopParams, type ShopSort } from '@/lib/shop/search';
+import { SHOP_SEARCH_EVENT, filterShopProducts, hasShopFilters, parseShopParams, type ShopParams, type ShopSort } from '@/lib/shop/search';
 import type { ShopProduct } from '@/lib/shop/sections';
 import { ShopGrid } from './ShopGrid';
 import Spaghetti from './Spaghetti';
@@ -32,6 +32,16 @@ export function ShopCatalog({ products, categories }: { products: readonly ShopP
   useEffect(() => {
     const initial = parseShopParams(Object.fromEntries(new URLSearchParams(window.location.search)));
     if (hasShopFilters(initial)) setParams(initial);
+  }, []);
+
+  // Loupe de l'en-tête : la recherche remplace les filtres en cours (on cherche dans tout le catalogue) sans recharger la page.
+  useEffect(() => {
+    const onSearch = (event: Event) => {
+      const query = (event as CustomEvent<{ query?: string }>).detail?.query ?? '';
+      setParams(parseShopParams({ q: query }));
+    };
+    window.addEventListener(SHOP_SEARCH_EVENT, onSearch);
+    return () => window.removeEventListener(SHOP_SEARCH_EVENT, onSearch);
   }, []);
 
   const visible = useMemo(() => filterShopProducts(products, params), [products, params]);

@@ -12,7 +12,8 @@ import { setSmoothScroller } from '@/lib/shop/smooth-scroller';
  *  - dans les modals (menu, panier, commande : des <dialog>) ni dans les zones qui défilent seules (galeries, témoignages, panier) ;
  *  - pendant l'écran d'introduction (la classe `is-intro` de <html>) ;
  *  - si la personne a demandé moins d'animations.
- * Le logo du pied de page (FooterMark) suit ce défilement : il reçoit les mêmes événements de défilement, déjà lissés.
+ * Le logo du pied de page (FooterMark) et le mur de témoignages épinglé (TestimonialsPin, ordinateur) suivent ce défilement : ils lisent les mêmes
+ * événements de défilement, déjà lissés.
  */
 export function SmoothScroll() {
   useEffect(() => {

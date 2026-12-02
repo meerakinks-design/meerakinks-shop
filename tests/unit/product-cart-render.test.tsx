@@ -53,11 +53,15 @@ describe('galerie de la fiche produit', () => {
 describe('achat sur la fiche produit', () => {
   const html = wrap(<ProductPurchase product={{ id: 'p1', name: 'Sérum éclat', price: 10000, stock: null }} />);
 
-  it('ligne de quantité, grand bouton avec le prix à droite', () => {
-    expect(html).toContain('Quantité');
+  it('gooey : un seul grand bouton avec le prix dessus ; le sélecteur « − 1 + » est caché derrière (il sort quand le produit est au panier)', () => {
+    expect(html).toContain('class="buy-goo"');
+    expect(html).toContain('data-open="false"');
     expect(html).toContain('Ajouter au panier');
-    expect(html).toContain('purchase-add-price');
+    expect(html).toContain('buy-goo-price');
     expect(html).toContain(formatFcfa(10000));
+    expect(html).toContain('buy-goo-step');
+    expect(html).toContain('id="goo-buy"');
+    expect(html).not.toContain('purchase-row"><span class="purchase-row-label">Quantité');
   });
 
   it('barre collée en bas : masquée au départ (inaccessible au clavier et aux lecteurs d’écran)', () => {
@@ -77,7 +81,7 @@ describe('achat sur la fiche produit', () => {
 
   it('barre collée désactivée (produit mis en avant de la landing) : le bouton principal reste, la barre n’existe pas', () => {
     const out = wrap(<ProductPurchase product={{ id: 'p3', name: 'Crème', price: 6900, stock: 5 }} stickyBar={false} />);
-    expect(out).toContain('purchase-add');
+    expect(out).toContain('buy-goo-main');
     expect(out).not.toContain('sticky-buy');
   });
 
@@ -114,9 +118,9 @@ describe('pastilles de réassurance', () => {
 
 describe('en-tête mobile', () => {
   const html = wrap(<Header storeName="Awa Beauty" />);
-  it('logo à gauche ; Commander, panier (icône) et menu (icône) à droite', () => {
-    expect(html.indexOf('class="brand"')).toBeLessThan(html.indexOf('class="header-shop"'));
-    expect(html.indexOf('class="header-shop"')).toBeLessThan(html.indexOf('cart-button'));
+  it('logo à gauche ; loupe, panier (icône) et menu (icône) à droite', () => {
+    expect(html.indexOf('class="brand"')).toBeLessThan(html.indexOf('class="hs"'));
+    expect(html.indexOf('class="hs"')).toBeLessThan(html.indexOf('cart-button'));
     expect(html.indexOf('cart-button')).toBeLessThan(html.indexOf('menu-toggle'));
     expect(html).toContain('M4 9h16M4 15h16'); // hamburger
     expect(html).not.toContain('☰');
