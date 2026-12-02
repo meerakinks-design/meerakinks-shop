@@ -26,45 +26,66 @@ const message = (overrides: Partial<OrderMessageInput> = {}): string =>
   });
 
 describe('message WhatsApp', () => {
-  it('contient la référence, l’identité, le téléphone, la destination, l’adresse et les articles (§6.4)', () => {
-    const text = message();
-    expect(text).toContain('Bonjour, je viens de passer la commande CMD-7K3M9QXP sur Awa Beauty.');
-    expect(text).toContain('Client : Awa Koné');
-    expect(text).toContain('Téléphone : +225 07 00 00 00 00');
-    expect(text).toContain('Livraison : Cocody (Abidjan)');
-    expect(text).toContain('Adresse : Riviera Palmeraie, Portail bleu');
-    expect(text).toContain(`- Sérum éclat — 2 × ${formatFcfa(10000)} = ${formatFcfa(20000)}`);
-    expect(text).toContain(`- Savon noir — 1 × ${formatFcfa(4000)} = ${formatFcfa(4000)}`);
-    expect(text).toContain(`Sous-total : ${formatFcfa(24000)}`);
+  const full = (overrides: Partial<OrderMessageInput> = {}) => message({ deliveryFee: 1000, total: 25000, ...overrides });
+
+  it('suit exactement le format demandé : salutation, informations client, commande, récapitulatif, paiement, formule de fin', () => {
+    const text = full();
+    expect(text).toBe(
+      [
+        'Bonjour l’équipe Awa Beauty,',
+        '',
+        'Je viens de passer ma commande CMD-7K3M9QXP.',
+        '',
+        '*INFORMATIONS CLIENT*',
+        '',
+        '- Nom : Awa Koné',
+        '- Téléphone : +225 07 00 00 00 00',
+        '- Destination : Cocody (Abidjan)',
+        '- Adresse : Riviera Palmeraie, Portail bleu',
+        '',
+        '*MA COMMANDE*',
+        '',
+        `- Sérum éclat (× 2) : ${formatFcfa(20000)}`,
+        `- Savon noir : ${formatFcfa(4000)}`,
+        '',
+        '*RÉCAPITULATIF*',
+        '',
+        `- Sous-total : ${formatFcfa(24000)}`,
+        `- Livraison : ${formatFcfa(1000)}`,
+        `- Total : ${formatFcfa(25000)}`,
+        '',
+        '*PAIEMENT*',
+        '',
+        `- Acompte à verser pour confirmer : ${formatFcfa(2000)}`,
+        `- Solde à régler à la livraison : ${formatFcfa(23000)}`,
+        '',
+        'Je souhaite recevoir les modalités de paiement ainsi que les informations concernant la livraison.',
+        '',
+        'Merci !',
+      ].join('\n'),
+    );
   });
 
-  it('frais et total inconnus : « à confirmer », jamais un chiffre inventé (RM-03)', () => {
-    const text = message();
-    expect(text).toContain('Frais de livraison : à confirmer');
-    expect(text).toContain('Total : à confirmer');
-  });
-
-  it('frais connus : affiche les frais et le total', () => {
-    const text = message({ deliveryFee: 1500, total: 25500 });
-    expect(text).toContain(`Frais de livraison : ${formatFcfa(1500)}`);
-    expect(text).toContain(`Total : ${formatFcfa(25500)}`);
-    expect(text).not.toContain('à confirmer');
-  });
-
-  it('annonce l’acompte à Abidjan et le paiement intégral ailleurs (RM-05, RM-06)', () => {
-    expect(message()).toContain(`acompte de ${formatFcfa(2000)}`);
-    const outside = message({ zoneType: 'INTERIOR', placeLabel: 'Bouaké, Côte d’Ivoire' });
-    expect(outside).toContain('paiement intégral avant expédition');
-    expect(outside).not.toContain('acompte');
+  it('hors d’Abidjan : paiement intégral avant expédition, ni acompte ni solde (RM-05, RM-06)', () => {
+    const outside = full({ zoneType: 'INTERIOR', placeLabel: 'Bouaké, Côte d’Ivoire', deliveryFee: 2500, total: 26500, upfrontAmount: 26500 });
+    expect(outside).toContain(`- Paiement intégral à régler avant l’expédition : ${formatFcfa(26500)}`);
+    expect(outside).not.toContain('Acompte');
+    expect(outside).not.toContain('Solde');
   });
 
   it('ajoute la note du client sur une seule ligne, sinon rien', () => {
-    expect(message()).not.toContain('Note :');
-    expect(message({ note: 'Appelez avant\nde passer' })).toContain('Note : Appelez avant de passer');
+    expect(full()).not.toContain('Note :');
+    expect(full({ note: 'Appelez avant\nde passer' })).toContain('- Note : Appelez avant de passer');
+  });
+
+  it('frais inconnus (ancienne commande) : « à confirmer », jamais un chiffre inventé (RM-03)', () => {
+    const text = message({ deliveryFee: null, total: null });
+    expect(text).toContain('- Livraison : à confirmer');
+    expect(text).toContain('- Total : à confirmer');
   });
 
   it('ne contient jamais de numéro de paiement (RM-08)', () => {
-    expect(message()).not.toMatch(/wave\s*:?\s*\+?\d/i);
+    expect(full()).not.toMatch(/wave\s*:?\s*\+?\d/i);
   });
 });
 

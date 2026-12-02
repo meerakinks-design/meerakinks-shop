@@ -28,5 +28,7 @@ export const BCRYPT_COST = 12;
 
 export const CHANGE_PASSWORD_API_PATH = '/api/v1/admin/auth/password';
 export const ADMIN_PASSWORD_PATH = '/admin/mot-de-passe';
+/** Paramètres de la boutique (propriétaire) : depuis le 1er déc. 2026 dans le tiroir du compte, à côté du mot de passe, plus dans la navigation. */
+export const ADMIN_SETTINGS_PATH = '/admin/parametres';
 export const PASSWORD_CHANGE_MAX_ATTEMPTS = 5;
 export const PASSWORD_CHANGE_WINDOW_SECONDS = LOGIN_WINDOW_SECONDS;

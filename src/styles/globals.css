@@ -5,6 +5,21 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+
+/* Barre de défilement de la page : piste marron (le marron du pied de page), curseur beige (le beige du fond des pages).
+   Chrome, Edge, Safari : barre stylée (curseur arrondi, détaché des bords par un liseré marron). Firefox : couleurs seulement (il ne permet pas plus).
+   Les défilements internes (panier, menu, galeries…) gardent leur propre style. */
+@supports selector(::-webkit-scrollbar) {
+  html::-webkit-scrollbar { width: 14px; height: 14px; background: var(--color-brown); }
+  html::-webkit-scrollbar-track { background: var(--color-brown); }
+  html::-webkit-scrollbar-thumb { min-height: 3rem; border: 3px solid var(--color-brown); border-radius: 999px; background: var(--color-beige); }
+  html::-webkit-scrollbar-thumb:hover { background: var(--color-border); }
+  html::-webkit-scrollbar-corner { background: var(--color-brown); }
+}
+@supports not selector(::-webkit-scrollbar) {
+  html { scrollbar-width: auto; scrollbar-color: var(--color-beige) var(--color-brown); }
+  html * { scrollbar-color: auto; }
+}
 body {
   margin: 0;
   background: var(--color-bg);

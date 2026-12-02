@@ -1,0 +1,4 @@
+Fichiers modifiés depuis boutique-15 (frais fixes, WhatsApp auto, email de contact, ajustements d'interface) + ta mise à jour « logo du pied de page + Lenis » fusionnée. Copiez-les sur votre projet en gardant les mêmes dossiers, puis lancez : npm install (nouvelle dépendance lenis).
+
+À SUPPRIMER de votre projet :
+./src/app/api/v1/admin/orders/[id]/delivery-fee/route.ts

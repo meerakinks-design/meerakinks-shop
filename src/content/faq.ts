@@ -1,5 +1,6 @@
 import { DEFAULT_DELAYS, NO_DELIVERY_NOTES, faqDelayAnswer, type DelaySummary, type DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { formatFcfa } from '@/lib/money';
+import { deliveryFeeAmount } from '@/content/livraison';
 
 export interface FaqItem {
   question: string;
@@ -37,7 +38,7 @@ export function faqItems(depositAmount: number, storeName = 'Meëra Kinks', dela
     {
       question: 'Quels sont les frais de livraison ?',
       answer:
-        'Les frais exacts dépendent de votre destination. Ils vous sont communiqués par notre équipe après réception de votre commande. Pour les commandes hors d’Abidjan et à l’international, les frais d’expédition sont inclus dans le montant à régler avant l’envoi.',
+        `Les frais sont fixes selon votre zone : ${deliveryFeeAmount('ABIDJAN')} à Abidjan, ${deliveryFeeAmount('INTERIOR')} à l’intérieur du pays et ${deliveryFeeAmount('INTERNATIONAL')} à l’international (Afrique et Europe). Ils s’ajoutent automatiquement au total dès que vous choisissez votre zone. Pour les commandes hors d’Abidjan, les frais d’expédition sont inclus dans le montant à régler avant l’envoi.`,
     },
     {
       question: 'Quels sont les délais de livraison ?',

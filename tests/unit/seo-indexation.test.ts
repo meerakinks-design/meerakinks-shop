@@ -79,6 +79,16 @@ describe('sitemap.xml', () => {
     expect(await sitemap()).toEqual([]);
     expect(listSitemapEntries).not.toHaveBeenCalled();
   });
+
+  it('base de données injoignable : les pages fixes sont quand même publiées (pas d’erreur pour Google)', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://www.meerakinks.com');
+    listSitemapEntries.mockRejectedValue(new Error('base indisponible'));
+    const journal = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const urls = (await sitemap()).map((entry) => entry.url);
+    expect(urls).toEqual(['https://www.meerakinks.com/', 'https://www.meerakinks.com/categories', 'https://www.meerakinks.com/a-propos', 'https://www.meerakinks.com/aide']);
+    expect(journal).toHaveBeenCalledOnce();
+    journal.mockRestore();
+  });
 });
 
 describe('robots.txt', () => {

@@ -11,6 +11,8 @@ type Stage = 'processing' | 'printing' | 'complete';
 
 const PROCESSING_MS = 900;
 const PRINTING_MS = 1750;
+/** Délai entre le téléchargement du reçu et l'ouverture de WhatsApp (demande de la cliente, 1er décembre 2026). */
+export const WHATSAPP_REDIRECT_MS = 2000;
 
 // Téléchargements déjà lancés dans cette page : le mode strict de React exécute les effets deux fois en développement.
 const alreadyDownloaded = new Set<string>();
@@ -20,6 +22,8 @@ interface ReceiptPrinterProps {
   shopName?: string | undefined;
   /** Date d'enregistrement de la commande (ISO) ; à défaut, l'heure de l'appareil. */
   issuedAt?: string | undefined;
+  /** Lien wa.me avec le message déjà rédigé : ouvert automatiquement 2 s après le téléchargement du reçu, sans bouton. */
+  whatsappUrl?: string | null | undefined;
 }
 
 function SpinnerIcon() {
@@ -43,12 +47,16 @@ function CheckIcon() {
  * Juste après l'enregistrement de la commande, le téléchargement démarre tout seul, dès que l'image est prête ;
  * ensuite, le bouton permet de le retélécharger. Le reçu ne dit jamais qu'un paiement est reçu (RM-10).
  */
-export function ReceiptPrinter({ order, shopName, issuedAt }: ReceiptPrinterProps) {
+export function ReceiptPrinter({ order, shopName, issuedAt, whatsappUrl }: ReceiptPrinterProps) {
   const [stage, setStage] = useState<Stage>('processing');
   const [preview, setPreview] = useState<{ url: string; width: number; height: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [autoDownloaded, setAutoDownloaded] = useState(false);
   const rendered = useRef<RenderedReceipt | null>(null);
+  // Minuteur de la redirection : gardé hors de l'effet du reçu (qui peut être rejoué) et arrêté seulement au démontage.
+  const redirectTimer = useRef<number | null>(null);
+  const whatsappRef = useRef(whatsappUrl);
+  whatsappRef.current = whatsappUrl;
   const { reference } = order;
   const filename = receiptFilename(reference);
 
@@ -76,6 +84,12 @@ export function ReceiptPrinter({ order, shopName, issuedAt }: ReceiptPrinterProp
           clearFreshReceipt(reference);
           downloadBlob(result.download, filename);
           setAutoDownloaded(true);
+          // Le reçu vient d'être remis : 2 s plus tard, on ouvre WhatsApp avec le message de la commande. Jamais sur une page rechargée.
+          if (whatsappRef.current && redirectTimer.current === null) {
+            redirectTimer.current = window.setTimeout(() => {
+              if (whatsappRef.current) window.location.assign(whatsappRef.current);
+            }, WHATSAPP_REDIRECT_MS);
+          }
         }
 
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -99,6 +113,13 @@ export function ReceiptPrinter({ order, shopName, issuedAt }: ReceiptPrinterProp
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [order, reference, shopName, issuedAt, filename]);
+
+  useEffect(
+    () => () => {
+      if (redirectTimer.current !== null) window.clearTimeout(redirectTimer.current);
+    },
+    [],
+  );
 
   const handleDownload = useCallback(() => {
     if (rendered.current) downloadBlob(rendered.current.download, filename);
@@ -157,7 +178,14 @@ export function ReceiptPrinter({ order, shopName, issuedAt }: ReceiptPrinterProp
         <button type="button" className="btn btn-quiet" onClick={handleDownload} disabled={!preview}>
           {RECEIPT_TEXT.downloadCta}
         </button>
-        <p className="help-text">{autoDownloaded ? RECEIPT_TEXT.downloaded : RECEIPT_TEXT.downloadHint}</p>
+        <p className="help-text">{autoDownloaded ? (whatsappUrl ? RECEIPT_TEXT.redirecting : RECEIPT_TEXT.downloaded) : RECEIPT_TEXT.downloadHint}</p>
+        {whatsappUrl && (
+          <p className="help-text receipt-whatsapp">
+            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+              {RECEIPT_TEXT.whatsappFallback}
+            </a>
+          </p>
+        )}
       </div>
     </section>
   );

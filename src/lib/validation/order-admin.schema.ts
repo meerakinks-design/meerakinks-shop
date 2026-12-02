@@ -3,7 +3,6 @@ import {
   ADMIN_INTERNAL_NOTE_MAX,
   ADMIN_NOTE_MAX,
   ADMIN_PAGE_SIZE,
-  DELIVERY_FEE_MAX,
   ORDER_DELIVERY_FILTERS,
   ORDER_PAYMENT_FILTERS,
   PAYMENT_MAX_AMOUNT,
@@ -62,15 +61,6 @@ export const voidPaymentSchema = z.object({
     .max(PAYMENT_NOTE_MAX, `Le motif ne peut pas dépasser ${PAYMENT_NOTE_MAX} caractères.`),
 });
 export type VoidPaymentInput = z.infer<typeof voidPaymentSchema>;
-
-export const deliveryFeeSchema = z.object({
-  fee: z
-    .number({ required_error: 'Renseigne les frais.', invalid_type_error: 'Les frais doivent être un nombre.' })
-    .int('Les frais doivent être un nombre entier de FCFA.')
-    .min(0, 'Les frais ne peuvent pas être négatifs.')
-    .max(DELIVERY_FEE_MAX, 'Ces frais sont trop élevés.'),
-});
-export type DeliveryFeeInput = z.infer<typeof deliveryFeeSchema>;
 
 export const internalNoteSchema = z.object({
   note: z

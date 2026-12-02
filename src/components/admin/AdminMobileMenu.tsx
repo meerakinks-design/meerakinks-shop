@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import { cld } from '@/lib/cloudinary-static';
+import { BRAND_LOGO_SIZE, BRAND_LOGO_SRC } from '@/lib/constants/brand';
 
 interface AdminMobileMenuProps {
   /** Première lettre du nom du compte, affichée dans le bouton rond. */
@@ -47,7 +49,9 @@ export function AdminMobileMenu({ initial, children }: AdminMobileMenuProps) {
         <div className="admin-sheet-layer admin-sheet-layer-2" aria-hidden="true" />
         <div className="admin-sheet-panel" onClick={handlePanelClick}>
           <div className="admin-sheet-head">
-            <p className="admin-sheet-title">Mon compte</p>
+            {/* Le logo de l'en-tête de la boutique, à la place du titre « Mon compte » : le rideau porte déjà le nom du menu (aria-label du <dialog>). */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- même logo que l'en-tête de la boutique (Header.tsx) */}
+            <img src={cld(BRAND_LOGO_SRC, { width: 400 })} alt="Meëra Kinks" className="admin-sheet-logo" width={BRAND_LOGO_SIZE.width} height={BRAND_LOGO_SIZE.height} />
             <button type="button" className="admin-sheet-close" aria-label="Fermer le menu" onClick={close}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
                 <path d="M6 6l12 12M18 6 6 18" />

@@ -86,16 +86,14 @@ describe('focus sur le premier champ invalide', () => {
 });
 
 describe('estimateCheckoutAmounts', () => {
-  it('Abidjan sans frais connus : total à confirmer, acompte annoncé', () => {
-    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'ABIDJAN', zone: null, depositAmount: 2000 })).toEqual({ deliveryFee: null, total: null, upfrontAmount: 2000 });
+  it('Abidjan : 1 000 FCFA de livraison, total calculé, acompte annoncé', () => {
+    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'ABIDJAN', depositAmount: 2000 })).toEqual({ deliveryFee: 1000, total: 25000, upfrontAmount: 2000 });
   });
-  it('zone avec frais : total calculé', () => {
-    const zone = { id: 'z', name: 'Cocody', fee: 1500 };
-    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'ABIDJAN', zone, depositAmount: 2000 })).toEqual({ deliveryFee: 1500, total: 25500, upfrontAmount: 2000 });
+  it('intérieur : 2 500 FCFA, paiement intégral = total', () => {
+    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERIOR', depositAmount: 2000 })).toEqual({ deliveryFee: 2500, total: 26500, upfrontAmount: 26500 });
   });
-  it('hors Abidjan : montant à régler = total quand les frais sont connus, sinon inconnu', () => {
-    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERIOR', zone: { id: 'z', name: 'Bouaké', fee: 3000 }, depositAmount: 2000 }).upfrontAmount).toBe(27000);
-    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERNATIONAL', zone: null, depositAmount: 2000 }).upfrontAmount).toBeNull();
+  it('international : 6 000 FCFA, paiement intégral = total ; plus jamais « à confirmer »', () => {
+    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERNATIONAL', depositAmount: 2000 })).toEqual({ deliveryFee: 6000, total: 30000, upfrontAmount: 30000 });
   });
 });
 

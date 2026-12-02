@@ -87,7 +87,8 @@ describe('confirmation de commande : même contenu en page et en modal', () => {
     expect(inModal).toContain('is-modal');
     for (const html of [page, inModal]) {
       expect(html).toContain('CMD-7K3M9QXP');
-      expect(html).toContain('Envoyer ma commande sur WhatsApp');
+      expect(html).not.toContain('Envoyer ma commande sur WhatsApp');
+      expect(html).toContain('Ouvrir WhatsApp avec ma commande');
     }
   });
 });

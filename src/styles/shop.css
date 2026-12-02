@@ -181,7 +181,8 @@ main:focus { outline: none; }
 /* ---------- Fiche produit (structure mobile : galerie, titre, achat, cartes, pastilles, histoire) ---------- */
 :root { --line-strong: color-mix(in srgb, var(--color-text) 24%, transparent); }
 .product-back { margin: 0 0 var(--space-4); }
-.product-layout { display: grid; gap: var(--space-6); }
+/* Téléphone : UNE colonne qui ne dépasse jamais l'écran. Sans `minmax(0, 1fr)`, la colonne implicite s'élargit au contenu le plus large (bouton d'achat, tableau) et pousse toute la fiche vers la droite. */
+.product-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
 .product-column { min-width: 0; }
 /* Ordinateur : la galerie reste collée à gauche, sous l'en-tête, pendant que la colonne de droite défile. Sa colonne se réduit au besoin pour que la photo 4/5 et les pastilles tiennent toujours dans la hauteur de l'écran (jamais coupées). */
 @media (min-width: 900px) {
@@ -191,7 +192,7 @@ main:focus { outline: none; }
   .product-info { text-align: left; }
 }
 .product-info { display: grid; gap: var(--space-4); align-content: start; text-align: center; }
-.product-info > * { margin: 0; }
+.product-info > * { margin: 0; min-width: 0; max-width: 100%; }
 .product-title { font-size: clamp(2rem, 9vw, 3.25rem); line-height: 1.02; text-transform: uppercase; font-weight: 800; letter-spacing: 0.01em; overflow-wrap: anywhere; }
 .product-info .badge-inline { justify-self: center; }
 @media (min-width: 900px) { .product-info .badge-inline { justify-self: start; } }
@@ -220,7 +221,11 @@ main:focus { outline: none; }
 .purchase-row .stepper { border-radius: 12px; }
 .purchase-add { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); width: 100%; min-height: 3.75rem; padding: 0 var(--space-4); border: 0; border-radius: 14px; background: var(--color-primary); color: var(--color-primary-contrast); font: inherit; font-size: 1.125rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; cursor: pointer; }
 .purchase-add:active { transform: translateY(1px); }
-.purchase-add-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.purchase-add-price { white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto; }
+/* Petit écran : si le libellé et les prix ne tiennent pas sur une ligne, le prix passe dessous au lieu de déborder ou d'écraser le libellé. */
+.purchase, .purchase-row, .purchase-add { min-width: 0; max-width: 100%; }
+.purchase-add { flex-wrap: wrap; row-gap: 0.125rem; padding-block: 0.75rem; }
+.purchase-add > span:first-child { white-space: nowrap; }
 .purchase .help-text { margin: 0; }
 .purchase-out { font-weight: 700; }
 
@@ -299,6 +304,15 @@ body:has(dialog[open]) { overflow: hidden; }
 .cart-zone-fee strong { font-weight: 800; }
 .cart-zone-fee span { font-size: 1.25rem; font-weight: 800; color: var(--color-terracotta); }
 .cart-info-more .link-button { display: inline-flex; align-items: center; font-weight: 700; }
+/* Dans la fiche produit (texte centré sur téléphone), l'accordéon reste lisible, aligné à gauche. */
+.product-info .cart-info { text-align: left; }
+.pay-grid { width: calc(100% - 2 * var(--space-4)); margin: 0 var(--space-4) var(--space-3); border-collapse: collapse; font-size: 0.9375rem; }
+.pay-grid th, .pay-grid td { padding: 0.5rem 0.6rem; text-align: left; vertical-align: top; border-bottom: 1px dashed var(--color-border); }
+.pay-grid thead th { font-size: 0.8125rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-muted); }
+.pay-grid tbody th { font-weight: 700; }
+.pay-grid tr.is-selected { background: color-mix(in srgb, var(--color-orange) 18%, transparent); }
+.pay-grid tr.is-selected th, .pay-grid tr.is-selected td { font-weight: 800; color: var(--color-brown); }
+.cart-info.faq-list ul.pay-steps { margin: 0; padding: 0 var(--space-4) var(--space-3) calc(var(--space-4) + 1.25rem); font-size: 0.9375rem; line-height: 1.5; }
 .cart-lines { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; }
 .cart-line { display: grid; grid-template-columns: 5.5rem 1fr; gap: var(--space-3); padding-block: var(--space-4); border-bottom: 1px dashed var(--line-strong); }
 .cart-line:first-child { padding-top: 0; }
@@ -347,6 +361,9 @@ body:has(dialog[open]) { overflow: hidden; }
 .checkout-group > legend { font-weight: 700; padding: 0; margin-bottom: var(--space-2); }
 .checkout-row { display: grid; gap: var(--space-4); }
 .checkout-zones { display: grid; gap: var(--space-1); }
+.zone-choice { align-items: center; flex-wrap: wrap; column-gap: var(--space-3); row-gap: 0; }
+.zone-choice-name { flex: 1 1 12rem; font-weight: 600; }
+.zone-choice-fee { margin-left: auto; font-weight: 800; color: var(--color-terracotta); white-space: nowrap; }
 /* Numéro à indicatif libre : « + [225] [numéro] » (formulaires de commande et de contact, composant PhoneInput). */
 .phone-input { display: grid; gap: var(--space-1); min-width: 0; }
 .phone-row { display: flex; gap: var(--space-2); }

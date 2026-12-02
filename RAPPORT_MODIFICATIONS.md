@@ -1,3 +1,78 @@
+# Rapport des modifications : 1er décembre 2026 (frais fixes par zone, WhatsApp automatique, email de contact)
+
+Base : `boutique-15.zip` (fusion de tes fichiers resend / contact / notifications / analytics + tests, sur le travail de boutique-14).
+
+## Frais de livraison fixes, selon la zone (plus de « à confirmer »)
+- **Tarifs** : Abidjan **1 000 FCFA**, intérieur du pays **2 500 FCFA**, international **6 000 FCFA**. Une seule source : `DELIVERY_FEES` dans `src/content/livraison.ts`.
+- **Formulaire de commande** : le prix est écrit à côté de chaque zone (« 1 000 FCFA », « 2 500 FCFA + commande », « 6 000 FCFA + commande »). Le total, l'acompte et le montant à régler se mettent à jour dès que la zone change.
+- **Serveur** : les frais sont calculés d'après le type de zone au moment de la commande (jamais envoyés par le navigateur, jamais lus dans la base). Le reçu, l'email, le message WhatsApp et l'admin reprennent ces montants.
+- **Acompte / paiement** : Abidjan = acompte 2 000 FCFA, solde à la livraison. Intérieur et international = total intégral (commande + livraison / expédition) avant l'envoi.
+
+## Accordéon « Infos livraison et expéditions »
+- Le même accordéon sert dans le **panier** (avec les pastilles Abidjan / Intérieur / International) et dans le **formulaire de commande**, à la place de l'ancienne note « Paiement et livraison ». Dans le formulaire il est ouvert d'emblée et suit la zone choisie (pas de pastilles).
+- Contenu : prix de la livraison, grille **Zone / Paiement demandé** (Abidjan : 2 000 FCFA d'acompte ; Intérieur : total intégral + livraison ; International : total intégral + expédition) avec la ligne de la zone en évidence, puis les instructions de cette zone.
+- Panier : la ligne « Frais de livraison » affiche le montant de la zone choisie dans l'accordéon.
+- Textes alignés (aide, FAQ, CGV, llms.txt) ; date des textes légaux : « 1er décembre 2026 ». L'étape « préciser les frais de livraison » a été retirée partout.
+
+## Message WhatsApp
+- Nouveau format : *INFORMATIONS CLIENT*, *MA COMMANDE*, *RÉCAPITULATIF*, *PAIEMENT* (acompte + solde à Abidjan ; paiement intégral ailleurs), puis « Je souhaite recevoir les modalités… Merci ! ». Les titres sont en gras WhatsApp (`*…*`).
+- **Plus de bouton WhatsApp** sur la confirmation : quand le reçu est téléchargé, WhatsApp s'ouvre tout seul **2 secondes plus tard** avec le message déjà rédigé. Seulement après le téléchargement automatique (jamais sur une page rechargée). Un petit lien de secours « Ouvrir WhatsApp avec ma commande » reste si l'ouverture est bloquée.
+- Reçu : tampon **« PAIEMENT EN ATTENTE »** à l'enregistrement, **« COMMANDE CONFIRMÉE »** quand la vendeuse valide dans l'admin.
+
+## Admin : plus de saisie de frais
+- Fiche commande : le formulaire « Fixer les frais » est supprimé (route `delivery-fee` et service retirés). Zones de livraison : le champ « Frais » est remplacé par l'information « fixes et automatiques ».
+- Anciennes commandes déjà enregistrées avec « à confirmer » : elles gardent leur état (rien n'est réécrit).
+- La colonne `fee` des zones reste en base mais n'est plus ni lue ni écrite (aucune migration).
+
+## Formulaire de contact
+- Les deux phrases « Votre pays n'est pas dans la liste ? Tapez simplement son indicatif… » sont retirées (contact et commande).
+- L'email reçu par la vendeuse reprend l'habillage des emails de commande : bandeau trois couleurs, cartes, pastille de référence, boutons « Écrire sur WhatsApp » / « Répondre par e-mail », pied. Contenu échappé comme avant.
+
+## Ajustements d'interface (suite)
+- **Fiche produit (téléphone)** : fin du débordement vers la droite. La colonne de la fiche était élargie par le bouton d'achat ; elle est maintenant bloquée à la largeur de l'écran (`minmax(0, 1fr)`), et le bouton « Ajouter au panier » passe le prix sous le libellé s'ils ne tiennent pas sur une ligne.
+- **Loader** : les produits sont plus grands (CSS : `.intro-item`, de 21 vw à 36 vw) et les taches de couleur derrière chacun sont retirées.
+- **Fiche produit** : l'encadré « Paiement et livraison » est remplacé par l'accordéon « Infos livraison et expéditions » du panier (pastilles de zone, prix, grille de paiement, instructions).
+- **Admin** : « Paramètres » quitte la navigation et passe dans le tiroir « Mon compte », juste au-dessus de « Mot de passe » (propriétaire seulement).
+
+## Tests
+- Adaptés : message WhatsApp, estimation du formulaire, orders.service, rendu du formulaire et de la confirmation, aide, légal, llms.txt, reçu, email de contact, schémas admin. Supprimés : tests du formulaire de frais admin. Non exécutés ici : lance `npm test`.
+
+---
+
+# Rapport des modifications : 1er décembre 2026 (logo du pied de page visible + Lenis, logo AKATech, barre de défilement, rideau « Mon compte », sitemap)
+
+Base : ta mise à jour « boutique-10-update-logo-lenis » (faite sur la base de boutique-15), fusionnée ici dans boutique-16 : `ui.css` fusionné ligne à ligne avec les changements du loader (aucun conflit).
+
+## Logo beige du pied de page : il était invisible, il l'est maintenant
+- **Cause** : `.footer-bottom` avait `position: relative`. Le logo qui voyage est positionné en absolu, mais ses coordonnées étaient calculées depuis le pied de page : il se retrouvait décalé vers le bas, hors du cadre (`overflow: hidden`), donc coupé.
+- **Correction** : `position` retiré de `.footer-bottom` + le script compte désormais depuis le vrai bloc contenant du logo (`offsetParent`).
+- **Le logo** est maintenant l'image `public/brand/logo-meera-kinks-beige.png` (tête comprise), plus le texte « MEËRA KINKS ». Il part de sa place en haut du pied de page (au-dessus de « Embrassez vos kinks ! »), descend **à l'arrière-plan** (z-index 0, derrière les textes et le jeu) et s'estompe en passant derrière le contenu, puis arrive en bas au centre, plein et un peu agrandi. Si le fichier manque sur Cloudinary, repli automatique sur le fichier du site.
+- Fichiers : `FooterMark.tsx`, `Footer.tsx`, `lib/shop/footer-mark.ts`, `lib/constants/brand.ts`, `styles/ui.css`.
+
+## Lenis (défilement doux)
+- Nouvelle dépendance `lenis` (^1.3.29) : **lancer `npm install`**. Composant `SmoothScroll.tsx`, monté dans la vitrine uniquement (pas dans l'admin).
+- Il n'agit pas dans les modals (menu, panier, commande), ni dans les zones qui défilent seules, ni pendant l'écran d'introduction, ni si la personne demande moins d'animations. Il ne touche pas aux ancres (`#panier`, `#menu`…). Au doigt, le défilement reste natif.
+- Le logo du pied de page suit le défilement lissé de Lenis (sans lissage en double).
+
+## Crédits : logo AKATech
+- Le logo `public/brand/akatech-studio-logo.webp` (déjà sans arrière-plan) est en grand à droite du bloc « AKATech Studio » (sous le texte, centré, sur téléphone). Aucun fond, cadre ni ombre.
+
+## Barre de défilement
+- Piste **marron**, curseur **beige** (arrondi, détaché des bords) sur Chrome, Edge, Safari ; couleurs équivalentes sur Firefox. Les défilements internes gardent leur style.
+
+## Admin : rideau « Mon compte » (téléphone)
+- Le logo de l'en-tête de la boutique remplace le titre écrit « Mon compte » (`AdminMobileMenu.tsx`, `admin.css`).
+
+## Sitemap / Search Console
+- Le sitemap existait déjà (`src/app/sitemap.ts` fabrique `/sitemap.xml` ; ne pas déposer de fichier dans `public/`). Les « erreurs » de la capture viennent de ce qui a été envoyé : `/credits` et `/aide` sont des **pages**, pas des plans de site. **Envoyer seulement `sitemap.xml`**, et retirer ces deux lignes.
+- **Le domaine du plan doit être celui de la propriété Search Console.** La propriété est `https://www.meerakinks.com/` : `NEXT_PUBLIC_SITE_URL` doit valoir `https://www.meerakinks.com` sur Vercel (Production), puis redéployer. Vérifier `/sitemap.xml` et `/robots.txt` dans le navigateur.
+- Le sitemap publie maintenant les pages fixes même si la base de données ne répond pas.
+
+## Tests
+- Mis à jour : `footer-mark`, `smash-render`, `socials`, `cart-footer-checkout` (ancien logo en texte). Ajoutés : opacité du trajet, non-régression « logo invisible », Lenis, barre de défilement, logos, sitemap sans base. Les 64 échecs restants sont les mêmes qu'avant mes changements (client Prisma non généré et dossiers `public/` absents du zip).
+
+---
+
 # Rapport des modifications : 1er décembre 2026 (stock signalé par la vendeuse, reçu confirmé, vidéos d'utilisation, héro modifiable)
 
 Base : `boutique-13-prix-barres-email.zip` (prix barrés et e-mails fusionnés tels quels).

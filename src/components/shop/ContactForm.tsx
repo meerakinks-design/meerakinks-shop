@@ -210,7 +210,7 @@ export function ContactForm({ whatsappHref }: { whatsappHref: string | null }) {
         {fieldError('email')}
         {!errors.phone && !errors.email && (
           <p id={`${id('contact')}-help`} className="help-text">
-            {values.replyChannel === 'WHATSAPP' ? copy.phoneHelp : copy.contactHelp}
+            {copy.contactHelp}
           </p>
         )}
       </div>

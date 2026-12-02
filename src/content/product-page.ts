@@ -15,7 +15,6 @@ export const PRODUCT_TEXT = {
   features: 'Caractéristiques',
   usage: 'Mode d’utilisation',
   story: 'À propos de ce produit',
-  paymentDelivery: 'Paiement et livraison',
   quantity: 'Quantité',
   add: 'Ajouter au panier',
   added: 'Ajouté ✓',

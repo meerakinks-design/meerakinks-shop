@@ -43,4 +43,22 @@ describe('courriel du formulaire de contact', () => {
     expect(mail.html).toContain('mailto:awa@example.com');
     expect(mail.text).toContain('E-mail : awa@example.com');
   });
+
+  it('reprend l’habillage des emails de commande : bandeau, cartes, pastille de référence, boutons et pied', () => {
+    const mail = buildContactEmail(input({ email: 'awa@example.com' }), 'Meëra Kinks');
+    expect(mail.html).toContain('<!doctype html>');
+    expect(mail.html).toContain('border-radius:14px'); // cartes blanches
+    expect(mail.html).toContain('border-radius:999px'); // pastille de la référence
+    expect(mail.html).toContain('Nouveau message de contact');
+    expect(mail.html).toContain('Écrire sur WhatsApp');
+    expect(mail.html).toContain('Répondre par e-mail');
+    expect(mail.html).toContain('Email envoyé automatiquement par Meëra Kinks.');
+    expect(mail.html).toContain('Où en est ma commande ?');
+  });
+
+  it('sans référence de commande : pas de pastille ni de ligne « Commande »', () => {
+    const mail = buildContactEmail(input({ orderReference: undefined, topic: 'OTHER' }), 'Meëra Kinks');
+    expect(mail.html).not.toContain('border-radius:999px');
+    expect(mail.text).not.toContain('Commande :');
+  });
 });

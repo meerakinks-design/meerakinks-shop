@@ -56,7 +56,8 @@ describe('pied de page : logo sans plaque claire', () => {
     expect(rule(css, '.footer-mark')).not.toMatch(/background|box-shadow|border-radius/);
   });
 
-  it('il est écrit en beige, lisible sur le marron', () => {
-    expect(rule(read('src/styles/ui.css'), '.footer-mark')).toContain('color: var(--color-beige)');
+  it('c’est le logo beige (fichier public/brand), lisible sur le marron, sans couleur de texte à gérer', () => {
+    expect(read('src/lib/constants/brand.ts')).toContain('logo-meera-kinks-beige.png');
+    expect(rule(read('src/styles/ui.css'), '.footer-mark img')).not.toMatch(/background|box-shadow|border-radius|filter/);
   });
 });

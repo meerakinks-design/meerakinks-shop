@@ -15,9 +15,13 @@ export const PAYMENT_OUTSIDE = 'Hors d’Abidjan et à l’international : paiem
 /** Rappel court (footer, panier, formulaire). */
 export const paymentReminder = (depositAmount: number) => `${paymentAbidjan(depositAmount)} ${PAYMENT_OUTSIDE} ${PAYMENT_FOLLOW_UP}`;
 
-// Frais « à partir de » annoncés par la cliente (29 nov. 2026) : repères, jamais un tarif ferme (les frais varient selon la destination et le
-// transporteur ; l'équipe les confirme sur WhatsApp). Ils ne sont PAS ajoutés au total du panier, qui reste « À confirmer ».
-export const DELIVERY_FEES_FROM: Record<ZoneTypeValue, number> = { ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 };
+// Frais de livraison FIXES, selon la zone choisie (décision de la cliente, 1er déc. 2026). Ils sont calculés par le serveur à partir du
+// type de zone, affichés à côté du choix de la zone dans le formulaire de commande, ajoutés au total, repris dans le message WhatsApp
+// et le reçu. La vendeuse n'a plus rien à saisir : c'est cette table, et elle seule, qui fait foi.
+export const DELIVERY_FEES: Record<ZoneTypeValue, number> = { ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 };
+
+/** Frais de livraison d'une zone (FCFA, entier). */
+export const deliveryFeeFor = (zoneType: ZoneTypeValue): number => DELIVERY_FEES[zoneType];
 
 /** Libellé court de la destination, côté frais. */
 export const DELIVERY_FEE_LABELS: Record<ZoneTypeValue, string> = {
@@ -26,15 +30,30 @@ export const DELIVERY_FEE_LABELS: Record<ZoneTypeValue, string> = {
   INTERNATIONAL: 'Expédition internationale (Afrique et Europe)',
 };
 
-/** « à partir de 1 000 FCFA » */
-export const deliveryFeeFrom = (zoneType: ZoneTypeValue) => `à partir de ${formatFcfa(DELIVERY_FEES_FROM[zoneType])}`;
+/** « 1 000 FCFA » */
+export const deliveryFeeAmount = (zoneType: ZoneTypeValue) => formatFcfa(DELIVERY_FEES[zoneType]);
 
-/** « Livraison à Abidjan : à partir de 1 000 FCFA. » */
-export const deliveryFeeLine = (zoneType: ZoneTypeValue) => `${DELIVERY_FEE_LABELS[zoneType]} : ${deliveryFeeFrom(zoneType)}.`;
+/**
+ * Prix affiché à côté du choix de la zone : « 1 000 FCFA » à Abidjan (le solde se règle à la livraison), « 2 500 FCFA + commande » ailleurs
+ * (le paiement intégral, livraison comprise, est demandé avant l'expédition).
+ */
+export const deliveryFeeTag = (zoneType: ZoneTypeValue) => (zoneType === 'ABIDJAN' ? deliveryFeeAmount(zoneType) : `${deliveryFeeAmount(zoneType)} + commande`);
 
-export const DELIVERY_FEES_FROM_NOTE = 'Les frais définitifs dépendent de la destination et du transporteur : notre équipe vous les communique après vérification de votre commande.';
+/** « Livraison à Abidjan : 1 000 FCFA. » */
+export const deliveryFeeLine = (zoneType: ZoneTypeValue) => `${DELIVERY_FEE_LABELS[zoneType]} : ${deliveryFeeAmount(zoneType)}.`;
 
-export const DELIVERY_FEES_NOTE = 'Les frais de livraison sont communiqués par notre équipe après réception de votre commande.';
+export const DELIVERY_FEES_NOTE = 'Les frais de livraison sont fixes selon la zone choisie : ils s’ajoutent automatiquement au total de votre commande.';
+
+/** Noms courts des zones (pastilles du panier, grille, ligne des frais). */
+export const ZONE_SHORT_LABELS: Record<ZoneTypeValue, string> = { ABIDJAN: 'Abidjan', INTERIOR: 'Intérieur du pays', INTERNATIONAL: 'International' };
+
+/** Grille « Zone / Paiement demandé » (panier et formulaire de commande). */
+export const PAYMENT_GRID_HEAD = { zone: 'Zone', payment: 'Paiement demandé' } as const;
+export const paymentGrid = (depositAmount: number): { type: ZoneTypeValue; zone: string; payment: string }[] => [
+  { type: 'ABIDJAN', zone: 'Abidjan', payment: `${formatFcfa(depositAmount)} d’acompte` },
+  { type: 'INTERIOR', zone: 'Intérieur du pays', payment: 'Total intégral + livraison' },
+  { type: 'INTERNATIONAL', zone: 'International', payment: 'Total intégral + expédition' },
+];
 
 /** Modalité de paiement annoncée pour une zone (message WhatsApp, reçu, email, confirmation). */
 export const paymentTerms = (zoneType: ZoneTypeValue, depositAmount: number) =>
@@ -53,7 +72,6 @@ export const ORDER_NOTICE_CONFIRMATION_INTRO = 'Après réception de la commande
 export const ORDER_NOTICE_CONFIRMATION_STEPS = [
   'vérifier les informations fournies',
   'confirmer la disponibilité des produits',
-  'préciser les frais de livraison',
   'communiquer les modalités de paiement',
 ] as const;
 export const ORDER_THANKS = 'Merci pour votre confiance !';

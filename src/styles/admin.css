@@ -171,7 +171,8 @@
 .admin-root .admin-sheet-layer-2 { width: calc(var(--sheet-w) + 0.45rem); background: var(--color-orange); }
 .admin-root .admin-sheet-panel { display: flex; flex-direction: column; gap: var(--space-4); width: var(--sheet-w); padding: 1rem 1.25rem 1.25rem; overflow-y: auto; background: var(--color-beige); }
 .admin-root .admin-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.admin-root .admin-sheet-title { margin: 0; font-family: var(--font-brand); font-size: 2.25rem; line-height: 1; color: var(--color-terracotta); }
+/* Logo de l'en-tête de la boutique à la place du titre : même hauteur que sur la vitrine téléphone (2,25 rem), un peu plus grand ici. */
+.admin-root .admin-sheet-logo { display: block; width: auto; height: 3rem; max-width: calc(100% - 3.75rem); aspect-ratio: 1600 / 624; object-fit: contain; }
 .admin-root .admin-sheet-close { display: inline-grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 2px solid var(--color-brown); border-radius: 0.75rem; background: transparent; color: var(--color-brown); cursor: pointer; }
 .admin-root .admin-sheet-close:hover { background: var(--color-brown); color: var(--color-beige); }
 .admin-root .admin-sheet .admin-account-name { font-size: 1.5rem; letter-spacing: -0.01em; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryFeeSchema, deliveryStatusInputSchema, internalNoteSchema, parseOrderListQuery, paymentInputSchema, voidPaymentSchema } from '@/lib/validation/order-admin.schema';
+import { deliveryStatusInputSchema, internalNoteSchema, parseOrderListQuery, paymentInputSchema, voidPaymentSchema } from '@/lib/validation/order-admin.schema';
 
 const messages = (result: { success: boolean; error?: { issues: { message: string }[] } }) => (result.success ? [] : (result.error?.issues.map((issue) => issue.message) ?? []));
 
@@ -38,15 +38,10 @@ describe('paymentInputSchema', () => {
   });
 });
 
-describe('voidPaymentSchema, deliveryFeeSchema, internalNoteSchema', () => {
+describe('voidPaymentSchema, internalNoteSchema', () => {
   it('le motif d’annulation est obligatoire', () => {
     expect(voidPaymentSchema.safeParse({ reason: ' ' }).success).toBe(false);
     expect(voidPaymentSchema.parse({ reason: ' Saisi en double ' })).toEqual({ reason: 'Saisi en double' });
-  });
-  it('les frais sont un entier positif ou nul (livraison offerte)', () => {
-    expect(deliveryFeeSchema.parse({ fee: 0 })).toEqual({ fee: 0 });
-    expect(deliveryFeeSchema.safeParse({ fee: -1 }).success).toBe(false);
-    expect(deliveryFeeSchema.safeParse({ fee: 1500.5 }).success).toBe(false);
   });
   it('une note vide devient « pas de note »', () => {
     expect(internalNoteSchema.parse({ note: '  ' })).toEqual({ note: null });

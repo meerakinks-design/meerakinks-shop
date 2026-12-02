@@ -22,7 +22,9 @@ describe('formulaire de contact : champ « Contact »', () => {
     expect(html).toMatch(/class="dial-input"[^>]*value="225"/);
     expect(html).toContain('type="tel"');
     expect(html).toContain('Pays : Côte d’Ivoire');
-    expect(html).toContain('Tapez simplement son indicatif');
+    expect(html).not.toContain('Tapez simplement son indicatif');
+    expect(html).not.toContain('n’est pas dans la liste');
+    expect(html).toContain('Choisissez où recevoir notre réponse');
     expect(html).not.toContain('<option value="225"');
     expect(html).not.toContain('type="email"');
   });

@@ -1,25 +1,39 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { START_VIEWPORT_SHARE, markPose, poseTransform, smoothStep, travelProgress, type MarkGeometry } from '@/lib/shop/footer-mark';
+import { BRAND_LOGO_BEIGE_SRC, BRAND_LOGO_SIZE } from '@/lib/constants/brand';
+import { MAX_FINAL_SCALE, START_VIEWPORT_SHARE, markPose, poseOpacity, poseTransform, smoothStep, travelProgress, type MarkGeometry } from '@/lib/shop/footer-mark';
+import { getSmoothScroller } from '@/lib/shop/smooth-scroller';
 
 /**
- * Logo du pied de page : le nom de la marque (sans la tête aux cheveux crépus), écrit dans la police du logo.
- * Rendu côté serveur à l'emplacement d'arrivée, sous les textes et le mini-jeu (comme l'ancien filigrane). Dans le navigateur, il part de sa place
- * en haut du pied de page (à côté des liens des réseaux), descend avec le défilement jusqu'à cet emplacement, puis grossit un peu à la fin ; en
- * remontant, il reprend sa place. Le mouvement est lissé (le logo rattrape le défilement en douceur, sans jamais bloquer le défilement lui-même).
- * Sans JavaScript, ou si la personne a demandé moins d'animations, le logo reste simplement à l'emplacement d'arrivée.
+ * Logo du pied de page : le logo beige de la marque (public/brand/logo-meera-kinks-beige.png), posé directement sur le fond marron.
+ * Rendu côté serveur à l'emplacement d'arrivée, en bas, sous les textes et le mini-jeu. Dans le navigateur, il part de sa place en haut du
+ * pied de page (à côté des liens des réseaux), descend À L'ARRIÈRE-PLAN avec le défilement jusqu'à cet emplacement (au centre de la page), puis
+ * grossit un peu à la fin ; en remontant, il reprend sa place. Le défilement est celui de Lenis (src/components/shop/SmoothScroll.tsx) : le logo
+ * en reçoit les événements déjà lissés. Sans Lenis (téléphone), le mouvement est lissé ici. Sans JavaScript, ou si la personne a demandé moins
+ * d'animations, le logo reste simplement à l'emplacement d'arrivée.
  */
-export function FooterMark({ children }: { children: string }) {
-  const markRef = useRef<HTMLParagraphElement>(null);
+export function FooterMark({ src }: { src: string }) {
+  const markRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const mark = markRef.current;
     const footer = mark?.closest('footer');
     const from = footer?.querySelector<HTMLElement>('[data-mark-slot="from"]');
     const to = footer?.querySelector<HTMLElement>('[data-mark-slot="to"]');
+    const image = mark?.querySelector('img');
     if (!mark || !footer || !from || !to) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    // Le fichier peut manquer sur Cloudinary (avant « npm run media:sync ») : on retombe sur le fichier du site, qui existe toujours.
+    const useLocalFile = () => {
+      if (image && !image.src.endsWith(BRAND_LOGO_BEIGE_SRC)) image.src = BRAND_LOGO_BEIGE_SRC;
+    };
+    if (image?.complete && image.naturalWidth === 0) useLocalFile();
+    image?.addEventListener('error', useLocalFile);
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return () => image?.removeEventListener('error', useLocalFile);
+    }
 
     let geometry: MarkGeometry | null = null;
     let startScroll = 0;
@@ -29,24 +43,31 @@ export function FooterMark({ children }: { children: string }) {
     let frame = 0;
 
     const apply = () => {
-      if (geometry) mark.style.transform = poseTransform(markPose(current, geometry));
+      if (!geometry) return;
+      const pose = markPose(current, geometry);
+      mark.style.transform = poseTransform(pose);
+      mark.style.opacity = poseOpacity(pose);
     };
 
     const measure = () => {
       // 1. Mesures à l'état naturel : logo dans l'emplacement d'arrivée, sans transformation.
       footer.removeAttribute('data-travel');
       mark.style.transform = '';
+      mark.style.opacity = '';
       from.style.height = '';
       to.style.minHeight = '';
       const width = mark.offsetWidth;
       const height = mark.offsetHeight;
       if (!width || !height) return;
       const startScale = from.offsetWidth / width;
-      const finalScale = Math.min((to.offsetWidth * 0.96) / width, 1.3);
+      const finalScale = Math.min((to.offsetWidth * 0.96) / width, MAX_FINAL_SCALE);
       // 2. Les emplacements gardent leur hauteur quand le logo en sort.
       from.style.height = `${height * startScale}px`;
       to.style.minHeight = `${height * finalScale}px`;
-      const box = footer.getBoundingClientRect();
+      // 3. Le logo devient absolu (data-travel) : ses positions se comptent depuis SON bloc contenant (le pied de page, ou le parent
+      //    positionné le plus proche), jamais depuis un autre repère, sinon il sortirait du pied de page et ne serait plus visible.
+      footer.setAttribute('data-travel', 'on');
+      const origin = (mark.offsetParent ?? footer).getBoundingClientRect();
       const a = from.getBoundingClientRect();
       const b = to.getBoundingClientRect();
       geometry = {
@@ -54,16 +75,15 @@ export function FooterMark({ children }: { children: string }) {
         finalScale,
         width,
         height,
-        from: { x: a.left - box.left, y: a.top - box.top },
-        to: { x: b.left - box.left, y: b.top - box.top, width: b.width, height: b.height },
+        from: { x: a.left - origin.left, y: a.top - origin.top },
+        to: { x: b.left - origin.left, y: b.top - origin.top, width: b.width, height: b.height },
       };
-      // 3. Trajet : il commence quand sa place d'origine entre dans l'écran et finit en bas de la page.
+      // 4. Trajet : il commence quand sa place d'origine entre dans l'écran et finit en bas de la page.
       const viewport = window.innerHeight;
-      startScroll = box.top + window.scrollY + geometry.from.y - viewport * START_VIEWPORT_SHARE;
+      startScroll = a.top + window.scrollY - viewport * START_VIEWPORT_SHARE;
       endScroll = document.documentElement.scrollHeight - viewport;
       target = travelProgress(window.scrollY, startScroll, endScroll);
       current = target;
-      footer.setAttribute('data-travel', 'on');
       apply();
     };
 
@@ -74,31 +94,42 @@ export function FooterMark({ children }: { children: string }) {
     };
     const onScroll = () => {
       target = travelProgress(window.scrollY, startScroll, endScroll);
+      if (getSmoothScroller()) {
+        // Lenis a déjà lissé ce défilement : le logo le suit tel quel, image par image.
+        current = target;
+        apply();
+        return;
+      }
       if (!frame) frame = requestAnimationFrame(tick);
     };
 
     measure();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', measure);
+    image?.addEventListener('load', measure); // la hauteur du logo est connue dès le départ, mais on remesure à l'arrivée du fichier
     const observer = new ResizeObserver(measure);
     observer.observe(footer);
-    void document.fonts?.ready.then(measure); // la police du logo change sa largeur : on remesure quand elle est chargée
+    void document.fonts?.ready.then(measure); // les polices changent la hauteur des textes du pied de page : on remesure quand elles sont chargées
 
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', measure);
+      image?.removeEventListener('load', measure);
+      image?.removeEventListener('error', useLocalFile);
       observer.disconnect();
       cancelAnimationFrame(frame);
       footer.removeAttribute('data-travel');
       mark.style.transform = '';
+      mark.style.opacity = '';
       from.style.height = '';
       to.style.minHeight = '';
     };
   }, []);
 
   return (
-    <p ref={markRef} className="footer-mark" aria-hidden="true">
-      {children}
-    </p>
+    <div ref={markRef} className="footer-mark" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element -- logo décoratif aux dimensions connues, mesuré et déplacé par le script */}
+      <img src={src} alt="" width={BRAND_LOGO_SIZE.width} height={BRAND_LOGO_SIZE.height} decoding="async" draggable={false} />
+    </div>
   );
 }

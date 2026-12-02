@@ -23,8 +23,6 @@ export const deliveryZoneInputSchema = z
   .object({
     name: z.string({ required_error: 'Donnez un nom à la zone.' }).trim().min(2, 'Le nom est trop court.').max(80, 'Le nom est trop long.'),
     type: z.enum(ZONE_TYPES, { errorMap: () => ({ message: 'Choisissez un type de zone.' }) }),
-    /** FCFA entiers ; null = « frais à confirmer ». */
-    fee: optionalInt('Frais', 10_000_000),
     deliveryMinHours: optionalInt('Délai minimal', DELAY_MAX_HOURS, 1),
     deliveryMaxHours: optionalInt('Délai maximal', DELAY_MAX_HOURS, 1),
     isActive: z.boolean().default(true),

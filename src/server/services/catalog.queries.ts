@@ -150,10 +150,10 @@ export async function getPublicZones(): Promise<PublicZones> {
   const rows = await prisma.deliveryZone.findMany({
     where: { isActive: true },
     orderBy: [{ position: 'asc' }, { name: 'asc' }],
-    select: { id: true, name: true, type: true, fee: true, deliveryMinHours: true, deliveryMaxHours: true },
+    select: { id: true, name: true, type: true, deliveryMinHours: true, deliveryMaxHours: true },
   });
   for (const row of rows) {
-    zones[row.type].push({ id: row.id, name: row.name, fee: row.fee, deliveryMinHours: row.deliveryMinHours, deliveryMaxHours: row.deliveryMaxHours });
+    zones[row.type].push({ id: row.id, name: row.name, deliveryMinHours: row.deliveryMinHours, deliveryMaxHours: row.deliveryMaxHours });
   }
   return zones;
 }

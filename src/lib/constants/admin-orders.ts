@@ -13,7 +13,6 @@ export const ADMIN_NOTE_MAX = 500;
 export const ADMIN_INTERNAL_NOTE_MAX = 1000;
 export const PAYMENT_NOTE_MAX = 200;
 export const PAYMENT_MAX_AMOUNT = 100_000_000;
-export const DELIVERY_FEE_MAX = 10_000_000;
 
 /** Filtres de la liste, exprimés par des mots lisibles dans l'adresse (?statut=a-confirmer). */
 export const ORDER_DELIVERY_FILTERS = {

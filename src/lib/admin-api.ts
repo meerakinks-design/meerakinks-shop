@@ -10,7 +10,7 @@ import type { ProductFormInput } from '@/lib/validation/product.schema';
 import type { StoreSettingsFormInput } from '@/lib/validation/settings.schema';
 import type { HeroMediaCreateInput, HeroMediaUpdateInput } from '@/lib/validation/hero-media.schema';
 import type { TestimonialCreateInput, TestimonialUpdateInput } from '@/lib/validation/testimonial.schema';
-import type { DeliveryChangeResult, FeeResult, PaymentResult } from '@/server/services/orders-admin.service';
+import type { DeliveryChangeResult, PaymentResult } from '@/server/services/orders-admin.service';
 
 /** Ce que le navigateur envoie pour un paiement (la date et la note sont facultatives). */
 export interface PaymentFormInput {
@@ -67,7 +67,6 @@ export const adminApi = {
     recordPayment: (id: string, input: PaymentFormInput) => postJson<PaymentResult>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/payments`, input),
     voidPayment: (id: string, paymentId: string, reason: string) =>
       postJson<PaymentResult>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}/void`, { reason }),
-    setDeliveryFee: (id: string, fee: number) => putJson<FeeResult>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/delivery-fee`, { fee }),
     setNote: (id: string, note: string) => putJson<{ note: string | null }>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/note`, { note }),
   },
   // Captures d'écran de retours clients (écran /admin/temoignages) : affichées en slide sur la landing, avant la FAQ.

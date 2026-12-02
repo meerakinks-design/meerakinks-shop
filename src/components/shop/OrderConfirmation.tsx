@@ -8,9 +8,9 @@ import { OrderNotice, OrderTotals } from './OrderSummary';
 import { ReceiptPrinter } from './ReceiptPrinter';
 
 /**
- * Confirmation d'une commande ENREGISTRÉE (§6.4). Le bouton WhatsApp ouvre le message déjà rédigé à partir de la
- * commande en base : le client n'a plus qu'à l'envoyer (action manuelle, RM-36). Aucun paiement n'est présenté comme
- * reçu : seule la vendeuse enregistre un paiement (RM-10).
+ * Confirmation d'une commande ENREGISTRÉE (§6.4). Plus de bouton WhatsApp : dès que le reçu est téléchargé, le reçu ouvre tout
+ * seul WhatsApp (2 s plus tard) avec le message déjà rédigé à partir de la commande en base ; le client n'a plus qu'à l'envoyer
+ * (action manuelle, RM-36). Aucun paiement n'est présenté comme reçu : seule la vendeuse enregistre un paiement (RM-10).
  */
 export function OrderConfirmation({
   order,
@@ -31,7 +31,7 @@ export function OrderConfirmation({
   onContinue?: () => void;
 }) {
   const inModal = variant === 'modal';
-  // Le reçu n'a besoin que du récapitulatif : le lien WhatsApp (nom, téléphone) ne part pas vers le composant client.
+  // Le reçu n'a besoin que du récapitulatif, plus le lien WhatsApp qu'il ouvre après le téléchargement.
   const receipt: OrderRecap = {
     reference: order.reference,
     zoneType: order.zoneType,
@@ -49,7 +49,7 @@ export function OrderConfirmation({
         Votre référence : <strong className="order-reference">{order.reference}</strong>. Gardez-la, elle vous sera utile pour toute question.
       </p>
 
-      <ReceiptPrinter order={receipt} shopName={storeName} issuedAt={order.createdAt} />
+      <ReceiptPrinter order={receipt} shopName={storeName} issuedAt={order.createdAt} whatsappUrl={order.whatsappUrl} />
 
       <section aria-labelledby="order-recap-title" className="order-recap">
         <h2 id="order-recap-title">Récapitulatif</h2>
@@ -77,10 +77,7 @@ export function OrderConfirmation({
         <h2 id="order-next-title">Et maintenant ?</h2>
         {order.whatsappUrl ? (
           <>
-            <p>Envoyez votre commande à notre équipe sur WhatsApp : le message est déjà rédigé, il ne reste qu’à l’envoyer.</p>
-            <a className="btn btn-block" href={order.whatsappUrl} target="_blank" rel="noopener noreferrer">
-              Envoyer ma commande sur WhatsApp
-            </a>
+            <p>Votre reçu se télécharge, puis WhatsApp s’ouvre tout seul avec votre commande : le message est déjà rédigé, il ne reste qu’à l’envoyer à notre équipe.</p>
           </>
         ) : (
           <p>L’équipe vous contactera sur WhatsApp, au numéro indiqué dans votre commande.</p>

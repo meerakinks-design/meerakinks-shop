@@ -5,13 +5,12 @@ import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/admin-api';
 import { PLACE_LABELS, ZONE_TYPES, type ZoneTypeValue } from '@/lib/constants/order';
 import { DEFAULT_DELAYS, DELAY_DISCLAIMER, formatDelay, zoneDelay } from '@/lib/shop/delivery-delay';
-import { formatFcfa, parseFcfaInput } from '@/lib/money';
+import { deliveryFeeAmount } from '@/content/livraison';
 
 export interface DeliveryZoneItem {
   id: string;
   name: string;
   type: ZoneTypeValue;
-  fee: number | null;
   deliveryMinHours: number | null;
   deliveryMaxHours: number | null;
   isActive: boolean;
@@ -171,7 +170,6 @@ function ZoneRow({ zone }: { zone: DeliveryZoneItem }) {
   const router = useRouter();
   const id = useId();
   const [name, setName] = useState(zone.name);
-  const [fee, setFee] = useState(zone.fee === null ? '' : String(zone.fee));
   const [minHours, setMinHours] = useState(zone.deliveryMinHours === null ? '' : String(zone.deliveryMinHours));
   const [maxHours, setMaxHours] = useState(zone.deliveryMaxHours === null ? '' : String(zone.deliveryMaxHours));
   const [isActive, setIsActive] = useState(zone.isActive);
@@ -180,8 +178,6 @@ function ZoneRow({ zone }: { zone: DeliveryZoneItem }) {
   const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-  const feeValue = parseFcfaInput(fee);
-
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setIsPending(true);
@@ -189,7 +185,6 @@ function ZoneRow({ zone }: { zone: DeliveryZoneItem }) {
     const result = await adminApi.deliveryZones.update(zone.id, {
       name,
       type: zone.type,
-      fee: feeValue,
       deliveryMinHours: toNumberOrNull(minHours),
       deliveryMaxHours: toNumberOrNull(maxHours),
       isActive,
@@ -198,7 +193,7 @@ function ZoneRow({ zone }: { zone: DeliveryZoneItem }) {
     setIsPending(false);
     if (!result.ok) {
       const fields = result.error.fields;
-      setMessage({ kind: 'error', text: fields?.name?.[0] ?? fields?.deliveryMaxHours?.[0] ?? fields?.deliveryMinHours?.[0] ?? fields?.fee?.[0] ?? result.error.message });
+      setMessage({ kind: 'error', text: fields?.name?.[0] ?? fields?.deliveryMaxHours?.[0] ?? fields?.deliveryMinHours?.[0] ?? result.error.message });
       return;
     }
     setMessage({ kind: 'ok', text: 'Enregistré. Le site est mis à jour.' });
@@ -225,9 +220,9 @@ function ZoneRow({ zone }: { zone: DeliveryZoneItem }) {
           <input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={80} />
         </div>
         <div className="field">
-          <label htmlFor={`${id}-fee`}>Frais (FCFA)</label>
-          <input id={`${id}-fee`} inputMode="numeric" value={fee} onChange={(event) => setFee(event.target.value)} placeholder="À confirmer" />
-          <p className="help-text">{feeValue === null ? 'Vide : « frais à confirmer » sur le site.' : `Affiché : ${formatFcfa(feeValue)}`}</p>
+          <p className="help-text">
+            Frais de livraison : <strong>{deliveryFeeAmount(zone.type)}</strong>, fixes et automatiques pour toute la zone. Rien à saisir.
+          </p>
         </div>
         <div className="field">
           <label htmlFor={`${id}-min`}>Délai minimal (heures)</label>

@@ -7,4 +7,4 @@ export const PRIVACY_TEXTS_VALIDATED = true;
 export const PROVISIONAL_NOTICE = 'Version provisoire : ce texte est encore en cours de vérification.';
 
 /** Date de la dernière mise à jour des textes légaux (donnée, jamais écrite à la main dans un texte). */
-export const LEGAL_LAST_UPDATED = '30 novembre 2026';
+export const LEGAL_LAST_UPDATED = '1er décembre 2026';

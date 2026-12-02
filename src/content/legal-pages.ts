@@ -3,7 +3,7 @@ import { formatFcfa } from '@/lib/money';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { AKATECH_NAME } from '@/lib/constants/credits';
 import { AIDE } from '@/content/aide';
-import { DELIVERY_FEES_FROM_NOTE, PAYMENT_OUTSIDE, deliveryFeeLine, paymentAbidjan } from '@/content/livraison';
+import { DELIVERY_FEES_NOTE, PAYMENT_OUTSIDE, deliveryFeeLine, paymentAbidjan } from '@/content/livraison';
 import { HOST, LEGAL_DETAILS } from '@/content/legal-details';
 import { COOKIES_TITLE, type LegalSection } from '@/content/cookies';
 import { PRIVACY_TITLE } from '@/content/privacy';
@@ -11,7 +11,7 @@ import { PRIVACY_TITLE } from '@/content/privacy';
 // CGV, CGU et mentions légales (MD « Textes du site » §9, cahier §14, Module 8 du Juriste AKATech v8).
 // 🟡 TEXTES PROPOSÉS, rédigés à partir de ce que le site fait réellement : à valider par notre équipe ET par un professionnel
 // avant publication — ceci n'est pas un avis juridique. Réécrits le 28 novembre 2026 en langage simple (phrases courtes, aucun mot
-// technique), puis mis à jour le 30 novembre 2026 pour refléter le site tel qu'il fonctionne (stock affiché, frais « à partir de », services
+// technique), puis mis à jour le 30 novembre 2026 pour refléter le site tel qu'il fonctionne (stock affiché, frais fixes par zone, services
 // de livraison, devise et langue, assistance WhatsApp, retours de clientes, prestataires). Aucune raison sociale, aucune adresse, aucun identifiant n'est inventé : ils viennent des paramètres (`legalName`,
 // `address`) ou de `legal-details.ts`, et une information absente n'est pas affichée. Les règles de paiement et les délais viennent
 // de la source unique (`livraison.ts`, `delivery-delay.ts`) : ces pages ne peuvent pas contredire la FAQ ni le formulaire.
@@ -68,8 +68,8 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
       paragraphs: [
         'Les prix sont en francs CFA (FCFA), tels qu’ils s’affichent sur le site au moment de votre commande.',
         'Le site peut aussi afficher les prix dans une autre monnaie (euro, dollar…), pour vous informer : c’est une conversion approximative. Le paiement se fait toujours en FCFA.',
-        'Le montant du panier est une estimation. Notre équipe vous donne le total définitif, avec les frais de livraison, après avoir reçu votre commande.',
-        'Les frais de livraison dépendent de votre destination et du transporteur. Voici nos repères « à partir de » :',
+        'Le total de votre commande, frais de livraison compris, s’affiche dans le formulaire dès que vous choisissez votre zone de livraison.',
+        'Les frais de livraison sont fixes selon la zone choisie :',
       ],
       items: [deliveryFeeLine('ABIDJAN'), deliveryFeeLine('INTERIOR'), deliveryFeeLine('INTERNATIONAL')],
     },
@@ -81,7 +81,7 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
         'Vous ajoutez les produits au panier, puis vous remplissez le formulaire de commande.',
         'Avant d’envoyer, vous pouvez modifier votre panier et vos informations, et relire la note sur le paiement et la livraison.',
         'Une fois la commande envoyée, elle reçoit une référence et vos produits sont mis de côté. Une page de confirmation s’affiche, avec un reçu à télécharger. Si vous avez donné votre adresse email, vous recevez aussi un message de confirmation.',
-        'Notre équipe vous écrit ensuite sur WhatsApp pour vérifier les informations que vous avez données, confirmer la disponibilité des produits, préciser les frais de livraison et vous indiquer comment payer.',
+        'Notre équipe vous écrit ensuite sur WhatsApp pour vérifier les informations que vous avez données, confirmer la disponibilité des produits et vous indiquer comment payer.',
         'Quand notre équipe a vérifié votre commande, elle la confirme : la commande est alors prise en charge. Elle est définitivement réglée quand le paiement demandé est reçu.',
       ],
     },
@@ -101,7 +101,7 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
       paragraphs: [
         'Nous livrons les zones proposées dans le formulaire de commande : Abidjan, l’intérieur du pays et l’international (Afrique et Europe). Pour l’intérieur du pays et pour l’étranger, notre équipe vérifie d’abord votre destination, la disponibilité des produits et la façon d’expédier, puis confirme.',
         `${AIDE.delivery.services.text} ${AIDE.delivery.services.items.map((item) => (item.startsWith('Un ') ? item.charAt(0).toLowerCase() + item.slice(1) : item)).join(', ')}.`,
-        DELIVERY_FEES_FROM_NOTE,
+        DELIVERY_FEES_NOTE,
         faqDelayAnswer(delays),
         'Un délai indicatif n’est pas une date garantie : il peut varier selon votre destination et votre commande.',
         ...(notes?.leadTimeNote ? [notes.leadTimeNote] : []),

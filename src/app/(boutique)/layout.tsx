@@ -16,6 +16,7 @@ import { Header } from '@/components/shop/Header';
 import { IntroLoader } from '@/components/shop/IntroLoader';
 import { MenuModal } from '@/components/shop/MenuModal';
 import { PageTransition } from '@/components/shop/PageTransition';
+import { SmoothScroll } from '@/components/shop/SmoothScroll';
 import { TranslateRuntime } from '@/components/shop/TranslateRuntime';
 import { WhatsAppFab } from '@/components/shop/WhatsAppFab';
 import { ConfirmationModal } from '@/components/shop/ConfirmationModal';
@@ -64,6 +65,8 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       <CartProvider>
         {/* Modak (titres et grand titre du héros) : chargée tout de suite pour éviter le saut de police au premier affichage. */}
         <link rel="preload" href="/fonts/modak-latin-400.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        {/* Défilement doux (Lenis) : le logo du pied de page en suit le mouvement. */}
+        <SmoothScroll />
         <a className="skip-link" href="#contenu">
           Aller au contenu
         </a>

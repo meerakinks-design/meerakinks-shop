@@ -130,8 +130,8 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
     expect(data.shippingCity).toBe('Cocody');
     // 2 × 10 000 + 1 × 4 000 (prix PROMOTIONNEL de la base)
     expect(data.subtotal).toBe(24000);
-    expect(data.deliveryFee).toBeNull();
-    expect(data.total).toBeNull();
+    expect(data.deliveryFee).toBe(1000); // frais FIXES de la zone Abidjan : ni saisis, ni venus du navigateur
+    expect(data.total).toBe(25000);
     expect(data.upfrontAmount).toBe(2000);
     expect(data.items.create).toEqual([
       { productId: 'prod_a', productNameSnapshot: 'Sérum éclat', unitPriceSnapshot: 10000, quantity: 2, lineTotal: 20000 },
@@ -140,7 +140,7 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
 
     expect(order.reference).toBe(data.reference);
     expect(order.subtotal).toBe(24000);
-    expect(order.total).toBeNull();
+    expect(order.total).toBe(25000);
     expect(order.placeLabel).toBe('Cocody (Abidjan)');
   });
 
@@ -167,7 +167,7 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
     expect(receipt.shop.name).toBe('Awa Beauty');
     expect(receipt.customer).toEqual({ fullName: 'Awa Koné', phone: '+2250700000000', email: 'awa@example.com' });
     expect(receipt.lines).toEqual([{ name: 'Sérum éclat', unitPrice: 10000, quantity: 2, lineTotal: 20000 }]);
-    expect(receipt.amounts).toEqual({ currency: 'XOF', subtotal: 20000, deliveryFee: null, total: null, upfrontAmount: 2000 });
+    expect(receipt.amounts).toEqual({ currency: 'XOF', subtotal: 20000, deliveryFee: 1000, total: 21000, upfrontAmount: 2000 });
     expect(receipt.paymentTerms).toContain('acompte');
 
     expect(data.emails.create).toEqual([
@@ -205,9 +205,9 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
   });
 
   it('plafonne l’acompte à la valeur de la commande', async () => {
-    tx.product.findMany.mockResolvedValue([{ ...PRODUCTS.a, price: 1500 }]);
+    tx.product.findMany.mockResolvedValue([{ ...PRODUCTS.a, price: 500 }]);
     await createOrder(input({ items: [{ productId: 'prod_a', quantity: 1 }] }));
-    expect(createdArgs().data.upfrontAmount).toBe(1500);
+    expect(createdArgs().data.upfrontAmount).toBe(1500); // 500 + 1 000 de livraison : l'acompte ne dépasse pas le total
   });
 
   it('construit le lien WhatsApp à partir de la commande enregistrée, sans numéro Wave (RM-08, RM-12)', async () => {
@@ -218,7 +218,8 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
     expect(message).toContain('Awa Koné');
     expect(message).toContain('+225 07 00 00 00 00');
     expect(message).toContain('Sérum éclat');
-    expect(message).toContain('à confirmer');
+    expect(message).toContain('- Livraison : ');
+    expect(message).toContain('Acompte à verser pour confirmer');
   });
 
   it('n’écrit aucune donnée personnelle dans le journal', async () => {
@@ -238,44 +239,45 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
 
 describe('createOrder — zones et frais', () => {
   it('Abidjan : commune choisie dans la liste, frais de la zone (RM-03)', async () => {
-    tx.deliveryZone.findFirst.mockResolvedValue({ id: 'zone_cocody', name: 'Cocody', fee: 1500 });
+    tx.deliveryZone.findFirst.mockResolvedValue({ id: 'zone_cocody', name: 'Cocody' });
     await createOrder(input({ placeName: '', deliveryZoneId: 'zone_cocody' }));
     const { data } = createdArgs();
-    expect(tx.deliveryZone.findFirst).toHaveBeenCalledWith({ where: { id: 'zone_cocody', type: 'ABIDJAN', isActive: true }, select: { id: true, name: true, fee: true, deliveryMinHours: true, deliveryMaxHours: true } });
+    expect(tx.deliveryZone.findFirst).toHaveBeenCalledWith({ where: { id: 'zone_cocody', type: 'ABIDJAN', isActive: true }, select: { id: true, name: true, deliveryMinHours: true, deliveryMaxHours: true } });
     expect(data.deliveryZoneId).toBe('zone_cocody');
     expect(data.shippingCity).toBe('Cocody');
-    expect(data.deliveryFee).toBe(1500);
-    expect(data.total).toBe(21500);
+    expect(data.deliveryFee).toBe(1000);
+    expect(data.total).toBe(21000);
     expect(data.upfrontAmount).toBe(2000);
   });
 
-  it('Abidjan : une zone sans frais renseignés reste « à confirmer »', async () => {
-    tx.deliveryZone.findFirst.mockResolvedValue({ id: 'zone_yop', name: 'Yopougon', fee: null });
+  it('Abidjan : mêmes frais fixes pour toutes les communes, même si une ancienne valeur traîne en base', async () => {
+    tx.deliveryZone.findFirst.mockResolvedValue({ id: 'zone_yop', name: 'Yopougon', fee: 9999 });
     await createOrder(input({ placeName: '', deliveryZoneId: 'zone_yop' }));
     const { data } = createdArgs();
-    expect(data.deliveryFee).toBeNull();
-    expect(data.total).toBeNull();
+    expect(data.deliveryFee).toBe(1000);
+    expect(data.total).toBe(21000);
   });
 
   it('intérieur : paiement intégral, donc acompte = total quand les frais sont connus', async () => {
-    tx.deliveryZone.findFirst.mockResolvedValue({ id: 'zone_bouake', name: 'Bouaké', fee: 3000 });
+    tx.deliveryZone.findFirst.mockResolvedValue({ id: 'zone_bouake', name: 'Bouaké' });
     await createOrder(input({ zoneType: 'INTERIOR', placeName: '', deliveryZoneId: 'zone_bouake' }));
     const { data } = createdArgs();
     expect(data.paymentStatus).toBe('TO_CONFIRM');
     expect(data.shippingCountry).toBe('Côte d’Ivoire');
     expect(data.shippingCity).toBe('Bouaké');
-    expect(data.total).toBe(23000);
-    expect(data.upfrontAmount).toBe(23000);
+    expect(data.deliveryFee).toBe(2500);
+    expect(data.total).toBe(22500);
+    expect(data.upfrontAmount).toBe(22500);
   });
 
-  it('intérieur sans zone configurée : ville saisie, frais et montant à confirmer, rien d’inventé (RM-42)', async () => {
+  it('intérieur sans zone configurée : ville saisie, frais fixes de la zone, aucune zone inventée (RM-42)', async () => {
     await createOrder(input({ zoneType: 'INTERIOR', placeName: 'Korhogo' }));
     const { data } = createdArgs();
     expect(data.deliveryZoneId).toBeNull();
     expect(data.shippingCity).toBe('Korhogo');
-    expect(data.deliveryFee).toBeNull();
-    expect(data.total).toBeNull();
-    expect(data.upfrontAmount).toBeNull();
+    expect(data.deliveryFee).toBe(2500);
+    expect(data.total).toBe(22500);
+    expect(data.upfrontAmount).toBe(22500);
     expect(data.paymentStatus).toBe('TO_CONFIRM');
   });
 
@@ -284,15 +286,15 @@ describe('createOrder — zones et frais', () => {
     const { data } = createdArgs();
     expect(data.shippingCountry).toBe('France');
     expect(data.shippingCity).toBe('Lyon');
-    expect(data.deliveryFee).toBeNull();
+    expect(data.deliveryFee).toBe(6000);
   });
 
   it('étranger avec zone listée : le nom de la zone est le pays', async () => {
-    tx.deliveryZone.findFirst.mockResolvedValue({ id: 'zone_fr', name: 'France', fee: 12000 });
+    tx.deliveryZone.findFirst.mockResolvedValue({ id: 'zone_fr', name: 'France' });
     const { order } = await createOrder(input({ zoneType: 'INTERNATIONAL', placeName: '', deliveryZoneId: 'zone_fr', city: 'Lyon' }));
     expect(createdArgs().data.shippingCountry).toBe('France');
     expect(order.placeLabel).toBe('Lyon, France');
-    expect(order.upfrontAmount).toBe(32000);
+    expect(order.upfrontAmount).toBe(26000);
   });
 
   it('refuse une zone inexistante, inactive ou d’un autre type (422)', async () => {
@@ -449,7 +451,7 @@ describe('getOrderConfirmation', () => {
     expect(order).toMatchObject({ reference: 'CMD-7K3M9QXP', zoneType: 'INTERIOR', placeLabel: 'Bouaké, Côte d’Ivoire', subtotal: 20000, total: null });
     expect(order?.lines).toEqual([{ name: 'Sérum éclat', quantity: 2, unitPrice: 10000, lineTotal: 20000 }]);
     const message = decodeURIComponent(order!.whatsappUrl!.split('?text=')[1]!);
-    expect(message).toContain('paiement intégral');
+    expect(message).toContain('Paiement intégral');
   });
 });
 

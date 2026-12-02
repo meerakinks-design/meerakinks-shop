@@ -13,7 +13,6 @@ import {
 } from '@/lib/shop/delivery-delay';
 import { delayForDestination } from '@/lib/shop/zones';
 import { deliveryNotesSchema, deliveryZoneInputSchema } from '@/lib/validation/delivery-zone.schema';
-import { buildOrderMessage } from '@/lib/shop/order-message';
 
 describe('formatage des délais (P-56)', () => {
   it('affiche jusqu’à 72 h en heures, au-delà en jours', () => {
@@ -98,48 +97,27 @@ describe('textes affichés avec un délai', () => {
     expect(lines).toHaveLength(3);
     expect(deliveryNoticeLines({ minHours: 72, maxHours: 72 })).toHaveLength(1);
   });
-
-  it('le message WhatsApp annonce le délai indicatif de la commande', () => {
-    const message = buildOrderMessage({
-      reference: 'CMD-7K3M9QXP',
-      zoneType: 'ABIDJAN',
-      placeLabel: 'Cocody (Abidjan)',
-      lines: [{ name: 'Soin', quantity: 1, unitPrice: 5000, lineTotal: 5000 }],
-      subtotal: 5000,
-      deliveryFee: null,
-      total: null,
-      upfrontAmount: 2000,
-      storeName: 'Meëra Kinks',
-      customerName: 'Awa Koné',
-      phone: '+225 07 00 00 00 00',
-      address: 'Riviera',
-      note: null,
-      depositAmount: 2000,
-      deliveryDelay: { minHours: 24, maxHours: 24 },
-    });
-    expect(message).toContain('Délai indicatif : 24 h.');
-  });
 });
 
 describe('saisie d’une zone par la vendeuse', () => {
   const base = { name: 'Cocody', type: 'ABIDJAN' } as const;
 
-  it('frais et délais vides = « à confirmer » et délai par défaut', () => {
-    const zone = deliveryZoneInputSchema.parse({ ...base, fee: '', deliveryMinHours: '', deliveryMaxHours: null });
-    expect(zone.fee).toBeNull();
+  it('délais vides = délai par défaut ; les frais ne se saisissent plus (fixes par zone)', () => {
+    const zone = deliveryZoneInputSchema.parse({ ...base, fee: 9999, deliveryMinHours: '', deliveryMaxHours: null });
+    expect(zone).not.toHaveProperty('fee');
     expect(zone.deliveryMinHours).toBeNull();
     expect(zone.deliveryMaxHours).toBeNull();
     expect(zone.isActive).toBe(true);
   });
 
-  it('accepte des frais et un délai valides', () => {
-    const zone = deliveryZoneInputSchema.parse({ ...base, fee: 1500, deliveryMinHours: 24, deliveryMaxHours: 48 });
-    expect(zone).toMatchObject({ fee: 1500, deliveryMinHours: 24, deliveryMaxHours: 48 });
+  it('accepte un délai valide', () => {
+    const zone = deliveryZoneInputSchema.parse({ ...base, deliveryMinHours: 24, deliveryMaxHours: 48 });
+    expect(zone).toMatchObject({ deliveryMinHours: 24, deliveryMaxHours: 48 });
   });
 
   it('refuse un délai maximal inférieur au minimal, un nombre non entier et un type inconnu', () => {
     expect(deliveryZoneInputSchema.safeParse({ ...base, deliveryMinHours: 48, deliveryMaxHours: 24 }).success).toBe(false);
-    expect(deliveryZoneInputSchema.safeParse({ ...base, fee: 12.5 }).success).toBe(false);
+    expect(deliveryZoneInputSchema.safeParse({ ...base, deliveryMinHours: 12.5 }).success).toBe(false);
     expect(deliveryZoneInputSchema.safeParse({ ...base, deliveryMinHours: 0 }).success).toBe(false);
     expect(deliveryZoneInputSchema.safeParse({ ...base, type: 'MARS' }).success).toBe(false);
     expect(deliveryZoneInputSchema.safeParse({ name: ' ', type: 'ABIDJAN' }).success).toBe(false);

@@ -42,12 +42,13 @@ describe('réseaux de la marque', () => {
     expect(brand.indexOf('data-mark-slot="from"')).toBeLessThan(brand.indexOf('footer-icons'));
   });
 
-  it('logo du pied de page : écrit dans la police du logo (variable --font-logo)', async () => {
+  it('logo du pied de page : le logo beige de la marque (image), et la police du logo reste celle des titres', async () => {
     const { readFileSync } = await import('node:fs');
     const path = await import('node:path');
     const ui = readFileSync(path.resolve(__dirname, '../../src/styles/ui.css'), 'utf-8');
     const rule = ui.split('\n').find((line) => line.startsWith('.footer-mark {')) ?? '';
-    expect(rule).toContain('font-family: var(--font-logo)');
+    expect(rule).toContain('aspect-ratio: 1600 / 624');
+    expect(rule).not.toContain('font-family');
     const tokens = readFileSync(path.resolve(__dirname, '../../src/styles/tokens.css'), 'utf-8');
     expect(tokens).toMatch(/--font-logo: 'Modak'/);
   });

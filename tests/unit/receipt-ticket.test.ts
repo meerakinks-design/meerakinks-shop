@@ -77,7 +77,7 @@ describe('modèle du reçu', () => {
   it('ne présente jamais un paiement comme reçu (RM-10, RM-25) et porte la mention de P-35', () => {
     const model = buildTicketModel(order(), { issuedAt: ISSUED });
     const text = everyText(model);
-    expect(model.stamp).toBe('PAIEMENT NON REÇU');
+    expect(model.stamp).toBe('PAIEMENT EN ATTENTE');
     for (const forbidden of ['payée', 'payé ', 'paiement reçu', 'paiement confirmé', 'approved', 'paid']) expect(text).not.toContain(forbidden);
     expect(model.footer).toBe('Reçu de commande — ne constitue pas une facture.');
     expect(ticketAltText(order()).toLowerCase()).not.toContain('paiement reçu');

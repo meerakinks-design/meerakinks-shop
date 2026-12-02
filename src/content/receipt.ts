@@ -13,7 +13,7 @@ export const RECEIPT_TEXT = {
   deliveryFeeLabel: 'Frais de livraison',
   totalLabel: 'TOTAL',
   toConfirm: 'à confirmer',
-  stamp: 'PAIEMENT NON REÇU',
+  stamp: 'PAIEMENT EN ATTENTE',
   stampNote: 'Commande enregistrée, en attente de confirmation.',
   // Version « confirmée » : remise par l'équipe après confirmation depuis le back-office. Elle ne dit toujours pas qu'un paiement est reçu (RM-10).
   confirmedStamp: 'COMMANDE CONFIRMÉE',
@@ -29,6 +29,9 @@ export const RECEIPT_TEXT = {
   adminDownloadCta: 'Télécharger le reçu (PNG)',
   adminDownloadConfirmedCta: 'Télécharger le reçu confirmé (PNG)',
   downloaded: 'Votre reçu a été téléchargé sur votre appareil.',
+  /** Après le téléchargement automatique : WhatsApp s'ouvre tout seul au bout de 2 secondes. */
+  redirecting: 'Votre reçu est téléchargé. WhatsApp s’ouvre dans un instant avec votre message déjà rédigé : il ne reste qu’à l’envoyer.',
+  whatsappFallback: 'Ouvrir WhatsApp avec ma commande',
   downloadHint: 'Gardez-le : il rappelle votre référence et le détail de votre commande.',
   failed: 'Le reçu n’a pas pu être généré. Le récapitulatif ci-dessous reste valable : gardez votre référence.',
   statuses: {

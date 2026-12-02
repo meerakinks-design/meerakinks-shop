@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { paymentReminder } from '@/content/livraison';
 import { PRODUCT_TEXT } from '@/content/product-page';
 import { FICHE } from '@/content/fiche-produit';
 import { SHOWCASE_CART, SHOWCASE_ENABLED } from '@/content/vitrine';
 import { SEO } from '@/content/seo';
+import { DeliveryInfo } from '@/components/shop/DeliveryInfo';
 import { JsonLd } from '@/components/shop/JsonLd';
 import { ProductBadges } from '@/components/shop/ProductBadges';
 import { ProductFiche } from '@/components/shop/ProductFiche';
@@ -104,10 +104,8 @@ export default async function ProductPage({ params }: { params: { slug: string }
         purchasable && settings ? (
           <>
             <ProductBadges />
-            <section aria-labelledby="livraison" className="info-card product-note">
-              <h2 id="livraison">{PRODUCT_TEXT.paymentDelivery}</h2>
-              <p>{paymentReminder(settings.depositAmount)}</p>
-            </section>
+            {/* Même accordéon que dans le panier (remplace l'ancien encadré « Paiement et livraison ») : frais, grille de paiement et instructions de la zone choisie. */}
+            <DeliveryInfo depositAmount={settings.depositAmount} />
           </>
         ) : null
       }

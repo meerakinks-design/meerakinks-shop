@@ -15,7 +15,6 @@ export async function listDeliveryZones() {
       id: true,
       name: true,
       type: true,
-      fee: true,
       deliveryMinHours: true,
       deliveryMaxHours: true,
       isActive: true,
@@ -47,7 +46,6 @@ function rethrowKnownErrors(error: unknown): never {
 const toRow = (data: DeliveryZoneData) => ({
   name: data.name,
   type: data.type,
-  fee: data.fee,
   deliveryMinHours: data.deliveryMinHours,
   deliveryMaxHours: data.deliveryMaxHours,
   isActive: data.isActive,

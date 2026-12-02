@@ -39,7 +39,6 @@ export default async function DeliveryPage() {
           id: zone.id,
           name: zone.name,
           type: zone.type,
-          fee: zone.fee,
           deliveryMinHours: zone.deliveryMinHours,
           deliveryMaxHours: zone.deliveryMaxHours,
           isActive: zone.isActive,

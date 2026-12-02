@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ADMIN_PASSWORD_PATH } from '@/lib/constants/auth';
+import { ADMIN_PASSWORD_PATH, ADMIN_SETTINGS_PATH } from '@/lib/constants/auth';
 import { ADMIN_ORDERS_EXPORT_PATH } from '@/lib/constants/orders-export';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { ADMIN_CUSTOMER_DATA_PATH } from '@/lib/constants/retention';
@@ -36,6 +36,11 @@ export function AdminAccount({ name, isOwner }: AdminAccountProps) {
         {isOwner && (
           <li>
             <Link href={ADMIN_CUSTOMER_DATA_PATH}>Données clients</Link>
+          </li>
+        )}
+        {isOwner && (
+          <li>
+            <Link href={ADMIN_SETTINGS_PATH}>Paramètres</Link>
           </li>
         )}
         <li>

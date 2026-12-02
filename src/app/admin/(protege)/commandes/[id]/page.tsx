@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { DeliveryFeeForm, InternalNoteForm } from '@/components/admin/OrderSideForms';
+import { InternalNoteForm } from '@/components/admin/OrderSideForms';
 import { OrderActions } from '@/components/admin/OrderActions';
 import { OrderReceipt } from '@/components/admin/OrderReceipt';
 import { OrderEmails, type OrderEmailView } from '@/components/admin/OrderEmails';
@@ -43,7 +43,6 @@ export default async function OrderDetailPage({ params }: { params: { id: string
   const owed = refundDue(order.deliveryStatus, order.payments);
   const kinds = paymentKindOptions({ deliveryStatus: order.deliveryStatus, zoneType: order.zoneType, total: order.total, upfrontAmount: order.upfrontAmount, payments: order.payments });
   const canRecord = order.deliveryStatus !== 'CANCELLED';
-  const feeEditable = order.deliveryStatus !== 'DELIVERED' && order.deliveryStatus !== 'CANCELLED';
 
   const paymentViews: PaymentLineView[] = order.payments.map((payment) => ({
     id: payment.id,
@@ -188,7 +187,6 @@ export default async function OrderDetailPage({ params }: { params: { id: string
                 </>
               )}
             </dl>
-            {feeEditable && <DeliveryFeeForm orderId={order.id} subtotal={order.subtotal} currentFee={order.deliveryFee} />}
           </section>
 
           <section className="card detail-card span-2" aria-labelledby="payments-title">

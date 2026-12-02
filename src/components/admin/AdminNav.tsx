@@ -104,9 +104,8 @@ const ITEMS = [
   { href: '/admin/categories', label: 'Catégories', short: 'Catégories', exact: false, icon: 'categories', ownerOnly: false, group: 'Catalogue' },
   { href: '/admin/hero', label: 'Héro (accueil)', short: 'Héro', exact: false, icon: 'hero', ownerOnly: false, group: 'Catalogue' },
   { href: '/admin/temoignages', label: 'Témoignages', short: 'Avis', exact: false, icon: 'testimonials', ownerOnly: false, group: 'Catalogue' },
-  // Zones, frais, délais et paramètres : réglages de la boutique, réservés à la propriétaire.
+  // Zones, frais et délais : réglages de la boutique, réservés à la propriétaire. Les paramètres sont dans le tiroir du compte (AdminAccount).
   { href: '/admin/livraison', label: 'Livraison', short: 'Livraison', exact: false, icon: 'delivery', ownerOnly: true, group: 'Boutique' },
-  { href: '/admin/parametres', label: 'Paramètres', short: 'Réglages', exact: false, icon: 'settings', ownerOnly: true, group: 'Boutique' },
   // Statistiques de visites : réservées à la propriétaire (cahier §7.6).
   { href: '/admin/analytics', label: 'Analytics', short: 'Stats', exact: false, icon: 'analytics', ownerOnly: true, group: 'Boutique' },
 ] as const;

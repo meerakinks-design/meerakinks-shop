@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ORDER_LIMITS, PLACE_LABELS, ZONE_TYPES, ZONE_TYPE_LABELS, type ZoneTypeValue } from '@/lib/constants/order';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
-import { deliveryFeeLine } from '@/content/livraison';
+import { deliveryFeeTag } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import { controlIdFor, type CheckoutAmounts, type CheckoutErrors, type CheckoutValues } from '@/lib/shop/checkout-form';
 import { deliveryNoticeLines, type DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { delayForDestination, type PublicZones } from '@/lib/shop/zones';
-import { OrderNotice, OrderTotals } from './OrderSummary';
+import { DeliveryInfo } from './DeliveryInfo';
+import { OrderTotals } from './OrderSummary';
 import { PhoneInput } from './PhoneInput';
 
 export type CheckoutStatus = 'idle' | 'sending' | 'done';
@@ -98,8 +99,8 @@ export function CheckoutForm(props: CheckoutFormProps) {
   const zoneOptions = zones[values.zoneType];
   // Délai de la zone choisie, sinon celui de son type : indicatif, toujours à confirmer sur WhatsApp (RM-47).
   const chosenZone = zoneOptions.find((zone) => zone.id === values.deliveryZoneId) ?? null;
-  // Frais « à partir de » de la destination choisie, puis délai indicatif : repères, le montant définitif est confirmé sur WhatsApp.
-  const delayLines = [deliveryFeeLine(values.zoneType), ...deliveryNoticeLines(delayForDestination(values.zoneType, chosenZone), deliveryNotes)];
+  // Les frais sont fixes et s'affichent à côté de chaque zone ; ici, seulement le délai indicatif de la destination choisie.
+  const delayLines = [...deliveryNoticeLines(delayForDestination(values.zoneType, chosenZone), deliveryNotes)];
   const destinationError = errors.deliveryZoneId ?? errors.placeName;
   const destinationId = controlIdFor(idPrefix, 'placeName');
   const placeLabel = PLACE_LABELS[values.zoneType];
@@ -194,7 +195,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
           {!phoneError && !errors.email && (
             <p id={`${id('contact')}-help`} className="help-text">
               {channel === 'WHATSAPP'
-                ? 'Notre équipe vous contactera sur ce numéro. Votre pays n’est pas dans la liste ? Tapez simplement son indicatif.'
+                ? 'Notre équipe vous contactera sur ce numéro.'
                 : 'Facultatif : pour recevoir un accusé de réception. Votre numéro WhatsApp reste nécessaire pour confirmer la commande.'}
             </p>
           )}
@@ -205,9 +206,10 @@ export function CheckoutForm(props: CheckoutFormProps) {
         <legend>Livraison</legend>
         <div role="radiogroup" aria-label="Où livrer ?" className="checkout-zones">
           {ZONE_TYPES.map((type) => (
-            <label key={type} className="radio-row">
+            <label key={type} className="radio-row zone-choice">
               <input type="radio" name="zoneType" value={type} checked={values.zoneType === type} onChange={() => onZoneTypeChange(type)} />
-              <span>{ZONE_TYPE_LABELS[type]}</span>
+              <span className="zone-choice-name">{ZONE_TYPE_LABELS[type]}</span>
+              <span className="zone-choice-fee">{deliveryFeeTag(type)}</span>
             </label>
           ))}
         </div>
@@ -263,7 +265,8 @@ export function CheckoutForm(props: CheckoutFormProps) {
       </div>
 
       <OrderTotals subtotal={recap.subtotal} zoneType={values.zoneType} estimated {...amounts} />
-      <OrderNotice zoneType={values.zoneType} depositAmount={depositAmount} />
+      {/* Même accordéon que dans le panier : il suit la zone choisie ci-dessus ; ouvert d'emblée, la note de paiement se lit avant de valider. */}
+      <DeliveryInfo depositAmount={depositAmount} zone={values.zoneType} defaultOpen showMore={false} />
 
       <p className="help-text">
         Vos informations servent uniquement à traiter votre commande (voir la <Link href={PUBLIC_ROUTES.privacy}>politique de confidentialité</Link>).

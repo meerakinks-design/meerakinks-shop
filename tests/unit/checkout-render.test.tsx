@@ -31,7 +31,7 @@ const form = (overrides: Partial<FormProps> = {}, values: Partial<CheckoutValues
       zones={emptyZones()}
       depositAmount={2000}
       recap={{ lines: [{ productId: 'prod_a', name: 'Sérum éclat', quantity: 2, lineTotal: 20000 }], subtotal: 20000 }}
-      amounts={{ deliveryFee: null, total: null, upfrontAmount: 2000 }}
+      amounts={{ deliveryFee: 1000, total: 21000, upfrontAmount: 2000 }}
       alert={null}
       status="idle"
       canSubmit
@@ -46,8 +46,8 @@ const form = (overrides: Partial<FormProps> = {}, values: Partial<CheckoutValues
 const zonesWithCommunes = (): PublicZones => ({
   ...emptyZones(),
   ABIDJAN: [
-    { id: 'zone_cocody', name: 'Cocody', fee: 1500 },
-    { id: 'zone_yop', name: 'Yopougon', fee: null },
+    { id: 'zone_cocody', name: 'Cocody' },
+    { id: 'zone_yop', name: 'Yopougon' },
   ],
 });
 
@@ -151,6 +151,32 @@ describe('formulaire de commande — destination', () => {
   });
 });
 
+describe('formulaire de commande — prix de la livraison et accordéon', () => {
+  it('affiche le prix de chaque zone à côté de son choix : 1 000, 2 500 + commande, 6 000 + commande', () => {
+    const html = form();
+    expect(html).toContain(`${formatFcfa(1000)}</span>`);
+    expect(html).toContain(`${formatFcfa(2500)} + commande`);
+    expect(html).toContain(`${formatFcfa(6000)} + commande`);
+  });
+
+  it('remplace l’ancienne note par l’accordéon « Infos livraison et expéditions », ouvert, qui suit la zone choisie', () => {
+    const abidjan = form();
+    expect(abidjan).toContain('<details open="">');
+    expect(abidjan).toContain('Infos livraison et expéditions');
+    expect(abidjan).toContain('Paiement demandé');
+    expect(abidjan).toContain(`${formatFcfa(2000)} d’acompte`);
+    expect(abidjan).toContain('Total intégral + livraison');
+    expect(abidjan).toContain('Total intégral + expédition');
+    expect(abidjan).not.toContain('class="cart-zone-pills"'); // la zone vient du formulaire : pas de pastilles
+    expect(abidjan).not.toContain('En savoir plus');
+    expect(abidjan).toMatch(/<tr class="is-selected" aria-current="true"><th scope="row">Abidjan</);
+    const interior = form({}, { zoneType: 'INTERIOR' });
+    expect(interior).toMatch(/<tr class="is-selected" aria-current="true"><th scope="row">Intérieur du pays</);
+    expect(interior).toContain('Pour les commandes provenant de l’intérieur');
+    expect(interior).not.toContain('Pour les commandes dans les communes d’Abidjan');
+  });
+});
+
 describe('formulaire de commande — erreurs', () => {
   const html = form({ errors: { fullName: 'Indiquez votre nom et prénom.', phone: 'Un numéro ivoirien compte 10 chiffres (ex. 07 00 00 00 00).', placeName: 'Indiquez votre commune.' } });
 
@@ -179,22 +205,23 @@ describe('formulaire de commande — erreurs', () => {
 });
 
 describe('formulaire de commande — montants et note de paiement', () => {
-  it('Abidjan : montants à confirmer, acompte, et texte validé de l’annexe B (RM-11)', () => {
+  it('Abidjan : frais fixes, total, acompte, et texte validé de l’annexe B (RM-11)', () => {
     const html = form();
     expect(html).toContain('Total estimé');
-    expect(html).toContain('à confirmer');
+    expect(html).not.toContain('à confirmer');
+    expect(html).toContain(formatFcfa(21000));
     expect(html).toContain('Acompte pour confirmer');
     expect(html).toContain(formatFcfa(2000));
     expect(html).toContain('Pour les commandes dans les communes d’Abidjan : le paiement s’effectue à la livraison ; un acompte de');
     expect(html).toContain('le solde est réglé à la réception de la commande.');
     expect(html).not.toContain('Pour les commandes provenant de l’intérieur');
-    for (const step of ['vérifier les informations fournies', 'confirmer la disponibilité des produits', 'préciser les frais de livraison', 'communiquer les modalités de paiement']) {
+    for (const step of ['vérifier les informations fournies', 'confirmer la disponibilité des produits', 'communiquer les modalités de paiement']) {
       expect(html).toContain(step);
     }
   });
 
   it('hors Abidjan : paiement intégral par Wave, sans numéro (RM-08)', () => {
-    const html = form({ amounts: { deliveryFee: null, total: null, upfrontAmount: null } }, { zoneType: 'INTERNATIONAL' });
+    const html = form({ amounts: { deliveryFee: 6000, total: 26000, upfrontAmount: 26000 } }, { zoneType: 'INTERNATIONAL' });
     expect(html).toContain('le paiement intégral de la commande est requis avant l’expédition');
     expect(html).toContain('le paiement s’effectue par Wave au numéro communiqué par notre équipe après confirmation de la commande.');
     expect(html).not.toContain('Pour les commandes dans les communes d’Abidjan');
@@ -244,18 +271,20 @@ describe('page de confirmation', () => {
     expect(html).toContain('Acompte pour confirmer');
   });
 
-  it('propose le bouton WhatsApp (action manuelle) vers le lien de la commande enregistrée', () => {
+  it('plus de bouton WhatsApp : le reçu ouvre WhatsApp tout seul, avec un simple lien de secours vers la commande enregistrée', () => {
     const html = renderToStaticMarkup(<OrderConfirmation order={order()} depositAmount={2000} />);
+    expect(html).not.toContain('Envoyer ma commande sur WhatsApp');
+    expect(html).not.toContain('btn btn-block');
     expect(html).toContain('href="https://wa.me/2250102030405?text=Bonjour%20CMD-7K3M9QXP"');
-    expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain('Envoyer ma commande sur WhatsApp');
+    expect(html).toContain('Ouvrir WhatsApp avec ma commande');
+    expect(html).toContain('WhatsApp s’ouvre tout seul');
   });
 
   it('sans numéro WhatsApp configuré : aucun lien, mais l’information reste claire', () => {
     const html = renderToStaticMarkup(<OrderConfirmation order={order({ whatsappUrl: null })} depositAmount={2000} />);
     expect(html).not.toContain('wa.me');
-    expect(html).not.toContain('Envoyer ma commande sur WhatsApp');
+    expect(html).not.toContain('Ouvrir WhatsApp avec ma commande');
     expect(html).toContain('L’équipe vous contactera sur WhatsApp');
   });
 

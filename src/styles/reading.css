@@ -105,3 +105,14 @@
 .aide-page .aide-services h3, .aide-page .aide-services p { margin: 0; }
 .aide-page .aide-service-list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; padding: 0; list-style: none; }
 .aide-page .aide-service-list li { padding: 0.4rem 1rem; border: 2px solid var(--color-brown); border-radius: 999px; font-size: 1rem; font-weight: 700; }
+
+/* Page « Crédits » : le bloc AKATech Studio met son logo en grand à droite du texte (sur téléphone : sous le texte, centré). Le logo est un fichier
+   sans arrière-plan : aucun fond, aucune carte, aucune ombre, il est posé directement sur le beige de la page. */
+.credits-team { display: grid; gap: var(--space-4) clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+.reading-page .credits-team-text > h2 { margin-top: 0; }
+.credits-team-text > :last-child { margin-bottom: 0; }
+.credits-team-logo { display: block; width: clamp(11rem, 58vw, 15rem); height: auto; aspect-ratio: 1; justify-self: center; object-fit: contain; user-select: none; }
+@media (min-width: 700px) {
+  .credits-team { grid-template-columns: minmax(0, 1fr) auto; }
+  .credits-team-logo { width: clamp(15rem, 30vw, 24rem); justify-self: end; }
+}

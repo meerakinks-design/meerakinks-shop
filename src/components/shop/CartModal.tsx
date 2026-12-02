@@ -1,6 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
+import { ZONE_SHORT_LABELS, deliveryFeeFor } from '@/content/livraison';
+import type { ZoneTypeValue } from '@/lib/constants/order';
 import { cld } from '@/lib/cloudinary-static';
 import { PUBLIC_ROUTES, MODAL_HASHES, productPath } from '@/lib/constants/routes';
 import { CHECKOUT_ENABLED } from '@/lib/constants/features';
@@ -40,6 +43,8 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
   const { cart, quote, quoteIsCurrent, quoteStatus, setQuantity, remove, retryQuote } = useCart();
   const { close } = useModal(MODAL_HASHES.cart);
   const isEmpty = cart.lines.length === 0;
+  // Zone choisie dans l'accordéon : les frais (fixes) du pied de panier la suivent.
+  const [zone, setZone] = useState<ZoneTypeValue>('ABIDJAN');
 
   return (
     <CurtainModal hash={MODAL_HASHES.cart} title="Votre panier" logoSrc={cld('/brand/logo-meera-kinks.png', { width: 400 })} logoLabel={storeName} closeLabel="Fermer le panier" className="modal-cart">
@@ -117,7 +122,7 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
               })}
             </ul>
             {/* Accordéon de la FAQ : livraison / expédition selon la destination choisie, et « En savoir plus » vers la page Aide. */}
-            <DeliveryInfo depositAmount={depositAmount} onNavigate={close} />
+            <DeliveryInfo depositAmount={depositAmount} onNavigate={close} zone={zone} onZoneChange={setZone} />
             <p className="cart-continue" data-rise="">
               <Link className="link-button" href={PUBLIC_ROUTES.shop} onClick={close}>
                 Continuer mes achats
@@ -128,8 +133,8 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
           <div className="cart-footer">
             <div className="cart-summary" aria-live="polite">
               <p className="cart-row">
-                <span>Frais de livraison</span>
-                <span>À confirmer</span>
+                <span>Frais de livraison ({ZONE_SHORT_LABELS[zone]})</span>
+                <span><Price amount={deliveryFeeFor(zone)} /></span>
               </p>
               <p className="cart-row cart-subtotal">
                 <span>Sous-total</span>

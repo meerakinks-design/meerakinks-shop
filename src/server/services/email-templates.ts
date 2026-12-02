@@ -353,3 +353,76 @@ export function buildNewVisitorEmail(input: NewVisitorEmailInput): EmailContent 
     text,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Message du formulaire de contact — même habillage que les emails de commande (bandeau, cartes, boutons, pied)
+// ---------------------------------------------------------------------------
+
+export interface ContactMessageEmailInput {
+  storeName: string;
+  /** Sujet choisi par le client, en clair (« Ma commande »). */
+  topic: string;
+  name: string;
+  /** Canal de réponse voulu. */
+  replyChannel: 'WHATSAPP' | 'EMAIL';
+  /** Numéro déjà mis en forme (+225 07 00 00 00 00), sinon null. */
+  phoneDisplay: string | null;
+  /** Lien wa.me vers ce numéro, sinon null. */
+  whatsappUrl: string | null;
+  email: string | null;
+  orderReference: string | null;
+  message: string;
+}
+
+/** Tout ce que le client a saisi est ÉCHAPPÉ (jamais de HTML brut dans la boîte de la vendeuse). Le sujet tient sur une ligne. */
+export function buildContactMessageEmail(input: ContactMessageEmailInput): EmailContent {
+  const preferred = input.replyChannel === 'WHATSAPP' ? 'WhatsApp' : 'E-mail';
+  const reply = input.replyChannel === 'WHATSAPP' && input.phoneDisplay ? `WhatsApp : ${input.phoneDisplay}` : `E-mail : ${input.email ?? ''}`;
+  const clientLines = [
+    `<strong style="font-size:17px">${escapeHtml(input.name)}</strong>`,
+    input.phoneDisplay ? escapeHtml(input.phoneDisplay) : '',
+    input.email ? escapeHtml(input.email) : '',
+  ].filter(Boolean);
+  const buttons = [
+    input.whatsappUrl ? button('Écrire sur WhatsApp', input.whatsappUrl) : '',
+    input.email ? button('Répondre par e-mail', `mailto:${input.email}`) : '',
+  ].join('');
+
+  const body = [
+    card('Client', `${paragraph(clientLines.join('<br>'))}${buttons}`),
+    card(null, keyValueRows([
+      ['Sujet', input.topic],
+      ['Répondre par', preferred],
+      ...(input.orderReference ? ([['Commande', input.orderReference]] as [string, string][]) : []),
+    ])),
+    card('Message', paragraph(escapeHtml(input.message).replace(/\r?\n/g, '<br>'))),
+    intro(muted('Répondez directement à ce courriel si le client a donné son adresse e-mail, ou écrivez-lui sur WhatsApp.')),
+  ].join('');
+
+  const text = [
+    `${input.storeName} — nouveau message du formulaire de contact`,
+    '',
+    `Sujet : ${input.topic}`,
+    `Nom : ${input.name}`,
+    `Réponse souhaitée : ${reply}`,
+    input.email && input.replyChannel === 'WHATSAPP' ? `E-mail : ${input.email}` : '',
+    input.orderReference ? `Commande : ${input.orderReference}` : '',
+    '',
+    input.message,
+  ]
+    .filter((line, index, all) => line !== '' || (index > 0 && all[index - 1] !== ''))
+    .join('\n');
+
+  return {
+    subject: toSubject(`Nouveau message : ${input.topic} — ${input.name}`),
+    html: layout({
+      title: 'Nouveau message de contact',
+      preheader: `${input.name} · ${input.topic}${input.orderReference ? ` · ${input.orderReference}` : ''}`,
+      heading: 'Nouveau message de contact',
+      ...(input.orderReference ? { badgeHtml: referencePill(input.orderReference) } : {}),
+      body,
+      storeName: input.storeName,
+    }),
+    text,
+  };
+}

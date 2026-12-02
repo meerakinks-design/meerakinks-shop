@@ -1,7 +1,7 @@
 import { type ZoneTypeValue } from '@/lib/constants/order';
 import { computeTotal, computeUpfrontAmount } from '@/lib/shop/order-amounts';
 import { DEFAULT_DIAL_CODE } from '@/lib/shop/phone';
-import type { PublicZone } from '@/lib/shop/zones';
+import { deliveryFeeFor } from '@/content/livraison';
 import type { OrderPayload } from '@/lib/validation/order.schema';
 
 // Logique pure du formulaire de commande (modal) : valeurs, charge utile, erreurs, estimation des montants.
@@ -156,14 +156,16 @@ export interface CheckoutAmounts {
   upfrontAmount: number | null;
 }
 
-/** Estimation affichée avant l'envoi : le serveur recalcule tout, ce total n'est qu'indicatif (D-10). */
+/**
+ * Montants affichés avant l'envoi. Les frais sont FIXES selon la zone choisie (content/livraison.ts) : le total et le montant à régler
+ * se mettent donc à jour dès que le client change de zone. Le serveur recalcule tout de son côté (D-10).
+ */
 export function estimateCheckoutAmounts(input: {
   subtotal: number;
   zoneType: ZoneTypeValue;
-  zone: PublicZone | null;
   depositAmount: number;
 }): CheckoutAmounts {
-  const deliveryFee = input.zone?.fee ?? null;
+  const deliveryFee = deliveryFeeFor(input.zoneType);
   const total = computeTotal(input.subtotal, deliveryFee);
   return {
     deliveryFee,

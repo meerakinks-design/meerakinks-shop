@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { deliveryFeeFor } from '@/content/livraison';
 import { HOME_COUNTRY, ORDER_REFERENCE_PATTERN } from '@/lib/constants/order';
 import { STORE_SETTINGS_ID } from '@/lib/constants/store';
 import { computeUpfrontAmount, initialPaymentStatus } from '@/lib/shop/order-amounts';
@@ -95,7 +96,6 @@ function toOrderCreated(row: OrderRow, settings: Pick<SettingsRow, 'storeName' |
   const deliveryDelay = effectiveDelay(row.zoneType, row.deliveryZone?.deliveryMinHours, row.deliveryZone?.deliveryMaxHours);
   const message = buildOrderMessage({
     ...recap,
-    deliveryDelay,
     storeName: settings.storeName,
     customerName: row.customer.fullName,
     phone: formatPhoneDisplay(row.customer.phone),
@@ -185,7 +185,8 @@ interface Destination {
   zoneId: string | null;
   country: string;
   city: string;
-  fee: number | null;
+  /** Frais fixes de la zone (content/livraison.ts) : jamais saisis, jamais envoyés par le navigateur. */
+  fee: number;
   /** Délai indicatif annoncé (celui de la zone, sinon celui de son type) : figé dans le reçu. */
   delay: DelayRange;
 }
@@ -359,20 +360,21 @@ function invalidDestination(field: 'deliveryZoneId' | 'placeName', message: stri
 
 /**
  * Zone, ville ou pays et frais (RM-03, §6.2). Si des zones desservies existent pour ce type, la destination DOIT en
- * faire partie ; sinon le client la saisit et les frais restent « à confirmer » : aucune zone ni aucun tarif inventé
- * (RM-42). Les frais ne viennent jamais du navigateur.
+ * faire partie ; sinon le client la saisit (RM-42). Les frais sont FIXES selon le type de zone (content/livraison.ts) : ils ne
+ * viennent ni du navigateur ni d'une saisie de la vendeuse.
  */
 async function resolveDestination(tx: Prisma.TransactionClient, input: OrderInput): Promise<Destination> {
+  const fee = deliveryFeeFor(input.zoneType);
   if (input.deliveryZoneId) {
     const zone = await tx.deliveryZone.findFirst({
       where: { id: input.deliveryZoneId, type: input.zoneType, isActive: true },
-      select: { id: true, name: true, fee: true, deliveryMinHours: true, deliveryMaxHours: true },
+      select: { id: true, name: true, deliveryMinHours: true, deliveryMaxHours: true },
     });
     if (!zone) throw invalidDestination('deliveryZoneId', 'Cette destination n’est plus desservie. Choisissez-en une autre.');
     const delay = effectiveDelay(input.zoneType, zone.deliveryMinHours, zone.deliveryMaxHours);
     return input.zoneType === 'INTERNATIONAL'
-      ? { zoneId: zone.id, country: zone.name, city: input.city ?? '', fee: zone.fee, delay }
-      : { zoneId: zone.id, country: HOME_COUNTRY, city: zone.name, fee: zone.fee, delay };
+      ? { zoneId: zone.id, country: zone.name, city: input.city ?? '', fee, delay }
+      : { zoneId: zone.id, country: HOME_COUNTRY, city: zone.name, fee, delay };
   }
 
   const served = await tx.deliveryZone.count({ where: { type: input.zoneType, isActive: true } });
@@ -381,8 +383,8 @@ async function resolveDestination(tx: Prisma.TransactionClient, input: OrderInpu
   const place = input.placeName ?? '';
   const delay = effectiveDelay(input.zoneType, null, null);
   return input.zoneType === 'INTERNATIONAL'
-    ? { zoneId: null, country: place, city: input.city ?? '', fee: null, delay }
-    : { zoneId: null, country: HOME_COUNTRY, city: place, fee: null, delay };
+    ? { zoneId: null, country: place, city: input.city ?? '', fee, delay }
+    : { zoneId: null, country: HOME_COUNTRY, city: place, fee, delay };
 }
 
 function uniqueViolationTargets(error: unknown): string[] | null {

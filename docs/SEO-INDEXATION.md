@@ -30,7 +30,7 @@ Cahier §11. Cette page dit ce qui existe, ce qui a été ajouté en v0.8.1 et c
 ## À faire pour la mise en ligne (non automatisable ici)
 
 1. Renseigner `NEXT_PUBLIC_SITE_URL` (adresse définitive, `https://…`) **avant** le build de production : les adresses canoniques, le sitemap et les données structurées en dépendent. Vérifier ensuite `/sitemap.xml` et `/robots.txt` dans un navigateur.
-2. **Search Console** (seul outil Google retenu, D-22) : ajouter la propriété, choisir « Balise HTML », copier **la valeur de `content`** dans `GOOGLE_SITE_VERIFICATION`, redéployer, valider ; puis envoyer `https://<site>/sitemap.xml`.
+2. **Search Console** (seul outil Google retenu, D-22) : ajouter la propriété, choisir « Balise HTML », copier **la valeur de `content`** dans `GOOGLE_SITE_VERIFICATION`, redéployer, valider ; puis envoyer `https://<site>/sitemap.xml`. **On n'envoie que `sitemap.xml`** (dans « Sitemaps », taper `sitemap.xml`) : envoyer une page (`/aide`, `/credits`…) donne « 1 erreur ». Le domaine de `NEXT_PUBLIC_SITE_URL` doit être exactement celui de la propriété (avec ou sans `www`).
 3. Contrôler quelques fiches avec l'outil « Test des résultats enrichis » de Google (Product, FAQ, fil d'Ariane).
 4. Publier les pages légales validées : passer `PRIVACY_TEXTS_VALIDATED` à `true` (politique de confidentialité, `/cookies`) et retirer le `noindex` des autres pages légales quand leur contenu est validé par la cliente et un professionnel (cahier §14.2).
 5. Descriptions et titres : si `seoTitle` / `metaDescription` sont vides, ils sont générés ; les relire produit par produit reste un travail de rédaction (RM-42 : rien n'est inventé).

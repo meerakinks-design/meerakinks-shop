@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AIDE, deliveryZonesHelp } from '@/content/aide';
-import { DELIVERY_FEES_FROM, deliveryFeeLine } from '@/content/livraison';
+import { DELIVERY_FEES, deliveryFeeLine } from '@/content/livraison';
 import { SEO } from '@/content/seo';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 
@@ -46,14 +46,14 @@ describe('page Aide : parcours d’une commande et organisation des livraisons',
     const info = read('src/components/shop/DeliveryInfo.tsx');
     expect(info).toContain('PUBLIC_ROUTES.helpDelivery');
     expect(info).toContain('En savoir plus');
-    expect(info).toContain('<details>');
+    expect(info).toContain('<details');
   });
 
-  it('annonce les frais « à partir de » : 1 000 FCFA à Abidjan, 2 500 FCFA à l’intérieur, 6 000 FCFA à l’international', () => {
-    expect(DELIVERY_FEES_FROM).toEqual({ ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 });
-    expect(deliveryFeeLine('ABIDJAN')).toMatch(/Livraison à Abidjan : à partir de 1.000 FCFA\./);
+  it('annonce les frais FIXES : 1 000 FCFA à Abidjan, 2 500 FCFA à l’intérieur, 6 000 FCFA à l’international', () => {
+    expect(DELIVERY_FEES).toEqual({ ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 });
+    expect(deliveryFeeLine('ABIDJAN')).toMatch(/Livraison à Abidjan : 1.000 FCFA\./);
     expect(deliveryFeeLine('INTERIOR')).toMatch(/2.500 FCFA/);
-    expect(deliveryFeeLine('INTERNATIONAL')).toMatch(/Afrique et Europe\) : à partir de 6.000 FCFA/);
+    expect(deliveryFeeLine('INTERNATIONAL')).toMatch(/Afrique et Europe\) : 6.000 FCFA/);
     const [abidjan, interior, international] = deliveryZonesHelp(2000);
     expect(abidjan?.fee).toMatch(/1.000 FCFA/);
     expect(interior?.fee).toMatch(/2.500 FCFA/);

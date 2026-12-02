@@ -1,5 +1,5 @@
 import type { ZoneTypeValue } from '@/lib/constants/order';
-import { deliveryFeeFrom } from '@/content/livraison';
+import { deliveryFeeAmount } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import { DEFAULT_DELAYS, DELAY_DISCLAIMER, formatDelay, type DelaySummary } from '@/lib/shop/delivery-delay';
 
@@ -37,8 +37,7 @@ const JOURNEY_STEPS: readonly JourneyStep[] = [
       'vérifier les informations fournies',
       'confirmer la disponibilité des articles',
       'confirmer les quantités et les variantes',
-      'préciser les frais de livraison',
-      'vous communiquer le montant exact à payer',
+      'vous confirmer le montant à payer',
       'vous expliquer les modalités de paiement',
     ],
   },
@@ -98,7 +97,7 @@ export function deliveryZonesHelp(depositAmount: number, delays: DelaySummary = 
       type: 'ABIDJAN',
       title: 'Livraison à Abidjan',
       payment: `Un acompte de ${deposit} confirme votre commande ; vous réglez le solde à la réception.`,
-      fee: `Livraison ${deliveryFeeFrom('ABIDJAN')}, selon votre commune.`,
+      fee: `Livraison : ${deliveryFeeAmount('ABIDJAN')}, quelle que soit votre commune. Les frais s’ajoutent automatiquement au total.`,
       delay: delay('ABIDJAN'),
       steps: [
         'Vous passez commande.',
@@ -113,13 +112,12 @@ export function deliveryZonesHelp(depositAmount: number, delays: DelaySummary = 
       type: 'INTERIOR',
       title: 'À l’intérieur de la Côte d’Ivoire',
       payment: 'Paiement intégral avant l’expédition.',
-      fee: `Expédition ${deliveryFeeFrom('INTERIOR')}, selon la ville et la compagnie utilisée.`,
+      fee: `Expédition : ${deliveryFeeAmount('INTERIOR')}, en plus de votre commande. Les frais s’ajoutent automatiquement au total.`,
       delay: delay('INTERIOR'),
       steps: [
+        'Vous choisissez votre zone : les frais de livraison s’affichent et s’ajoutent au total.',
         'Vous passez commande.',
         'Notre équipe vérifie la disponibilité des articles.',
-        'Elle détermine les frais de livraison selon votre destination et la compagnie utilisée.',
-        'Elle vous communique le montant total.',
         'Vous réglez la totalité de la commande ainsi que les frais de livraison.',
         'Nous organisons l’expédition.',
         'Vous êtes informé(e) de l’évolution de votre colis.',
@@ -129,13 +127,12 @@ export function deliveryZonesHelp(depositAmount: number, delays: DelaySummary = 
       type: 'INTERNATIONAL',
       title: 'Livraison internationale',
       payment: 'Paiement intégral avant l’expédition.',
-      fee: `Expédition ${deliveryFeeFrom('INTERNATIONAL')} pour les pays d’Afrique et d’Europe.`,
+      fee: `Expédition : ${deliveryFeeAmount('INTERNATIONAL')} pour les pays d’Afrique et d’Europe, en plus de votre commande. Les frais s’ajoutent automatiquement au total.`,
       delay: delay('INTERNATIONAL'),
       steps: [
+        'Vous choisissez votre zone : les frais d’expédition s’affichent et s’ajoutent au total.',
         'Vous passez commande.',
         'Notre équipe vérifie la disponibilité des articles.',
-        'Elle détermine les modalités et les frais d’expédition selon son circuit de livraison.',
-        'Elle vous communique le montant total.',
         'Vous effectuez le paiement intégral.',
         'Nous organisons l’expédition par notre circuit habituel.',
         'Nous vous informons du suivi de votre colis.',

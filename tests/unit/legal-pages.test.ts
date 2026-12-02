@@ -16,15 +16,15 @@ const cgu = cguSections({ storeName: STORE });
 const notice = legalNoticeSections({ storeName: STORE });
 
 describe('CGV, CGU et mentions légales', () => {
-  it('sont publiés sans mention « provisoire », avec la date de mise à jour du 30 novembre 2026', () => {
+  it('sont publiés sans mention « provisoire », avec la date de mise à jour du 1er décembre 2026', () => {
     expect(PRIVACY_TEXTS_VALIDATED).toBe(true);
-    expect(LEGAL_LAST_UPDATED).toMatch(/^\d{1,2} \w+ \d{4}$/);
-    expect(LEGAL_LAST_UPDATED).toBe('30 novembre 2026');
+    expect(LEGAL_LAST_UPDATED).toMatch(/^\d{1,2}(er)? \p{L}+ \d{4}$/u);
+    expect(LEGAL_LAST_UPDATED).toBe('1er décembre 2026');
   });
 
-  it('reflètent le site actuel : stock, frais « à partir de », services de livraison, devise, langue, assistance, retours de clientes', () => {
+  it('reflètent le site actuel : stock, frais fixes par zone, services de livraison, devise, langue, assistance, retours de clientes', () => {
     const sale = flatten(cgv);
-    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'à partir de 1 000', 'à partir de 2 500', 'à partir de 6 000', 'Afrique et Europe', 'Licy Express', 'Yango', 'Zoliv Express', 'un livreur personnel', 'toujours en FCFA', 'prise en charge']) {
+    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'Livraison à Abidjan : 1 000 FCFA', 'Expédition à l’intérieur du pays : 2 500 FCFA', 'Expédition internationale (Afrique et Europe) : 6 000 FCFA', 'frais de livraison sont fixes', 'Afrique et Europe', 'Licy Express', 'Yango', 'Zoliv Express', 'un livreur personnel', 'toujours en FCFA', 'prise en charge']) {
       expect(sale.replace(/[\u202f\u00a0]/g, ' '), expected).toContain(expected);
     }
     expect(cgv.find((section) => section.id === 'livraison')?.link?.href).toBe('/aide#organisation-des-livraisons');

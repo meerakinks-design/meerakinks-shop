@@ -8,7 +8,7 @@ import { INTRO_SEEN_KEY, prefersReducedMotion } from '@/lib/shop/motion';
 /**
  * Loader d'entrée vers la landing (référence « vrai_loader »). Une seule fois par session, sur l'accueil :
  *  1. quatre cercles concentriques (marron, jaune-orangé, orange, beige) s'ouvrent depuis le centre ;
- *  2. les cinq soins de la gamme, chacun posé sur une tache de couleur (WebP détourés, /loader/*.webp), apparaissent, flottent, puis s'envolent ;
+ *  2. les cinq soins de la gamme, WebP détourés (/loader/*.webp), sans tache de couleur derrière, apparaissent, flottent, puis s'envolent ;
  *  3. le logo de la marque ferme la séquence ; le rideau se retire et la landing est là.
  * Le contenu de la page est dans le HTML depuis le début (référencement, accessibilité) : le loader n'est qu'un calque.
  * Aucun loader si l'utilisateur demande moins de mouvement, ni sur les autres pages, ni au retour dans la session.
@@ -120,7 +120,6 @@ export function IntroLoader({ logoSrc, storeName, productSrcs }: IntroLoaderProp
         {ITEMS.map((item, index) => (
           <div key={item.name} className="intro-item">
             <div className="intro-product" style={{ '--lift': item.lift, '--ratio': item.width / item.height } as CSSProperties}>
-              <span className={`intro-disc is-${item.tone}`} />
               <img className="intro-product-img" src={productSrcs?.[index] ?? `/loader/${item.name}.webp`} alt={item.alt} width={item.width} height={item.height} decoding="async" />
             </div>
           </div>

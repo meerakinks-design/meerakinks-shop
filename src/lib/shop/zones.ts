@@ -5,8 +5,6 @@ import { delaySentence, effectiveDelay, formatDelay, type DelayRange } from '@/l
 export interface PublicZone {
   id: string;
   name: string;
-  /** null = frais à confirmer. */
-  fee: number | null;
   /** Délai propre à la zone (heures), null = celui de son type (RM-47). */
   deliveryMinHours?: number | null;
   deliveryMaxHours?: number | null;

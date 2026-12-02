@@ -266,56 +266,6 @@ describe('voidPayment (RM-21)', () => {
   });
 });
 
-describe('setDeliveryFee (RM-03, RM-06)', () => {
-  const interior = (overrides: Record<string, unknown> = {}) => stored({ zoneType: 'INTERIOR', paymentStatus: 'TO_CONFIRM', deliveryFee: null, total: null, upfrontAmount: null, ...overrides });
-
-  it('fixe les frais : le total existe enfin, et le paiement attendu = le total hors Abidjan', async () => {
-    tx.order.findUnique.mockResolvedValue(interior());
-    const result = await service.setDeliveryFee({ orderId: 'ord_1', fee: 5000, admin: ADMIN });
-    expect(result).toEqual({ deliveryFee: 5000, total: 20000, upfrontAmount: 20000, paymentStatus: 'TO_CONFIRM' });
-    expect(tx.order.updateMany).toHaveBeenCalledWith({ where: { id: 'ord_1', updatedAt: UPDATED_AT }, data: { deliveryFee: 5000, total: 20000, upfrontAmount: 20000, paymentStatus: 'TO_CONFIRM' } });
-    expect(tx.adminAuditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: 'ORDER_FEE_SET' }) }));
-  });
-
-  it('à Abidjan, l’acompte annoncé au client ne change pas', async () => {
-    tx.order.findUnique.mockResolvedValue(stored({ deliveryFee: null, total: null }));
-    const result = await service.setDeliveryFee({ orderId: 'ord_1', fee: 1500, admin: ADMIN });
-    expect(result).toMatchObject({ total: 16500, upfrontAmount: 2000 });
-  });
-
-  it('refuse des frais qui donneraient un total inférieur à l’encaissé', async () => {
-    tx.order.findUnique.mockResolvedValue(interior({ payments: [{ kind: 'BALANCE', amount: 18000, voidedAt: null }], paymentStatus: 'PARTIALLY_PAID' }));
-    const error = await rejection(service.setDeliveryFee({ orderId: 'ord_1', fee: 1000, admin: ADMIN }));
-    expect(error.status).toBe(422);
-    expect(tx.order.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('refuse sur une commande livrée ou annulée', async () => {
-    tx.order.findUnique.mockResolvedValue(interior({ deliveryStatus: 'DELIVERED' }));
-    expect((await rejection(service.setDeliveryFee({ orderId: 'ord_1', fee: 1000, admin: ADMIN }))).status).toBe(409);
-  });
-
-  it('complète le reçu figé (« à confirmer » devient le montant fixé)', async () => {
-    tx.order.findUnique.mockResolvedValue(interior());
-    tx.receipt.findUnique.mockResolvedValue({
-      data: {
-        version: 1,
-        issuedAt: '2026-11-22T08:00:00.000Z',
-        shop: { name: 'Meëra Kinks', legalName: null, address: null, contactPhone: null, contactEmail: null },
-        customer: { fullName: 'Awa Koné', phone: '+2250700000000', email: null },
-        delivery: { zoneType: 'INTERIOR', country: 'Côte d’Ivoire', city: 'Bouaké', address: 'Quartier Commerce' },
-        lines: [{ name: 'Huile', unitPrice: 15000, quantity: 1, lineTotal: 15000 }],
-        amounts: { currency: 'XOF', subtotal: 15000, deliveryFee: null, total: null, upfrontAmount: null },
-        paymentTerms: 'Paiement intégral avant expédition.',
-      },
-    });
-    await service.setDeliveryFee({ orderId: 'ord_1', fee: 5000, admin: ADMIN });
-    expect(tx.receipt.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { data: expect.objectContaining({ amounts: { currency: 'XOF', subtotal: 15000, deliveryFee: 5000, total: 20000, upfrontAmount: 20000 } }) } }),
-    );
-  });
-});
-
 describe('setInternalNote', () => {
   it('enregistre la note, 404 si la commande n’existe pas', async () => {
     prismaMock.order.updateMany.mockResolvedValueOnce({ count: 1 });

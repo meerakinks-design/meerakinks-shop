@@ -52,7 +52,7 @@ describe('alerte à la vendeuse', () => {
     const email = seller();
     expect(email.html).toContain('href="https://wa.me/2250700000000"');
     expect(email.text).toContain('https://wa.me/2250700000000');
-    for (const step of ['vérifier les informations fournies', 'confirmer la disponibilité des produits', 'préciser les frais de livraison', 'communiquer les modalités de paiement']) {
+    for (const step of ['vérifier les informations fournies', 'confirmer la disponibilité des produits', 'communiquer les modalités de paiement']) {
       expect(email.text).toContain(step);
     }
     expect(email.text).toContain('Aucun paiement n’est enregistré à ce stade');

@@ -36,7 +36,7 @@ describe('reçu téléchargeable depuis l’admin', () => {
   it('avant confirmation : le même ticket que la cliente (paiement non reçu) ; après : « commande confirmée »', () => {
     const recap = recapFromAdminOrder(ORDER);
     const pending = buildTicketModel(recap, { shopName: 'Meëra Kinks', issuedAt: ISSUED });
-    expect(pending.stamp).toBe('PAIEMENT NON REÇU');
+    expect(pending.stamp).toBe('PAIEMENT EN ATTENTE');
     expect(pending.stampTone).toBe('pending');
     const confirmed = buildTicketModel(recap, { shopName: 'Meëra Kinks', issuedAt: ISSUED, confirmed: true });
     expect(confirmed.stamp).toBe('COMMANDE CONFIRMÉE');

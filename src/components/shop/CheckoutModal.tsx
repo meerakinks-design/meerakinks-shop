@@ -65,8 +65,7 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes }: CheckoutM
   const billableLines = useMemo(() => (quote ? quote.lines.filter((line) => line.quantity > 0) : []), [quote]);
   const hasProblems = quote ? quote.lines.some((line) => line.status !== 'ok') : false;
   const subtotal = quote?.subtotal ?? 0;
-  const selectedZone = zones[values.zoneType].find((zone) => zone.id === values.deliveryZoneId) ?? null;
-  const amounts = estimateCheckoutAmounts({ subtotal, zoneType: values.zoneType, zone: selectedZone, depositAmount });
+  const amounts = estimateCheckoutAmounts({ subtotal, zoneType: values.zoneType, depositAmount });
   const canSubmit = quoteIsCurrent && !hasProblems && subtotal > 0;
 
   function changeField(field: keyof CheckoutValues, value: string | boolean) {

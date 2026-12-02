@@ -1,7 +1,7 @@
 import { ABOUT, BRAND_FACTS } from '@/content/about';
 import { BUNDLES, COMMON, GAMMES, PRODUCTS, type CatalogueBundle, type CatalogueProduct, type GammeKey } from '@/content/catalogue';
 import { AIDE } from '@/content/aide';
-import { DELIVERY_FEE_LABELS, DELIVERY_FEES_FROM_NOTE, ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, deliveryFeeFrom, paymentAbidjan } from '@/content/livraison';
+import { DELIVERY_FEE_LABELS, DELIVERY_FEES_NOTE, ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, deliveryFeeAmount, paymentAbidjan } from '@/content/livraison';
 import { STOCK_LABELS } from '@/lib/shop/stock';
 import { AKATECH_NAME, AKATECH_URL } from '@/lib/constants/credits';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
@@ -76,7 +76,7 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
   const contactLines = contacts.filter((contact) => !isSocial(contact)).map(contactLine);
   if (!contacts.some((contact) => /^mailto:/i.test(contact.href))) contactLines.push(`- **E-mail** : ${COMMON.contactEmail}`);
   const deliveryServices = AIDE.delivery.services.items.map((item) => (item.startsWith('Un ') ? lowerFirst(item) : item)).join(', ');
-  const feeLine = (zone: 'ABIDJAN' | 'INTERIOR' | 'INTERNATIONAL') => `${DELIVERY_FEE_LABELS[zone]} : ${deliveryFeeFrom(zone).replace(/[\u202f\u00a0]/g, ' ')}`;
+  const feeLine = (zone: 'ABIDJAN' | 'INTERIOR' | 'INTERNATIONAL') => `${DELIVERY_FEE_LABELS[zone]} : ${deliveryFeeAmount(zone).replace(/[\u202f\u00a0]/g, ' ')}`;
   const colorsSummary = COLOR_ORDER.map((key) => `${GAMMES[key].label.toLowerCase()} = ${GAMMES[key].need}`).join(', ');
   const duos = BUNDLES.filter((bundle) => bundle.type === 'duo');
   const range = BUNDLES.filter((bundle) => bundle.type === 'gamme');
@@ -120,7 +120,7 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     `- **Confirmation** : ${ORDER_NOTICE_CONFIRMATION_INTRO.replace(/\s*:$/, '')} ${ORDER_NOTICE_CONFIRMATION_STEPS.join(', ')}.`,
     `- **Paiement à Abidjan** : ${paymentAbidjan(depositAmount).replace(/^À Abidjan : /, '')}`,
     `- **Paiement hors d’Abidjan et à l’international** : ${ORDER_NOTICE_OUTSIDE.replace(/^Pour les commandes provenant de l’intérieur du pays ou de l’étranger : /, '')}`,
-    `- **Frais de livraison** : repères « à partir de » — ${feeLine('ABIDJAN')} ; ${feeLine('INTERIOR')} ; ${feeLine('INTERNATIONAL')}. ${DELIVERY_FEES_FROM_NOTE} Ces frais ne sont pas ajoutés au total du panier, qui reste « À confirmer » jusqu’à la confirmation par l’équipe.`,
+    `- **Frais de livraison** : fixes selon la zone — ${feeLine('ABIDJAN')} ; ${feeLine('INTERIOR')} ; ${feeLine('INTERNATIONAL')}. ${DELIVERY_FEES_NOTE}`,
     `- **Qui livre** : selon la destination, ${deliveryServices} (voir [Aide](${link(PUBLIC_ROUTES.helpDelivery)})).`,
     `- **Délais** : indicatifs, jamais garantis ; ils sont précisés par l’équipe (voir la [FAQ](${link(FAQ_ANCHOR)})).`,
     `- **Disponibilité** : l’état de chaque soin est affiché sur la fiche produit, sans quantité : « ${STOCK_LABELS.high} », « ${STOCK_LABELS.low} » (moins de 5 en rayon) ou « ${STOCK_LABELS.out} » (ajout au panier impossible). L’équipe met cet état à jour elle-même. Un duo ou la gamme complète est disponible tant que chacun de ses soins l’est. Le stock est réservé à l’enregistrement de la commande et remis en rayon si elle est annulée.`,

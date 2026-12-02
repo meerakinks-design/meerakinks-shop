@@ -52,15 +52,10 @@ html.is-intro { overflow: hidden; }
 .intro-revealer-3 { background: var(--color-terracotta); }
 .intro-revealer-4 { background: var(--color-beige); }
 .intro-items { position: absolute; inset: 0; pointer-events: none; }
-/* Un objet = une tache de couleur (disque) + un flacon WebP détouré qui la dépasse en hauteur. */
-.intro-item { position: absolute; top: 50%; left: 50%; width: clamp(5.25rem, 21vw, 9.5rem); aspect-ratio: 1; will-change: transform; }
+/* Un objet = un flacon WebP détouré, SANS tache de couleur derrière (1er déc. 2026), et nettement plus grand qu'avant. */
+.intro-item { position: absolute; top: 50%; left: 50%; width: clamp(8.5rem, 36vw, 16rem); aspect-ratio: 1; will-change: transform; }
 .intro-product { position: relative; width: 100%; height: 100%; }
-.intro-disc { position: absolute; inset: 6% 0 auto 0; width: 100%; aspect-ratio: 1; border-radius: 50%; }
-.intro-disc.is-orange { background: var(--color-orange); }
-.intro-disc.is-gold { background: var(--color-gold-orange); }
-.intro-disc.is-peach { background: var(--color-peach); }
-.intro-disc.is-terracotta { background: var(--color-terracotta); }
-/* Le flacon est centré sur la tache ; sa hauteur = largeur de l'objet × --lift, sa largeur suit le ratio du fichier. */
+/* Le flacon est centré sur l'objet ; sa hauteur = largeur de l'objet × --lift, sa largeur suit le ratio du fichier. */
 .intro-product-img { position: absolute; left: 50%; top: 50%; height: calc(100% * var(--lift, 1.5)); width: auto; max-width: 125%; aspect-ratio: var(--ratio); transform: translate(-50%, -50%); object-fit: contain; filter: drop-shadow(0 0.6rem 0.8rem rgb(74 34 16 / 0.28)); }
 .intro-logo { position: absolute; top: 50%; left: 50%; width: clamp(9.5rem, 40vw, 16rem); will-change: transform, opacity; }
 .intro-logo img { display: block; width: 100%; height: auto; }
@@ -285,12 +280,16 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 .footer-game { padding-block: var(--space-4) var(--space-8); }
 
 /* Partie 3 : emplacement d'arrivée du logo, puis copyright et crédit */
-.footer-bottom { position: relative; }
-/* Le logo : le nom de la marque dans la police du logo, en beige. Il est rendu ici (arrivée) ; avec JavaScript il en sort pour partir de sa place d'origine
-   (data-travel) et suit le défilement (src/components/shop/FooterMark.tsx). Il ne bloque jamais un clic : le jeu et les liens restent utilisables dessous. */
-.footer-mark { --mark-size: clamp(3rem, 15vw, 13rem); display: block; width: max-content; margin: 0 auto; color: var(--color-beige); font-family: var(--font-logo); font-size: var(--mark-size); font-weight: 400; font-synthesis: none; letter-spacing: 0; line-height: 1.02; white-space: nowrap; user-select: none; pointer-events: none; }
-.site-footer[data-travel='on'] .footer-mark { position: absolute; left: 0; top: 0; z-index: 3; margin: 0; transform-origin: 0 0; will-change: transform; }
-.footer-credit-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1.5rem; padding-block: var(--space-3) var(--space-6); border-top: 1px solid rgb(255 255 255 / 0.18); font-size: 0.875rem; }
+/* Pas de `position` sur .footer-bottom : le logo qui voyage est positionné par rapport au PIED DE PAGE (c'est lui, son bloc contenant). Avec
+   `position: relative` ici, ses coordonnées partaient du haut de cette partie et le logo sortait du pied de page : il était coupé, donc invisible. */
+/* Le logo : le logo beige de la marque (image), posé directement sur le fond marron. Il est rendu ici (arrivée) ; avec JavaScript il en sort pour partir
+   de sa place d'origine (data-travel) et suit le défilement (src/components/shop/FooterMark.tsx), À L'ARRIÈRE-PLAN : z-index 0, sous le haut du pied de page
+   et le jeu (z-index 1) et sous le crédit (positionné, plus loin dans la page). Il ne bloque jamais un clic : le jeu et les liens restent utilisables dessous. */
+.footer-top, .footer-game { position: relative; z-index: 1; }
+.footer-mark { --mark-width: clamp(14rem, 80vw, 40rem); display: block; width: var(--mark-width); aspect-ratio: 1600 / 624; margin: 0 auto; user-select: none; pointer-events: none; }
+.footer-mark img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.site-footer[data-travel='on'] .footer-mark { position: absolute; left: 0; top: 0; z-index: 0; margin: 0; transform-origin: 0 0; will-change: transform, opacity; }
+.footer-credit-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1.5rem; padding-block: var(--space-3) var(--space-6); border-top: 1px solid rgb(255 255 255 / 0.18); font-size: 0.875rem; }
 .footer-credit-row p { margin: 0; }
 
 /* Crédit : « AKATech Studio » révèle son logo près du pointeur (souris, doigt) ou au-dessus du lien (clavier). */

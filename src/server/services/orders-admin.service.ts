@@ -8,12 +8,11 @@
 import type { Prisma } from '@prisma/client';
 import { ADMIN_PAGE_SIZE } from '@/lib/constants/admin-orders';
 import { canTransitionDelivery, DELIVERY_STATUS_LABELS, type DeliveryStatusValue, type PaymentStatusValue } from '@/lib/constants/order-status';
-import type { OrderListQuery, DeliveryFeeInput, PaymentInput } from '@/lib/validation/order-admin.schema';
+import type { OrderListQuery, PaymentInput } from '@/lib/validation/order-admin.schema';
 import { formatFcfa } from '@/lib/money';
 import { PAYMENT_KIND_LABELS } from '@/lib/constants/payment';
 import { periodStart } from '@/lib/analytics/aggregate';
 import { DASHBOARD_SERIES_DAYS, collectedPerDay, lastDayKeys, monthCumulative, countPerDay, type SeriesPoint } from '@/lib/admin-series';
-import { computeTotal } from '@/lib/shop/order-amounts';
 import { bundleComponentSlugs, expandStockClaims } from '@/lib/shop/stock';
 import { loadComponents, refreshStockPagesById } from '@/server/services/stock.service';
 import { checkNewPayment, collectedSince, derivePaymentStatus, groupOrdersByTodo, planStockRestoration, refundDue, type OrderTodo } from '@/lib/shop/order-admin';
@@ -22,7 +21,6 @@ import { prisma } from '@/server/db';
 import { HttpError } from '@/server/http';
 import { auditEntry, recordAudit } from '@/server/services/audit.service';
 import { requeueEmail, sendOrderEmailsNow } from '@/server/services/notifications.service';
-import { parseReceiptData } from '@/server/services/receipt.service';
 
 type Tx = Prisma.TransactionClient;
 export interface AdminActor {
@@ -197,46 +195,8 @@ export async function voidPayment(input: { orderId: string; paymentId: string; r
 }
 
 // ---------------------------------------------------------------------------
-// Frais de livraison (RM-03, RM-06) et note interne
+// Note interne. Les frais de livraison ne se saisissent plus : ils sont FIXES selon la zone (content/livraison.ts) et calculés à la commande.
 // ---------------------------------------------------------------------------
-
-export interface FeeResult {
-  deliveryFee: number;
-  total: number;
-  upfrontAmount: number | null;
-  paymentStatus: PaymentStatusValue;
-}
-
-/** Fixe les frais : le total n'existe qu'à ce moment (jamais inventé). Le reçu, figé avec « à confirmer », est complété. */
-export async function setDeliveryFee(input: { orderId: string; fee: DeliveryFeeInput['fee']; admin: AdminActor }): Promise<FeeResult> {
-  return prisma.$transaction(async (tx) => {
-    const order = await loadForUpdate(tx, input.orderId);
-    if (order.deliveryStatus === 'DELIVERED' || order.deliveryStatus === 'CANCELLED') throw new HttpError(409, 'CONFLICT', 'Les frais d’une commande livrée ou annulée ne changent plus.');
-
-    const total = computeTotal(order.subtotal, input.fee);
-    if (total === null) throw new HttpError(422, 'VALIDATION_ERROR', 'Les frais sont invalides.', { fields: { fee: ['Renseigne les frais.'] } });
-    const paid = netPaid(order.payments);
-    if (paid > total) throw new HttpError(422, 'VALIDATION_ERROR', 'Ces frais donnent un total inférieur à ce qui est déjà encaissé.', { fields: { fee: [`Déjà encaissé : ${paid} FCFA, supérieur au total ${total} FCFA.`] } });
-
-    // Abidjan : l'acompte annoncé au client ne change pas (sauf s'il dépasse le total). Ailleurs : paiement intégral = total.
-    const upfrontAmount = order.zoneType === 'ABIDJAN' ? (order.upfrontAmount === null ? null : Math.min(order.upfrontAmount, total)) : total;
-    const nextPayment = derivePaymentStatus({ deliveryStatus: order.deliveryStatus, zoneType: order.zoneType, total, upfrontAmount, payments: order.payments });
-    await updateOrderGuarded(tx, order, { deliveryFee: input.fee, total, upfrontAmount, paymentStatus: nextPayment });
-
-    const receipt = await tx.receipt.findUnique({ where: { orderId: order.id }, select: { data: true } });
-    if (receipt) {
-      try {
-        const data = parseReceiptData(receipt.data);
-        await tx.receipt.update({ where: { orderId: order.id }, data: { data: { ...data, amounts: { ...data.amounts, deliveryFee: input.fee, total, upfrontAmount } } }, select: { id: true } });
-      } catch {
-        // Reçu illisible : le service ne le réécrit pas ; il restera signalé à la génération du PDF.
-      }
-    }
-    await paymentHistory(tx, order.id, order.paymentStatus, nextPayment, input.admin.id, 'Frais de livraison fixés');
-    await auditEntry({ action: 'ORDER_FEE_SET', adminUserId: input.admin.id, details: { reference: order.reference, fee: input.fee, total } }, tx);
-    return { deliveryFee: input.fee, total, upfrontAmount, paymentStatus: nextPayment };
-  }, TX_OPTIONS);
-}
 
 export async function setInternalNote(input: { orderId: string; note: string | null }): Promise<void> {
   const result = await prisma.order.updateMany({ where: { id: input.orderId }, data: { internalNote: input.note } });

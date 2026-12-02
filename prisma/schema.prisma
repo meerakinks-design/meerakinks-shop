@@ -348,7 +348,7 @@ model DeliveryZone {
   id       String   @id @default(cuid())
   name     String
   type     ZoneType
-  fee      Int? // FCFA ; null = « frais à confirmer » par la vendeuse
+  fee      Int? // ANCIEN, plus lu ni écrit depuis le 1er déc. 2026 : les frais sont fixes par type de zone (src/content/livraison.ts)
   deliveryMinHours Int?
   deliveryMaxHours Int?
   isActive Boolean  @default(true)

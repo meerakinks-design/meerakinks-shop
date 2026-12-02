@@ -1,5 +1,3 @@
-import { paymentTerms } from '@/content/livraison';
-import { delaySentence, type DelayRange } from '@/lib/shop/delivery-delay';
 import { formatFcfa } from '@/lib/money';
 import type { OrderRecap } from '@/lib/shop/order-types';
 
@@ -12,33 +10,52 @@ export interface OrderMessageInput extends OrderRecap {
   note: string | null;
   /** Acompte annoncé pour une commande à Abidjan (celui de CETTE commande). */
   depositAmount: number;
-  /** Délai indicatif annoncé au client pour cette destination (RM-47). */
-  deliveryDelay?: DelayRange;
 }
 
 /**
- * Message WhatsApp prérempli (RM-12, §6.4). Fonction pure : le texte est construit à partir de la commande
+ * Message WhatsApp prérempli (RM-12, §6.4), au format demandé par la cliente (1er décembre 2026) : titres en gras WhatsApp (*…*),
+ * puces « - », montants par ligne, récapitulatif et paiement. Fonction pure : le texte est construit à partir de la commande
  * ENREGISTRÉE, jamais du navigateur. Il ne contient jamais le numéro Wave (RM-08).
  */
 export function buildOrderMessage(input: OrderMessageInput): string {
+  const money = (amount: number | null) => (amount === null ? 'à confirmer' : formatFcfa(amount));
+  const oneLine = (value: string) => value.replace(/\s*\n\s*/g, ', ');
+  const upfront = input.upfrontAmount;
+  const balance = input.total !== null && upfront !== null ? input.total - upfront : null;
+  const payment =
+    input.zoneType === 'ABIDJAN'
+      ? [`- Acompte à verser pour confirmer : ${money(upfront ?? input.depositAmount)}`, `- Solde à régler à la livraison : ${money(balance)}`]
+      : [`- Paiement intégral à régler avant l’expédition : ${money(upfront ?? input.total)}`];
   const lines: string[] = [
-    `Bonjour, je viens de passer la commande ${input.reference} sur ${input.storeName}.`,
+    `Bonjour l’équipe ${input.storeName},`,
     '',
-    `Client : ${input.customerName}`,
-    `Téléphone : ${input.phone}`,
-    `Livraison : ${input.placeLabel}`,
-    `Adresse : ${input.address.replace(/\s*\n\s*/g, ', ')}`,
+    `Je viens de passer ma commande ${input.reference}.`,
     '',
-    'Articles :',
-    ...input.lines.map((line) => `- ${line.name} — ${line.quantity} × ${formatFcfa(line.unitPrice)} = ${formatFcfa(line.lineTotal)}`),
+    '*INFORMATIONS CLIENT*',
     '',
-    `Sous-total : ${formatFcfa(input.subtotal)}`,
-    `Frais de livraison : ${input.deliveryFee === null ? 'à confirmer' : formatFcfa(input.deliveryFee)}`,
-    `Total : ${input.total === null ? 'à confirmer (sous-total + frais de livraison)' : formatFcfa(input.total)}`,
-    ...(input.deliveryDelay ? [delaySentence(input.deliveryDelay)] : []),
+    `- Nom : ${input.customerName}`,
+    `- Téléphone : ${input.phone}`,
+    `- Destination : ${input.placeLabel}`,
+    `- Adresse : ${oneLine(input.address)}`,
+    ...(input.note ? [`- Note : ${oneLine(input.note)}`] : []),
     '',
-    `Paiement : ${paymentTerms(input.zoneType, input.depositAmount)}`,
+    '*MA COMMANDE*',
+    '',
+    ...input.lines.map((line) => `- ${line.name}${line.quantity > 1 ? ` (× ${line.quantity})` : ''} : ${formatFcfa(line.lineTotal)}`),
+    '',
+    '*RÉCAPITULATIF*',
+    '',
+    `- Sous-total : ${formatFcfa(input.subtotal)}`,
+    `- Livraison : ${money(input.deliveryFee)}`,
+    `- Total : ${money(input.total)}`,
+    '',
+    '*PAIEMENT*',
+    '',
+    ...payment,
+    '',
+    'Je souhaite recevoir les modalités de paiement ainsi que les informations concernant la livraison.',
+    '',
+    'Merci !',
   ];
-  if (input.note) lines.push('', `Note : ${input.note.replace(/\s*\n\s*/g, ' ')}`);
   return lines.join('\n');
 }
