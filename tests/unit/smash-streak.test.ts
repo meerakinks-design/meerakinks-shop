@@ -127,7 +127,7 @@ describe('variété : pas de doublons de pots', () => {
         for (let back = 1; back <= window; back += 1) expect(products[index - back]?.kind, `lancer ${index}`).not.toBe(current.kind);
         if (index > 0) expect(products[index - 1]?.paletteIndex, `couleur du lancer ${index}`).not.toBe(current.paletteIndex);
       });
-      // Les six modèles servent tous.
+      // Les neuf modèles servent tous.
       expect(new Set(products.map((current) => current.kind))).toEqual(new Set(POT_KINDS));
     }
   });

@@ -12,8 +12,10 @@ export type Ctx = CanvasRenderingContext2D;
 /** Boîte de dessin : 100 × 120 unités, centrée sur (0, 0). Les pots y tiennent tous. */
 export const DESIGN = { width: 100, height: 120, visualHeight: 108 } as const;
 
-/** Verre pour le pot de crème, le flacon « élixir » (compte-gouttes) et le bocal piège, plastique pour le flacon de brume, le tube, le spray et la pompe. */
-export const POT_MATERIAL: Record<PotKind, 'glass' | 'plastic'> = { jar: 'glass', dropper: 'glass', bottle: 'plastic', tube: 'plastic', spray: 'plastic', pump: 'plastic', trap: 'glass' };
+/** Verre pour les pots de crème (Fluffy Kinks, Velvet), le flacon « élixir » (compte-gouttes) et le bocal piège, plastique pour le flacon de brume, SLIK, le tube, le spray et la pompe. */
+export const POT_MATERIAL: Record<PotKind, 'glass' | 'plastic'> = {
+  jar: 'glass', dropper: 'glass', bottle: 'plastic', tube: 'plastic', spray: 'plastic', pump: 'plastic', velvet: 'glass', fluffy: 'glass', slik: 'plastic', trap: 'glass',
+};
 
 const TAU = Math.PI * 2;
 type Stops = ReadonlyArray<readonly [number, string]>;
@@ -741,13 +743,17 @@ function drawTrap(ctx: Ctx, makeCanvas?: (width: number, height: number) => HTML
 export function drawPotShape(ctx: Ctx, kind: PotKind, palette: PotPalette, paletteIndex: number, makeCanvas?: (width: number, height: number) => HTMLCanvasElement | OffscreenCanvas): void {
   ctx.save();
   switch (kind) {
+    // Repli sans 3D : les pots Velvet et Fluffy Kinks (120 g) reprennent le dessin du pot de crème, SLIK celui du flacon.
     case 'jar':
+    case 'velvet':
+    case 'fluffy':
       drawJar(ctx, palette, paletteIndex);
       break;
     case 'dropper':
       drawDropper(ctx, palette, paletteIndex);
       break;
     case 'bottle':
+    case 'slik':
       drawBottle(ctx, palette, paletteIndex);
       break;
     case 'tube':

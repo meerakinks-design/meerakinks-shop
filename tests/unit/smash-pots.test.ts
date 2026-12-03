@@ -42,16 +42,16 @@ describe('dessin des pots', () => {
     });
   }
 
-  it('six contenants à trancher : pot de crème, flacon élixir (compte-gouttes), flacon de brume, tube, spray et flacon à pompe', () => {
-    expect([...POT_KINDS].sort()).toEqual(['bottle', 'dropper', 'jar', 'pump', 'spray', 'tube']);
+  it('neuf contenants à trancher : pot de crème, flacon élixir (compte-gouttes), flacon de brume, tube, spray, flacon à pompe, pot Velvet, pot Fluffy Kinks 120 g et flacon SLIK', () => {
+    expect([...POT_KINDS].sort()).toEqual(['bottle', 'dropper', 'fluffy', 'jar', 'pump', 'slik', 'spray', 'tube', 'velvet']);
   });
 
   it('verre ou plastique : un matériau pour chaque contenant', () => {
-    expect(POT_MATERIAL).toEqual({ jar: 'glass', dropper: 'glass', bottle: 'plastic', tube: 'plastic', spray: 'plastic', pump: 'plastic', trap: 'glass' });
+    expect(POT_MATERIAL).toEqual({ jar: 'glass', dropper: 'glass', bottle: 'plastic', tube: 'plastic', spray: 'plastic', pump: 'plastic', velvet: 'glass', fluffy: 'glass', slik: 'plastic', trap: 'glass' });
   });
 
   it('le bocal piège se dessine lui aussi, avec ses bêtes (neuf images de corps pré-dessinées) ou sans fabrique de canvas', () => {
-    expect([...ALL_KINDS].sort()).toEqual(['bottle', 'dropper', 'jar', 'pump', 'spray', 'trap', 'tube']);
+    expect([...ALL_KINDS].sort()).toEqual(['bottle', 'dropper', 'fluffy', 'jar', 'pump', 'slik', 'spray', 'trap', 'tube', 'velvet']);
     const bare = recorder();
     drawPotShape(bare.ctx, 'trap', TRAP_GLASS, TRAP_PALETTE_INDEX);
     expect(bare.calls.save).toBe(bare.calls.restore);

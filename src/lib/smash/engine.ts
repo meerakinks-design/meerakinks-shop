@@ -107,9 +107,10 @@ export const POT_SIZES = Object.keys(SMASH.sizes) as PotSize[];
 
 /**
  * Les contenants cosmétiques lancés : pot de crème (Fluffy Kinks), flacon « élixir » (Elixir Wunter), flacon de brume (Brume),
- * puis tube souple, spray et flacon à pompe. Aucune marque : ce sont des contenants génériques de soin.
+ * puis tube souple, spray et flacon à pompe, enfin trois produits ajoutés le 3 décembre 2026 : le pot de Velvet (250 ml), le pot
+ * de Fluffy Kinks (120 g, nouveau modèle) et le flacon de SLIK (250 ml). Les six premiers sont des contenants génériques de soin.
  */
-export const POT_KINDS = ['jar', 'dropper', 'bottle', 'tube', 'spray', 'pump'] as const;
+export const POT_KINDS = ['jar', 'dropper', 'bottle', 'tube', 'spray', 'pump', 'velvet', 'fluffy', 'slik'] as const;
 /** Le pot piège : un bocal sombre rempli de bêtes (punaises, poux, cafards), mauvaises pour les cheveux. Il n'est JAMAIS un produit. */
 export const TRAP_KIND = 'trap' as const;
 export type PotKind = (typeof POT_KINDS)[number] | typeof TRAP_KIND;

@@ -1,3 +1,35 @@
+# Rapport des modifications : 3 décembre 2026 (pots 3D du mini-jeu : Velvet, Fluffy Kinks 120 g, SLIK)
+
+Base : `boutique-6.zip` (dernière version du projet reçue le 3 décembre 2026, qui contient déjà le lot boutique-21 et la mise à jour du 2 décembre). Aucune migration Prisma, aucune dépendance ajoutée. Livré en archive de fichiers modifiés : rien à supprimer.
+
+## Ce qui est fait
+- **Trois pots de plus dans le mini-jeu** (neuf contenants au lieu de six), chacun en deux fichiers (entier + coupé en deux avec le disque de crème), allégés avec `tools/optimize-product-glb.py` :
+  - `velvet` : pot de Velvet (250 ml), 2 400 triangles, 215 Ko (source : 18 493 triangles, 11 Mo).
+  - `fluffy` : pot de Fluffy Kinks 120 g (nouveau modèle), 1 680 triangles, 185 Ko (source : 18 164 triangles, 2,8 Mo).
+  - `slik` : flacon de SLIK (250 ml), 3 786 triangles, 277 Ko (source : 30 816 triangles, 2,5 Mo).
+  - Au total **+677 Ko** (6 fichiers), chargés comme les autres, au premier « Jouer » seulement. Une seule texture de couleur par pot (1 024 × 512 pour les pots ronds, 512 × 512 pour SLIK) ; rugosité et métal sont résumés par un facteur, les textures de normales sont abandonnées.
+- **Câblage** : `POT_KINDS` (`engine.ts`), `POT_MODEL_FILES` et `TINT_CONFIG` (`gl3d.ts`, teint léger comme les autres produits), `POT_MATERIAL` (`pots.ts` : verre pour Velvet et Fluffy Kinks, plastique pour SLIK, ce qui règle l'éclat et le son de la coupe). Sans WebGL, le jeu dessine Velvet et Fluffy Kinks comme le pot de crème, SLIK comme le flacon.
+- `public/assets/smash/README.md`, `docs/JEU-ENDURANCE.md` et les exemples de `tools/optimize-product-glb.py` sont à jour.
+
+## Choix à connaître
+- **Fluffy Kinks existe maintenant deux fois** dans le jeu : l'ancien pot (`jar`) et le nouveau (`fluffy`). Ils tombent tous deux au hasard. Pour n'en garder qu'un, retirer l'autre de `POT_KINDS`.
+- **Velvet** : l'outil lit `meera_kinks_velvet_250ml_optimise`. Le fichier `…_detaille` (gltfpack) utilise le filtre meshopt `EXPONENTIAL`, que `tools/meshopt_decode.py` ne sait pas décoder ; les deux contiennent le même maillage.
+- **Étiquette de Fluffy Kinks 120 g** : un peu plus floue que celle de Velvet, parce que sa texture d'origine est deux fois plus petite (2 048 px contre 4 096). Lisible à la taille du jeu ; on peut augmenter `ATLAS_W, ATLAS_H` dans l'outil si besoin, au prix du poids.
+- Les noms de matériaux des trois fichiers indiquent Tripo : vérifier leurs conditions d'utilisation commerciale (déjà à faire pour les autres pots).
+
+## Tests
+- Mis à jour : liste des fichiers livrés (vingt `.glb`), nombre de contenants et matériaux (`smash-pots`), budget de poids de `smash-3d` (1,6 Mo → 2,3 Mo pour les neuf contenants), commentaire de `smash-streak`. Les contrôles existants s'appliquent aux nouveaux pots sans changement : moitiés recollées au plan x = 0, disque de crème, moins de 6 000 triangles.
+- **Exécutés ici** (sur `boutique-6` + ces fichiers) : les 150 tests du jeu (`tests/unit/smash-*`) passent, `tsc` ne signale aucune erreur dans `src/lib/smash` ni dans ces tests. Sur la suite complète, les échecs restants viennent de l'environnement de test (variables d'environnement absentes, dossier `public/` absent de l'archive : favicon, `jar.glb`…), pas de ces fichiers. Les trois pots ont aussi été affichés avec le vrai chargeur WebGL du jeu (`gl3d.ts`) dans Chromium : entiers, penchés, et coupés avec leur disque de crème.
+
+## Ce qui n'a PAS été vérifié
+- `boutique-6.zip` n'a pas de dossier `public/` : les `.glb` déjà présents chez toi (`jar`, `dropper`, `bottle`, `tube`, `spray`, `pump`, `trap`) n'y étaient pas. J'ai testé avec ceux de `boutique-21` (tube, spray, pompe, piège) et des copies temporaires pour `jar`, `dropper` et `bottle`, non livrées. Le budget de 2,3 Mo suppose les ~1,5 Mo déjà présents chez toi (+ 677 Ko).
+- Le jeu n'a pas été joué en entier (équilibre, fréquence d'apparition des neuf contenants, rendu sur un vrai téléphone).
+
+## À faire de ton côté
+1. Copier les fichiers (rien à supprimer, aucune migration), `npm test`.
+2. Jouer quelques parties : vérifier que Velvet, Fluffy Kinks 120 g et SLIK apparaissent, face à l'écran, et se coupent proprement.
+3. Décider si l'ancien pot `jar` reste à côté de `fluffy`.
+
 # Rapport des modifications : 3 décembre 2026 (boutique-21 : recherche corrigée, prix de la fiche, e-mail OU WhatsApp, admin)
 
 Base : `boutique-20-complet.zip` (surveillance des services, smash v2, logo/Lenis, gooey, mur de témoignages), à laquelle j'ai appliqué ce lot. Aucune migration Prisma.

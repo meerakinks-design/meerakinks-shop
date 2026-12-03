@@ -8,6 +8,9 @@ Exemple (c'est ce qui a produit les fichiers de `public/assets/smash`) :
   python3 tools/optimize-product-glb.py --turn -90 --round public/models/fluffy-kinks-jar.glb jar public/assets/smash
   python3 tools/optimize-product-glb.py --turn -90 --triangles 3800 public/models/elixir-winter-50ml.glb dropper public/assets/smash
   python3 tools/optimize-product-glb.py --turn -90 --triangles 3800 public/models/brume-spray-200ml.glb bottle public/assets/smash
+  python3 tools/optimize-product-glb.py --turn -90 --round meera_kinks_velvet_250ml_optimise velvet public/assets/smash
+  python3 tools/optimize-product-glb.py --turn -90 --round fluffy_kinks_jar_120g fluffy public/assets/smash
+  python3 tools/optimize-product-glb.py --turn -90 --triangles 3800 449248_bouteille_3d_optimisee_sous_5mo slik public/assets/smash
 
 (`--turn -90` amène l'étiquette de chaque produit face au joueur : le jeu regarde vers +z.)
 

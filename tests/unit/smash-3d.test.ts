@@ -18,11 +18,12 @@ const load = (file: string) => {
 };
 
 describe('lecteur GLB', () => {
-  it('lit les quatorze fichiers livrés avec le jeu (entier + découpé pour chacun des six contenants, puis pour le bocal piège)', () => {
+  it('lit les vingt fichiers livrés avec le jeu (entier + découpé pour chacun des neuf contenants, puis pour le bocal piège)', () => {
     const files = readdirSync(ASSETS).filter((file) => file.endsWith('.glb'));
     expect(files.sort()).toEqual([
-      'bottle-cut.glb', 'bottle.glb', 'dropper-cut.glb', 'dropper.glb', 'jar-cut.glb', 'jar.glb', 'pump-cut.glb', 'pump.glb',
-      'spray-cut.glb', 'spray.glb', 'trap-cut.glb', 'trap.glb', 'tube-cut.glb', 'tube.glb',
+      'bottle-cut.glb', 'bottle.glb', 'dropper-cut.glb', 'dropper.glb', 'fluffy-cut.glb', 'fluffy.glb', 'jar-cut.glb', 'jar.glb',
+      'pump-cut.glb', 'pump.glb', 'slik-cut.glb', 'slik.glb', 'spray-cut.glb', 'spray.glb', 'trap-cut.glb', 'trap.glb',
+      'tube-cut.glb', 'tube.glb', 'velvet-cut.glb', 'velvet.glb',
     ]);
     for (const kind of POT_KINDS) {
       const base = POT_MODEL_FILES[kind];
@@ -105,11 +106,12 @@ describe('lecteur GLB', () => {
     }
   });
 
-  it('les modèles des produits sont allégés : moins de 1,6 Mo en tout pour les six contenants, moins de 6 000 triangles par pot', () => {
+  it('les modèles des produits sont allégés : moins de 2,3 Mo en tout pour les neuf contenants, moins de 6 000 triangles par pot', () => {
     const glbs = readdirSync(ASSETS).filter((file) => file.endsWith('.glb') && !file.startsWith('trap'));
     // Chargés en tâche de fond au premier « Jouer » seulement ; le jeu reste jouable avec les dessins 2D en attendant. Budget : 780 Ko pour les trois
-    // premiers, 730 Ko pour tube, spray et pompe (la pompe pèse 420 Ko à elle seule : premier candidat à un allègement).
-    expect(glbs.reduce((sum, file) => sum + readFileSync(path.join(ASSETS, file)).length, 0)).toBeLessThan(1_600_000);
+    // premiers, 730 Ko pour tube, spray et pompe (la pompe pèse 420 Ko à elle seule : premier candidat à un allègement), 680 Ko pour Velvet,
+    // Fluffy Kinks (120 g) et SLIK (partis de modèles de 2,5 à 11 Mo chacun).
+    expect(glbs.reduce((sum, file) => sum + readFileSync(path.join(ASSETS, file)).length, 0)).toBeLessThan(2_300_000);
     for (const kind of POT_KINDS) {
       const whole = parseGlb(load(`${POT_MODEL_FILES[kind]}.glb`));
       const triangles = whole.nodes.reduce((sum, node) => sum + node.primitives.reduce((count, primitive) => count + primitive.indices.length / 3, 0), 0);
