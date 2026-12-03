@@ -3,9 +3,8 @@
 // l'argent encaissé (paiement non remboursé) n'est jamais supprimée : ce serait perdre la trace d'une somme. Le journal garde seulement des nombres.
 import { netPaid } from '@/lib/shop/payments';
 import { prisma } from '@/server/db';
-import { auditEntry } from '@/server/services/audit.service';
+import { recordAudit } from '@/server/services/audit.service';
 
-const TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 20_000 } as const;
 const BATCH = 500;
 
 export interface TrashCounts {
@@ -50,7 +49,7 @@ export async function emptyCancelledOrders(adminUserId: string): Promise<TrashRe
     const result = await prisma.order.deleteMany({ where: { id: { in: ids }, deliveryStatus: 'CANCELLED' } });
     deleted += result.count;
   }
-  await prisma.$transaction([auditEntry({ action: 'CANCELLED_ORDERS_DELETED', adminUserId, details: { deleted, kept } })], TRANSACTION_OPTIONS);
+  await recordAudit({ action: 'CANCELLED_ORDERS_DELETED', adminUserId, details: { deleted, kept } });
   return { deleted, kept };
 }
 
@@ -62,6 +61,6 @@ export async function emptyCustomerTrash(adminUserId: string): Promise<TrashResu
     const result = await prisma.customer.deleteMany({ where: { id: { in: ids.slice(index, index + BATCH) }, orders: { none: {} } } });
     deleted += result.count;
   }
-  await prisma.$transaction([auditEntry({ action: 'CUSTOMERS_DELETED', adminUserId, details: { deleted } })], TRANSACTION_OPTIONS);
+  await recordAudit({ action: 'CUSTOMERS_DELETED', adminUserId, details: { deleted } });
   return { deleted, kept: 0 };
 }
