@@ -14,12 +14,13 @@ interface TrashPanelProps {
   endpoint: string;
   confirmLabel: string;
   buttonLabel: string;
-  /** Texte du résultat : `deleted` = nombre supprimé. */
-  doneLabel: (deleted: number) => string;
+  /** Texte du résultat, au singulier (0 ou 1 supprimé) et au pluriel ; `{n}` = nombre supprimé. Du texte, pas une fonction : une page serveur ne peut pas passer de fonction à ce composant. */
+  doneOne: string;
+  doneMany: string;
 }
 
 /** Corbeille (propriétaire) : vide d'un coup, après une case de confirmation, puis recharge la liste. */
-export function TrashPanel({ title, summary, note, count, endpoint, confirmLabel, buttonLabel, doneLabel }: TrashPanelProps) {
+export function TrashPanel({ title, summary, note, count, endpoint, confirmLabel, buttonLabel, doneOne, doneMany }: TrashPanelProps) {
   const router = useRouter();
   const checkId = useId();
   const [confirmed, setConfirmed] = useState(false);
@@ -36,7 +37,8 @@ export function TrashPanel({ title, summary, note, count, endpoint, confirmLabel
       return;
     }
     setConfirmed(false);
-    setMessage({ kind: 'ok', text: doneLabel(result.data.deleted) });
+    const deleted = result.data.deleted;
+    setMessage({ kind: 'ok', text: (deleted > 1 ? doneMany : doneOne).replace('{n}', String(deleted)) });
     router.refresh();
   }
 

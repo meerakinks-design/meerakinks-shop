@@ -143,7 +143,8 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
           endpoint={TRASH_ORDERS_API_PATH}
           confirmLabel="Je confirme : supprimer définitivement toutes les commandes annulées"
           buttonLabel="Vider la corbeille"
-          doneLabel={(deleted) => `${deleted} commande${deleted > 1 ? 's supprimées' : ' supprimée'}.`}
+          doneOne="{n} commande supprimée."
+          doneMany="{n} commandes supprimées."
         />
       )}
     </main>

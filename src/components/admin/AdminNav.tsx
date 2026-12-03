@@ -52,14 +52,6 @@ const ICONS: Record<string, ReactNode> = {
       <circle cx="7.9" cy="8.9" r="1.1" />
     </svg>
   ),
-  delivery: (
-    <svg {...ICON_PROPS}>
-      <path d="M3 6.5h11v9H3z" />
-      <path d="M14 9.5h3.8l3.2 3.2v2.8H14" />
-      <circle cx="7.5" cy="17.5" r="1.7" />
-      <circle cx="17.5" cy="17.5" r="1.7" />
-    </svg>
-  ),
   analytics: (
     <svg {...ICON_PROPS}>
       <path d="M4.5 20V11" />
@@ -111,8 +103,6 @@ const ITEMS = [
   { href: '/admin/categories', label: 'Catégories', short: 'Catégories', exact: false, icon: 'categories', ownerOnly: false, group: 'Catalogue' },
   { href: '/admin/hero', label: 'Héro (accueil)', short: 'Héro', exact: false, icon: 'hero', ownerOnly: false, group: 'Catalogue' },
   { href: '/admin/temoignages', label: 'Témoignages', short: 'Avis', exact: false, icon: 'testimonials', ownerOnly: false, group: 'Catalogue' },
-  // Zones, frais et délais : réglages de la boutique, réservés à la propriétaire. Les paramètres sont dans le tiroir du compte (AdminAccount).
-  { href: '/admin/livraison', label: 'Livraison', short: 'Livraison', exact: false, icon: 'delivery', ownerOnly: true, group: 'Boutique' },
   // Statistiques de visites : réservées à la propriétaire (cahier §7.6).
   { href: '/admin/analytics', label: 'Analytics', short: 'Stats', exact: false, icon: 'analytics', ownerOnly: true, group: 'Boutique' },
   // Consommation des services (Neon, Cloudinary, Vercel, Resend) et alertes de seuil : réservée à la propriétaire.

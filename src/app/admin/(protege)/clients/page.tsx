@@ -85,7 +85,8 @@ export default async function CustomersPage({ searchParams }: CustomersPageProps
           endpoint={TRASH_CUSTOMERS_API_PATH}
           confirmLabel="Je confirme : supprimer définitivement ces clients"
           buttonLabel="Vider la corbeille"
-          doneLabel={(deleted) => `${deleted} client${deleted > 1 ? 's supprimés' : ' supprimé'}.`}
+          doneOne="{n} client supprimé."
+          doneMany="{n} clients supprimés."
         />
       )}
     </main>
