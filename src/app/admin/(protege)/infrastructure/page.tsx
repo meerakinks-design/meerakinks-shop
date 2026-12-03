@@ -4,10 +4,9 @@ import { RefreshButton } from '@/components/admin/infrastructure/RefreshButton';
 import { ServiceCard } from '@/components/admin/infrastructure/ServiceCard';
 import { LevelBadge } from '@/components/admin/infrastructure/UsageBar';
 import { UsageHistory } from '@/components/admin/infrastructure/UsageHistory';
-import { VercelUsageForm } from '@/components/admin/infrastructure/VercelUsageForm';
 import { formatAbidjanDateTime } from '@/lib/analytics/classify';
 import { ADMIN_HOME_PATH } from '@/lib/constants/auth';
-import { LIMITS_VERIFIED_ON, MONITORING_HISTORY_DAYS, VERCEL_PLAN } from '@/lib/constants/service-limits';
+import { LIMITS_VERIFIED_ON, MONITORING_HISTORY_DAYS } from '@/lib/constants/service-limits';
 import { displayPercent } from '@/lib/monitoring/levels';
 import { requireAdminPage } from '@/server/auth/guards';
 import { getMonitoringOverview } from '@/server/services/monitoring.service';
@@ -46,7 +45,7 @@ export default async function InfrastructurePage() {
       <div className="page-head">
         <div>
           <h1>Infrastructure</h1>
-          <p className="help-text">Ce que consomme le site chez ses quatre services, pour ne jamais découvrir une limite le jour d’une grosse vente.</p>
+          <p className="help-text">Ce que consomme le site chez ses trois services, pour ne jamais découvrir une limite le jour d’une grosse vente.</p>
         </div>
         <RefreshButton />
       </div>
@@ -87,20 +86,12 @@ export default async function InfrastructurePage() {
       </section>
 
       <div className="infra-grid">
-        {overview.services.map((service) => (
-          <ServiceCard key={service.service} service={service}>
-            {service.service === 'VERCEL' ? (
-              <>
-                {VERCEL_PLAN === 'hobby' ? (
-                  <p className="notice" role="note">
-                    <strong>Offre Hobby :</strong> l’hébergement gratuit de Vercel est réservé à un usage personnel et non commercial. Avant de vendre vraiment, relis ses conditions et prévois le passage à l’offre Pro.
-                  </p>
-                ) : null}
-                <VercelUsageForm />
-              </>
-            ) : null}
-          </ServiceCard>
-        ))}
+        {/* Vercel n'est plus affiché : son API d'usage est refusée sur ce compte (403) et la saisie manuelle n'est pas utilisée. */}
+        {overview.services
+          .filter((service) => service.service !== 'VERCEL')
+          .map((service) => (
+            <ServiceCard key={service.service} service={service} />
+          ))}
       </div>
 
       <section className="card stack" aria-labelledby="infra-history-title">
