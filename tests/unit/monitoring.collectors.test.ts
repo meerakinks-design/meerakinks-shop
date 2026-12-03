@@ -306,6 +306,22 @@ describe('collecteur Vercel', () => {
     expect(report.message).toContain('à la main');
   });
 
+  it('404 avec équipe : dit de vérifier VERCEL_TEAM_ID, sans fuite du jeton', async () => {
+    const { context } = makeContext({ env: { VERCEL_TOKEN: 'jeton-secret', VERCEL_TEAM_ID: 'prj_mauvais' }, fetchImpl: async () => reply(404, 'jeton-secret') });
+    const report = await collectVercel(context);
+    expect(report.state).toBe('error');
+    expect(report.message).toContain('VERCEL_TEAM_ID est inconnu');
+    expect(report.message).toContain('saisie manuelle');
+    expect(JSON.stringify(report)).not.toContain('jeton-secret');
+  });
+
+  it('404 sans équipe : dit de renseigner VERCEL_TEAM_ID', async () => {
+    const { context } = makeContext({ env: { VERCEL_TOKEN: 'j' }, fetchImpl: async () => reply(404, '') });
+    const report = await collectVercel(context);
+    expect(report.state).toBe('error');
+    expect(report.message).toContain('Pas de VERCEL_TEAM_ID');
+  });
+
   it('API refusée (offre Hobby) : erreur lisible et saisie manuelle toujours possible, sans fuite du jeton', async () => {
     const { context } = makeContext({ env: { VERCEL_TOKEN: 'jeton-secret' }, fetchImpl: async () => reply(403, 'jeton-secret') });
     const report = await collectVercel(context);

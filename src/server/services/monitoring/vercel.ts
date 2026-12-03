@@ -1,5 +1,5 @@
 import type { MetricReading, Collector } from '@/server/services/monitoring/types';
-import { isRecord, providerFetch, readNumber, safeMessage } from '@/server/services/monitoring/http';
+import { isRecord, ProviderError, providerFetch, readNumber, safeMessage } from '@/server/services/monitoring/http';
 import { limitFor } from '@/lib/monitoring/metrics';
 import { startOfUtcMonth } from '@/server/services/monitoring/resend';
 
@@ -96,6 +96,13 @@ export const collectVercel: Collector = async (context) => {
     }
     return { service: 'VERCEL', state: 'ok', readings, message: null };
   } catch (error) {
+    if (error instanceof ProviderError && error.status === 404) {
+      // 404 = identifiant d'équipe inconnu, ou API de facturation fermée à ce compte (cas possible en Hobby) : on dit lequel vérifier.
+      const hint = teamId
+        ? 'VERCEL_TEAM_ID est inconnu de Vercel : il faut l’identifiant de l’équipe (team_…, Settings > General), pas celui du projet. Vérifie-le ou retire-le.'
+        : 'Pas de VERCEL_TEAM_ID : renseigne-le (team_…, Settings > General). Si le 404 persiste, l’API de facturation n’est pas ouverte à ce compte.';
+      return { service: 'VERCEL', state: 'error', readings: [], message: `API Vercel : introuvable (HTTP 404). ${hint} La saisie manuelle reste possible.` };
+    }
     return { service: 'VERCEL', state: 'error', readings: [], message: `API Vercel : ${safeMessage(error)} La saisie manuelle reste possible.` };
   }
 };
