@@ -141,7 +141,6 @@
 .showcase-product .purchase-row { border-radius: 1.1rem; }
 
 /* Offre : l'ancien total barré, à gauche du total réel, dans le bouton « Ajouter au panier » et dans la barre collée. */
-.purchase-add-old, .sticky-buy-old { margin-right: 0.35rem; font-size: 0.8em; font-weight: 500; opacity: 0.7; text-decoration-line: line-through; text-decoration-thickness: 1px; }
 
 /* Vidéo d'utilisation (fiche d'un soin ou d'une offre) : en bas de la fiche, dans la colonne unique, à la largeur de la page. */
 .fiche-video video { display: block; width: 100%; max-width: 44rem; max-height: 75vh; margin-inline: auto; border-radius: var(--radius-lg, 1rem); background: #1c1410; }

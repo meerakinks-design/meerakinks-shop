@@ -9,19 +9,21 @@ import { useCurrency } from './CurrencyProvider';
  * affiche d'abord l'ancien prix, barré d'un seul trait, puis le prix réel mis en évidence, puis « Économie : … ». Les montants sont ceux de
  * la base (onglet Produits : « Prix » et « Prix promotionnel ») : modifiés dans l'admin, ils changent ici sans toucher au code.
  * Ils s'affichent dans la devise choisie par le visiteur (FCFA par défaut) ; le composant est « client » pour cette seule raison.
- * `savingOnly` : ne garde que l'étiquette « Économie » (fiche produit : le prix est sur les boutons d'achat).
+ * `savingOnly` (fiche produit) : le prix réel est sur les boutons d'achat ; ici ne restent que l'ancien prix barré et l'étiquette « Économie » d'une offre.
  */
 export function FichePrice({ price, salePrice, compact = false, savingOnly = false }: { price: number; salePrice: number | null; compact?: boolean; savingOnly?: boolean }) {
   const { format } = useCurrency();
   const priced = { price, salePrice };
   const saving = savingAmount(priced);
-  // Fiche produit (1er déc. 2026) : le prix n'est plus écrit sous le titre, il est sur les boutons d'achat ; seule l'étiquette « Économie » d'une offre reste.
+  // Fiche produit (2 déc. 2026) : le prix réel est sur les boutons d'achat ; sous le titre, une offre garde son ancien prix barré et « Économie ».
   if (savingOnly) {
-    return saving > 0 ? (
+    if (!hasPromotion(priced)) return null;
+    return (
       <p className="fiche-price is-saving-only">
-        <span className="fiche-saving">{FICHE.saving(format(saving))}</span>
+        <s aria-label={FICHE.oldPrice(format(price))}>{format(price)}</s>
+        {saving > 0 && <span className="fiche-saving">{FICHE.saving(format(saving))}</span>}
       </p>
-    ) : null;
+    );
   }
   return (
     <p className={compact ? 'fiche-price is-compact' : 'fiche-price'}>

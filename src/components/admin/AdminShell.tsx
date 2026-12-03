@@ -4,16 +4,17 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cld } from '@/lib/cloudinary-static';
 import { ADMIN_HOME_PATH } from '@/lib/constants/auth';
-import { PUBLIC_ROUTES } from '@/lib/constants/routes';
+import { HeaderSearch } from '@/components/shop/HeaderSearch';
 import { AdminMobileMenu } from './AdminMobileMenu';
 import { AdminNav } from './AdminNav';
 
 /**
  * Coque du back-office.
  * - Ordinateur (≥ 900 px) : barre latérale façon E-Carnet (logo + bouton de repli, entrées regroupées, compte en bas qui ouvre
- *   un menu), repliable en rail d'icônes ; le choix est mémorisé dans le navigateur. L'en-tête ne garde que « Boutique ».
- * - Téléphone et tablette : en-tête identique à celui de la landing (logo à gauche, bouton orange, bouton rond) et barre de
- *   navigation flottante en bas.
+ *   un menu), repliable en rail d'icônes ; le choix est mémorisé dans le navigateur. Plus d'en-tête visible : seule la loupe de recherche
+ *   gooey reste en haut à droite.
+ * - Téléphone et tablette : en-tête identique à celui de la landing (logo à gauche, loupe de recherche gooey, bouton rond) et barre de
+ *   navigation flottante en bas. Plus de bouton « Boutique » (ordinateur comme téléphone).
  * Les contenus du compte (liens, déconnexion) sont rendus côté serveur et passés en `sidebarAccount` / `sheetAccount`.
  */
 const RAIL_STORAGE_KEY = 'meera-admin-rail';
@@ -141,7 +142,7 @@ export function AdminShell({ isOwner, name, initial, sidebarAccount, sheetAccoun
       </aside>
 
       <div className="admin-body">
-        {/* Même en-tête que la landing : logo à gauche, bouton orange, bouton carré à bordure marron. Sur ordinateur, le logo et le compte sont dans la barre latérale. */}
+        {/* Même en-tête que la landing : logo à gauche, loupe de recherche gooey, bouton carré à bordure marron. Sur ordinateur, le logo et le compte sont dans la barre latérale. */}
         <header className="admin-header">
           <div className="admin-header-inner">
             <Link href={ADMIN_HOME_PATH} className="admin-header-brand" aria-label="Back-office Meëra Kinks : tableau de bord">
@@ -149,10 +150,7 @@ export function AdminShell({ isOwner, name, initial, sidebarAccount, sheetAccoun
               <img src={cld('/brand/logo-meera-kinks.png', { width: 400 })} alt="" width={133} height={52} />
             </Link>
             <div className="admin-header-actions">
-              <Link className="admin-header-shop" href={PUBLIC_ROUTES.home} target="_blank" rel="noopener noreferrer">
-                Boutique
-                <span className="sr-only"> (s’ouvre dans un nouvel onglet)</span>
-              </Link>
+              <HeaderSearch variant="admin" />
               <AdminMobileMenu initial={initial}>{sheetAccount}</AdminMobileMenu>
             </div>
           </div>

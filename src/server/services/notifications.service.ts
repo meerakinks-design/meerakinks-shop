@@ -1,12 +1,16 @@
 import type { EmailType, Prisma } from '@prisma/client';
 import { formatAbidjanDateTime, sourceLabel } from '@/lib/analytics/classify';
+import { MONITORING_PATH } from '@/lib/constants/service-limits';
 import { STORE_SETTINGS_ID } from '@/lib/constants/store';
 import { getServerEnv } from '@/lib/env';
+import { formatUsage } from '@/lib/monitoring/format';
+import { displayPercent, parseAlertDedupeKey, usagePercent } from '@/lib/monitoring/levels';
+import { limitFor, metricDefinition, SERVICE_SHORT_LABELS } from '@/lib/monitoring/metrics';
 import { prisma } from '@/server/db';
 import { createResendTransport, getEmailConfig, EmailSendError, scrubError, type EmailConfig, type EmailFailureReason, type EmailTransport, type OutgoingEmail } from '@/server/integrations/resend';
 import { renderReceiptPdf } from '@/server/integrations/pdf';
 import { logError, logInfo } from '@/server/logger';
-import { buildCustomerReceivedEmail, buildNewVisitorEmail, buildSellerNewOrderEmail, buildStatusChangedEmail, type EmailContent } from '@/server/services/email-templates';
+import { buildCustomerReceivedEmail, buildMonitorAlertEmail, buildNewVisitorEmail, buildSellerNewOrderEmail, buildStatusChangedEmail, type EmailContent } from '@/server/services/email-templates';
 import { sessionIdFromDedupeKey } from '@/server/services/analytics.service';
 import { loadOrderDocument } from '@/server/services/receipt-pdf.service';
 import { parseReceiptData } from '@/server/services/receipt.service';
@@ -80,6 +84,12 @@ function adminOrderUrl(orderId: string): string | null {
   return site ? new URL(`/admin/commandes/${encodeURIComponent(orderId)}`, site).toString() : null;
 }
 
+/** Page Infrastructure du back-office, pour le bouton de l'alerte de surveillance ; null sans NEXT_PUBLIC_SITE_URL (pas de bouton). */
+function adminInfrastructureUrl(): string | null {
+  const site = getServerEnv().NEXT_PUBLIC_SITE_URL;
+  return site ? new URL(MONITORING_PATH, site).toString() : null;
+}
+
 /** Construit l'email d'une ligne. Le reçu PDF n'est joint qu'à l'alerte de la vendeuse. */
 async function composeEmail(row: DueRow): Promise<ComposedEmail> {
   if (row.type === 'NEW_VISITOR') {
@@ -103,6 +113,30 @@ async function composeEmail(row: DueRow): Promise<ComposedEmail> {
       device: session.device,
       browser: session.browser,
       arrivedAt: formatAbidjanDateTime(session.firstSeenAt),
+    });
+  }
+  if (row.type === 'MONITOR_ALERT') {
+    // Le service, la mesure et le niveau sont dans la clé de déduplication (`monitor:SERVICE:MESURE:NIVEAU:AAAA-MM`) ; les chiffres
+    // sont ceux du dernier relevé. Relevé déjà purgé ou clé illisible : rien à envoyer, et réessayer ne servirait à rien.
+    const key = parseAlertDedupeKey(row.dedupeKey);
+    if (!key) throw new PermanentEmailError('Alerte de surveillance illisible.');
+    const [settings, snapshot] = await Promise.all([
+      prisma.storeSettings.findUnique({ where: { id: STORE_SETTINGS_ID }, select: { storeName: true } }),
+      prisma.serviceUsageSnapshot.findFirst({ where: { service: key.service, metric: key.metric }, orderBy: { takenAt: 'desc' }, select: { used: true, limit: true, unit: true, takenAt: true } }),
+    ]);
+    const definition = metricDefinition(key.service, key.metric);
+    if (!snapshot || !definition) throw new PermanentEmailError('Relevé de consommation introuvable (purgé).');
+    const limit = snapshot.limit ?? limitFor(key.service, key.metric);
+    return buildMonitorAlertEmail({
+      storeName: settings?.storeName ?? 'Meëra Kinks',
+      serviceLabel: SERVICE_SHORT_LABELS[key.service],
+      metricLabel: definition.label,
+      level: key.level,
+      usedLabel: formatUsage(snapshot.used, definition.unit),
+      limitLabel: limit === null ? '—' : formatUsage(limit, definition.unit),
+      percent: displayPercent(usagePercent(snapshot.used, limit) ?? 0),
+      measuredAt: formatAbidjanDateTime(snapshot.takenAt),
+      adminUrl: adminInfrastructureUrl(),
     });
   }
   if (!row.orderId) throw new PermanentEmailError('Email sans commande associée.');
@@ -277,6 +311,16 @@ export async function sendVisitorAlertNow(dedupeKey: string): Promise<OutboxSumm
     return await processOutbox({ dedupeKey, limit: 1, concurrency: 1, timeoutMs: IMMEDIATE_TIMEOUT_MS, timeBudgetMs: IMMEDIATE_TIME_BUDGET_MS });
   } catch (error) {
     logError('email.visitor_alert_failed', {}, error);
+    return null;
+  }
+}
+
+/** Tentative immédiate d'une alerte de surveillance (bouton « Actualiser »). Ne lève JAMAIS : sans clé Resend, la ligne attend le cron. */
+export async function sendMonitorAlertNow(dedupeKey: string): Promise<OutboxSummary | null> {
+  try {
+    return await processOutbox({ dedupeKey, limit: 1, concurrency: 1, timeoutMs: IMMEDIATE_TIMEOUT_MS, timeBudgetMs: IMMEDIATE_TIME_BUDGET_MS });
+  } catch (error) {
+    logError('email.monitor_alert_failed', {}, error);
     return null;
   }
 }

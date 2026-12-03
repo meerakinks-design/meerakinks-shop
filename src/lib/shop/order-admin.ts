@@ -5,8 +5,24 @@ import type { ZoneTypeValue } from '@/lib/constants/order';
 import { DELIVERY_TRANSITIONS, type DeliveryStatusValue, type PaymentStatusValue } from '@/lib/constants/order-status';
 import type { PaymentKindValue } from '@/lib/constants/payment';
 import { formatFcfa } from '@/lib/money';
+import { deliveryFeeFor } from '@/content/livraison';
 import { initialPaymentStatus } from '@/lib/shop/order-amounts';
 import { netPaid, remainingToPay, type PaymentLine } from '@/lib/shop/payments';
+
+/**
+ * Montant à AFFICHER dans les listes du back-office. Une commande ancienne peut ne pas avoir de total enregistré (frais pas encore fixés) :
+ * on montre alors sous-total + frais de la zone (frais fixes), marqué « estimé ». Ne sert qu'à l'affichage : les règles (paiement, tâches)
+ * continuent d'utiliser le vrai `total`, qui reste null tant que les frais ne sont pas fixés.
+ */
+export function displayTotal(order: { total: number | null; subtotal: number; deliveryFee: number | null; zoneType: ZoneTypeValue }): { amount: number; estimated: boolean } {
+  if (order.total !== null) return { amount: order.total, estimated: false };
+  return { amount: order.subtotal + (order.deliveryFee ?? deliveryFeeFor(order.zoneType)), estimated: true };
+}
+
+/** « 25 000 FCFA » ou « 25 000 FCFA (estimé) ». */
+export function formatDisplayTotal(order: { amount: number; estimated: boolean }): string {
+  return order.estimated ? `${formatFcfa(order.amount)} (estimé)` : formatFcfa(order.amount);
+}
 
 // ---------------------------------------------------------------------------
 // Statut de paiement (RM-19)

@@ -30,3 +30,54 @@
   .cta-body { max-width: 40rem; margin-top: 0; padding: clamp(2rem, 4vw, 3.5rem) clamp(2rem, 5vw, 4rem) clamp(2rem, 4vw, 3.5rem) 0; }
 }
 @media (prefers-reduced-motion: reduce) { .cta-btn { transition: none; } .cta-btn:hover { transform: none; } }
+
+/* ---------- Section « guide » : chiffres clés (50+ clientes · 99 % de satisfaction · livraison) ----------
+   Juste après les cartes empilées. Téléphone : deux cartes côte à côte (clientes, satisfaction) puis la livraison pleine largeur ;
+   ordinateur : trois cartes. Titre en Modak comme les titres de section (un cran plus petit : c'est un sous-titre de la section).
+   Couleurs : uniquement la charte. Les animations (compteurs, anneau, itinéraire) sont pilotées par TrustStats ; ici, seulement
+   le décor et les mouvements en boucle (méridiens, pulsation d'Abidjan), coupés si « mouvement réduit » est demandé. */
+.trust { margin-top: clamp(4rem, 12vw, 8rem); text-align: center; }
+.trust .trust-title { max-width: 18ch; margin: 0 auto var(--space-3); font-family: var(--font-logo); font-size: var(--text-section); font-weight: 400; font-synthesis: none; line-height: 1; letter-spacing: 0; text-wrap: balance; color: var(--color-brown); }
+.trust .trust-text { max-width: 36rem; margin: 0 auto clamp(1.5rem, 4vw, 2.5rem); text-wrap: balance; }
+.trust-stats { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); max-width: 64rem; margin: 0 auto; padding: 0; }
+.trust-card-wide { grid-column: 1 / -1; }
+@media (min-width: 900px) {
+  .trust-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); }
+  .trust-card-wide { grid-column: auto; }
+}
+.trust-card { display: grid; place-items: center; padding: clamp(1.25rem, 3vw, 2rem) var(--space-3); border: 2px solid var(--color-brown); border-radius: 0.4rem 0.4rem 1.4rem 1.4rem; background: var(--color-orange); color: var(--color-brown-deep); }
+.trust-card:nth-child(2) { background: var(--color-peach); }
+.trust-card:nth-child(3) { background: var(--color-surface); }
+.trust-body { display: grid; justify-items: center; gap: var(--space-3); width: 100%; }
+.trust .trust-figure { margin: 0; font-family: var(--font-logo); font-size: clamp(3rem, 12vw, 5.25rem); font-weight: 400; font-synthesis: none; line-height: 0.95; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+/* Les deux cartes du haut : le chiffre occupe la même hauteur que l'anneau, pour que les deux libellés soient alignés. */
+.trust .trust-body > .trust-figure:first-child { display: grid; place-items: center; min-height: clamp(7.5rem, 30vw, 10.5rem); }
+.trust .trust-label { margin: 0; max-width: 16rem; font-size: clamp(1rem, 3.4vw, 1.25rem); font-weight: 600; line-height: 1.25; text-wrap: balance; }
+
+/* Anneau de satisfaction : le chiffre au centre, le trait se remplit avec le compteur. */
+.trust-ring { position: relative; display: grid; place-items: center; width: clamp(7.5rem, 30vw, 10.5rem); aspect-ratio: 1; }
+.trust-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.trust-ring circle { fill: none; stroke-width: 9; }
+.trust-ring-track { stroke: color-mix(in srgb, var(--color-brown) 18%, transparent); }
+.trust-ring-bar { stroke: var(--color-brown); stroke-linecap: round; }
+.trust .trust-figure-ring { position: relative; font-size: clamp(1.9rem, 7.4vw, 3rem); }
+
+/* Globe : méridiens qui tournent doucement, itinéraires qui se tracent depuis Abidjan, point qui voyage. */
+.trust-globe { width: clamp(7.5rem, 30vw, 10.5rem); height: auto; overflow: visible; }
+.trust-globe-sea { fill: var(--color-peach); }
+.trust-globe-edge { fill: none; stroke: var(--color-brown); stroke-width: 2.5; }
+.trust-globe-grid { fill: none; stroke: var(--color-brown); stroke-width: 1.2; opacity: 0.4; }
+.trust-meridian { transform-box: fill-box; transform-origin: center; animation: trust-turn 7s ease-in-out infinite; }
+.trust-meridian-b { animation-delay: -3.5s; }
+@keyframes trust-turn { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.12); } }
+.trust-route { fill: none; stroke: var(--color-orange); stroke-width: 3; stroke-linecap: round; }
+.trust-end { fill: var(--color-brown); transition: opacity 0.3s ease; }
+.trust-plane { fill: var(--color-beige); stroke: var(--color-brown-deep); stroke-width: 1.5; }
+.trust-origin { fill: var(--color-terracotta); stroke: var(--color-beige); stroke-width: 1.5; }
+.trust-origin-pulse { fill: var(--color-terracotta); transform-box: fill-box; transform-origin: center; animation: trust-pulse 2.4s ease-out infinite; }
+@keyframes trust-pulse { from { transform: scale(1); opacity: 0.55; } to { transform: scale(3.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .trust-meridian, .trust-origin-pulse { animation: none; }
+  .trust-origin-pulse { opacity: 0; }
+  .trust-end { transition: none; }
+}

@@ -1,9 +1,10 @@
 import { ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, ORDER_THANKS, orderNoticeAbidjan } from '@/content/livraison';
 import { DELIVERY_STATUS_LABELS, type DeliveryStatusValue } from '@/lib/constants/order-status';
+import { LEVEL_ADVICE, LEVEL_LABELS, type UsageLevel } from '@/lib/monitoring/levels';
 import { formatFcfa } from '@/lib/money';
 import { DELAY_DISCLAIMER, delaySentence, effectiveDelay } from '@/lib/shop/delivery-delay';
 import { formatPlaceLabel } from '@/lib/shop/order-types';
-import { formatPhoneDisplay } from '@/lib/shop/phone';
+import { formatPhoneDisplay, isEmailOnlyPhone } from '@/lib/shop/phone';
 import { whatsappLink } from '@/lib/shop/whatsapp';
 import type { ReceiptData } from '@/server/services/receipt.service';
 
@@ -177,6 +178,7 @@ export interface SellerEmailInput {
 export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent {
   const { receipt, reference } = input;
   const name = fullName(receipt);
+  const emailOnly = isEmailOnlyPhone(receipt.customer.phone);
   const contactLink = whatsappLink(receipt.customer.phone);
   const phone = formatPhoneDisplay(receipt.customer.phone);
   const upfront = receipt.amounts.upfrontAmount === null ? 'montant confirmé par notre équipe' : formatFcfa(receipt.amounts.upfrontAmount);
@@ -190,7 +192,7 @@ export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent 
     callout(`${escapeHtml(upfrontLabel)} : <strong style="font-size:17px;color:${BROWN};white-space:nowrap">${escapeHtml(upfront)}</strong>`),
     ...(input.customerNote ? [card('Note du client', paragraph(escapeHtml(input.customerNote).replace(/\n/g, '<br>')))] : []),
     card('Modalité de paiement annoncée', paragraph(escapeHtml(receipt.paymentTerms))),
-    card('À faire', `${paragraph('Contactez le client sur WhatsApp afin de :')}${stepList(steps)}`),
+    card('À faire', `${paragraph(emailOnly ? 'Ce client a choisi l’e-mail (pas de WhatsApp) : écrivez-lui à l’adresse ci-dessus afin de :' : 'Contactez le client sur WhatsApp afin de :')}${stepList(steps)}`),
     ...(input.adminUrl ? [`<tr><td style="padding:0 24px 8px">${button('Ouvrir la commande', input.adminUrl)}</td></tr>`] : []),
     intro(muted('Le reçu est joint en PDF. Aucun paiement n’est enregistré à ce stade.')),
   ].join('');
@@ -215,7 +217,7 @@ export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent 
     '',
     `Modalité de paiement annoncée : ${receipt.paymentTerms}`,
     '',
-    `À faire : contactez le client sur WhatsApp afin de : ${steps.join(' ; ')}.`,
+    `À faire : ${emailOnly ? 'écrivez au client par e-mail (pas de WhatsApp)' : 'contactez le client sur WhatsApp'} afin de : ${steps.join(' ; ')}.`,
     'Le reçu est joint en PDF. Aucun paiement n’est enregistré à ce stade.',
   ].join('\n');
 
@@ -249,7 +251,7 @@ export function buildCustomerReceivedEmail(input: CustomerEmailInput): EmailCont
     card('Récapitulatif', linesTable(receipt)),
     card('Livraison', `${paragraph(`<strong>${escapeHtml(placeOf(receipt))}</strong>`)}${paragraph(muted(escapeHtml(`${delayOf(receipt)} ${DELAY_DISCLAIMER}`)))}`),
     callout(`<strong>Paiement</strong><br>${escapeHtml(notice)}`),
-    card('Et ensuite ?', `${paragraph('Après réception de la commande, l’équipe vous contacte sur WhatsApp afin de :')}${stepList(steps)}`),
+    card('Et ensuite ?', `${paragraph('Après réception de la commande, l’équipe vous écrit par e-mail, à cette adresse, afin de :')}${stepList(steps)}`),
     ...(contact.length > 0 ? [intro(muted(`Une question ? ${escapeHtml(contact.join(' · '))}`))] : []),
   ].join('');
 
@@ -266,7 +268,7 @@ export function buildCustomerReceivedEmail(input: CustomerEmailInput): EmailCont
     '',
     notice,
     `${delayOf(receipt)} ${DELAY_DISCLAIMER}`,
-    `Après réception de la commande, l’équipe vous contacte sur WhatsApp afin de : ${steps.join(' ; ')}.`,
+    `Après réception de la commande, l’équipe vous écrit par e-mail, à cette adresse, afin de : ${steps.join(' ; ')}.`,
     ...(contact.length > 0 ? ['', `Une question ? ${contact.join(' · ')}`] : []),
   ].join('\n');
 
@@ -423,6 +425,68 @@ export function buildContactMessageEmail(input: ContactMessageEmailInput): Email
       body,
       storeName: input.storeName,
     }),
+    text,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Alerte de seuil de consommation d'un service (lot 4, surveillance /admin/infrastructure)
+// ---------------------------------------------------------------------------
+
+export interface MonitorAlertEmailInput {
+  storeName: string;
+  /** Nom court du service : « Resend ». */
+  serviceLabel: string;
+  /** Mesure concernée : « E-mails envoyés aujourd’hui ». */
+  metricLabel: string;
+  level: UsageLevel;
+  /** Valeurs déjà mises en forme (« 82 », « 412 Mo »). */
+  usedLabel: string;
+  limitLabel: string;
+  /** Pourcentage déjà arrondi vers le bas. */
+  percent: number;
+  /** Date du relevé, à l'heure d'Abidjan. */
+  measuredAt: string;
+  /** Adresse de la page Infrastructure ; null sans NEXT_PUBLIC_SITE_URL (pas de bouton). */
+  adminUrl?: string | null;
+}
+
+export function buildMonitorAlertEmail(input: MonitorAlertEmailInput): EmailContent {
+  const levelLabel = LEVEL_LABELS[input.level];
+  const advice = LEVEL_ADVICE[input.level];
+  const consumption = `${input.usedLabel} sur ${input.limitLabel} (${input.percent} %)`;
+  const subject =
+    input.level === 'LIMIT'
+      ? `Limite atteinte : ${input.serviceLabel} — ${input.metricLabel}`
+      : `${levelLabel} : ${input.serviceLabel} à ${input.percent} % de la limite — ${input.metricLabel}`;
+  const body = [
+    intro(`<strong>${escapeHtml(input.serviceLabel)} approche de la limite de son offre gratuite.</strong>`),
+    callout(`<strong>${escapeHtml(levelLabel)}.</strong> ${escapeHtml(advice)}`),
+    card(null, keyValueRows([
+      ['Service', input.serviceLabel],
+      ['Mesure', input.metricLabel],
+      ['Consommation', consumption],
+      ['Niveau', levelLabel],
+      ['Relevé (Abidjan)', input.measuredAt],
+    ])),
+    ...(input.adminUrl ? [`<tr><td style="padding:0 24px 8px">${button('Ouvrir l’infrastructure', input.adminUrl)}</td></tr>`] : []),
+    intro(muted('Cette alerte n’est envoyée qu’une fois par niveau, par mesure et par mois. Aucune clé ni donnée de client ne figure dans ce message.')),
+  ].join('');
+  const text = [
+    `${levelLabel} : ${input.serviceLabel}`,
+    '',
+    advice,
+    '',
+    `Mesure : ${input.metricLabel}`,
+    `Consommation : ${consumption}`,
+    `Relevé (Abidjan) : ${input.measuredAt}`,
+    ...(input.adminUrl ? ['', `Ouvrir l’infrastructure : ${input.adminUrl}`] : []),
+    '',
+    'Cette alerte n’est envoyée qu’une fois par niveau, par mesure et par mois.',
+  ].join('\n');
+  return {
+    subject: toSubject(subject),
+    html: layout({ title: `${levelLabel} : ${input.serviceLabel}`, preheader: `${input.metricLabel} : ${consumption}`, heading: `${levelLabel} : ${input.serviceLabel}`, body, storeName: input.storeName }),
     text,
   };
 }

@@ -12,6 +12,8 @@ export interface CheckoutValues {
   fullName: string;
   /** Indicatif du pays, TAPÉ librement par le client (chiffres seulement ; 225 par défaut). */
   dialCode: string;
+  /** Moyen de contact, À CHOISIR : « WHATSAPP » (numéro obligatoire, redirection vers la vendeuse) ou « EMAIL » (adresse obligatoire, pas de WhatsApp). */
+  contactChannel: '' | 'WHATSAPP' | 'EMAIL';
   phone: string;
   email: string;
   zoneType: ZoneTypeValue;
@@ -30,6 +32,7 @@ export interface CheckoutValues {
 /** Champs affichables, dans l'ordre de la page (sert à placer le focus sur le premier champ invalide). */
 export const CHECKOUT_FIELDS = [
   'fullName',
+  'contactChannel',
   'phone',
   'email',
   'zoneType',
@@ -47,6 +50,7 @@ export type CheckoutErrors = Partial<Record<CheckoutField, string>>;
 export const emptyCheckoutValues = (): CheckoutValues => ({
   fullName: '',
   dialCode: DEFAULT_DIAL_CODE,
+  contactChannel: '',
   phone: '',
   email: '',
   zoneType: 'ABIDJAN',
@@ -107,8 +111,10 @@ export function buildOrderPayload(values: CheckoutValues, items: readonly Payloa
     items: items.map(({ productId, quantity }) => ({ productId, quantity })),
     fullName: values.fullName,
     phoneDialCode: values.dialCode,
-    phone: values.phone,
-    email: values.email,
+    contactChannel: values.contactChannel,
+    // Un seul moyen part au serveur : l'autre champ (resté rempli si le client a changé d'avis) est vidé.
+    phone: values.contactChannel === 'WHATSAPP' ? values.phone : '',
+    email: values.contactChannel === 'EMAIL' ? values.email : '',
     zoneType: values.zoneType,
     deliveryZoneId: values.deliveryZoneId,
     placeName: values.placeName,

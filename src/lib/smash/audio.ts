@@ -1,4 +1,5 @@
 import type { Material } from './effects';
+import type { StreakMilestone } from './engine';
 
 // Bruitages de Cosmetic Smash, SYNTHÉTISÉS (aucun fichier son à télécharger) avec l'API Web Audio.
 // Deux étages : des fonctions PURES qui décrivent chaque bruit comme une liste de « voix » (testées sans navigateur),
@@ -97,6 +98,40 @@ export function planLevelUp(): Voice[] {
 
 const NOTE = (semitones: number, base = 523.25) => base * 2 ** (semitones / 12);
 
+/**
+ * Palier de série. 5 pots : un souffle qui monte et une arpège brillante qui explose en paillettes. COMBO : un coup sourd,
+ * deux accords qui s'empilent et une gerbe d'aigus. Un peu plus fort qu'une coupe, jamais agressif.
+ */
+export function planMilestone(milestone: StreakMilestone, random: Random): Voice[] {
+  const combo = milestone === 'combo';
+  const notes = combo ? [0, 4, 7, 12, 16] : [0, 4, 7, 12];
+  const voices: Voice[] = [
+    { kind: 'noise', at: 0, duration: combo ? 0.5 : 0.38, gain: combo ? 0.16 : 0.12, filter: 'bandpass', from: 500, to: 5200, q: 0.9 },
+    ...notes.map((semitones, index) => ({ kind: 'tone', at: 0.02 + index * (combo ? 0.07 : 0.075), duration: combo ? 0.34 : 0.26, gain: combo ? 0.1 : 0.085, wave: 'triangle', from: NOTE(semitones, 523.25), to: NOTE(semitones, 523.25) }) as Voice),
+  ];
+  if (combo) {
+    voices.push(
+      { kind: 'tone', at: 0, duration: 0.28, gain: 0.3, wave: 'sine', from: 140, to: 48 },
+      { kind: 'tone', at: 0.3, duration: 0.5, gain: 0.07, wave: 'square', from: NOTE(7, 523.25), to: NOTE(7, 523.25) },
+      { kind: 'tone', at: 0.3, duration: 0.5, gain: 0.07, wave: 'square', from: NOTE(12, 523.25), to: NOTE(12, 523.25) },
+    );
+  }
+  const sparkles = combo ? 9 : 6;
+  for (let index = 0; index < sparkles; index += 1) {
+    const frequency = between(random, 3200, 7600);
+    voices.push({ kind: 'tone', at: 0.05 + random() * 0.4, duration: between(random, 0.1, 0.24), gain: between(random, 0.025, 0.05), wave: 'sine', from: frequency, to: frequency * 0.97 });
+  }
+  return voices;
+}
+
+/** Entrée dans un nouveau décor (Crystal, Galaxy, Legendary) : trois notes qui montent, amples, sur un petit souffle. */
+export function planMode(): Voice[] {
+  return [
+    { kind: 'noise', at: 0, duration: 0.5, gain: 0.07, filter: 'bandpass', from: 700, to: 3800, q: 1.2 },
+    ...[0, 7, 12].map((semitones, index) => ({ kind: 'tone', at: index * 0.1, duration: 0.42, gain: 0.08, wave: 'sine', from: NOTE(semitones, 523.25), to: NOTE(semitones, 523.25) }) as Voice),
+  ];
+}
+
 /** Départ : trois notes qui montent. */
 export function planStart(): Voice[] {
   return [0, 4, 7].map((semitones, index) => ({ kind: 'tone', at: index * 0.085, duration: 0.2, gain: 0.09, wave: 'triangle', from: NOTE(semitones), to: NOTE(semitones) }) as Voice);
@@ -185,6 +220,16 @@ export class SmashAudio {
 
   levelUp(): void {
     this.play(planLevelUp());
+  }
+
+  /** Palier de série (5 pots, COMBO). */
+  milestone(milestone: StreakMilestone): void {
+    this.play(planMilestone(milestone, this.random));
+  }
+
+  /** Nouveau décor. */
+  mode(): void {
+    this.play(planMode());
   }
 
   start(): void {

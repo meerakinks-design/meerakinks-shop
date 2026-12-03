@@ -6,6 +6,7 @@ import { formatDateTime, formatDay } from '@/lib/admin-format';
 import { ADMIN_CUSTOMERS_PATH, adminOrderPath } from '@/lib/constants/admin-orders';
 import { ADMIN_CUSTOMER_DATA_PATH } from '@/lib/constants/retention';
 import { formatFcfa } from '@/lib/money';
+import { formatDisplayTotal } from '@/lib/shop/order-admin';
 import { formatPhoneDisplay } from '@/lib/shop/phone';
 import { whatsappLink } from '@/lib/shop/whatsapp';
 import { requireAdminPage } from '@/server/auth/guards';
@@ -82,7 +83,7 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
                       <DeliveryBadge status={order.deliveryStatus} />
                       <PaymentBadge status={order.paymentStatus} />
                     </span>
-                    <span className="money">{order.total === null ? 'Total à confirmer' : formatFcfa(order.total)}</span>
+                    <span className="money">{formatDisplayTotal({ amount: order.displayAmount, estimated: order.totalEstimated })}</span>
                   </span>
                 </Link>
               </li>

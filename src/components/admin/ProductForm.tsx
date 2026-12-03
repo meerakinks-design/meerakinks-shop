@@ -207,6 +207,10 @@ export function ProductForm({ initial, categories }: ProductFormProps) {
         </p>
       )}
 
+      <p className="help-text video-jump">
+        <a href="#video">↓ Aller à la vidéo d’utilisation</a> (envoi de la vidéo : plus bas, après les photos)
+      </p>
+
       <div className="form-columns">
         <section className="card form-section">
           <h2>Informations</h2>
@@ -346,11 +350,12 @@ export function ProductForm({ initial, categories }: ProductFormProps) {
           />
         </section>
 
-        <section className="card form-section">
+        <section className="card form-section video-section" id="video">
           <h2>Vidéo d’utilisation</h2>
           <VideoUploader
             value={values.usageVideo}
             onChange={(usageVideo) => setValues((current) => ({ ...current, usageVideo }))}
+            legend="Envoyer la vidéo"
             help="Une courte vidéo qui montre comment utiliser ce produit (ou cette offre) : elle s’affiche en bas de sa page. MP4, WebM ou MOV, 100 Mo maximum, envoyée directement chez Cloudinary."
           />
           {renderError('usageVideo')}

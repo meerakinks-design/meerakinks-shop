@@ -1,4 +1,5 @@
 import type { ZoneTypeValue } from '@/lib/constants/order';
+import { isEmailOnlyPhone } from '@/lib/shop/phone';
 import { DELIVERY_STATUS_LABELS, PAYMENT_STATUS_LABELS, type DeliveryStatusValue, type PaymentStatusValue } from '@/lib/constants/order-status';
 import { ORDERS_EXPORT_ZONE_LABELS, type OrdersExportFormat } from '@/lib/constants/orders-export';
 import { formatPlaceLabel } from '@/lib/shop/order-types';
@@ -141,7 +142,7 @@ export function buildExportRow(order: ExportOrder): ExportCell[] {
     text(order.reference),
     { at: order.createdAt },
     text(order.customer.fullName.trim()),
-    text(order.customer.phone),
+    text(isEmailOnlyPhone(order.customer.phone) ? '' : order.customer.phone),
     text(order.customer.email ?? ''),
     ORDERS_EXPORT_ZONE_LABELS[order.zoneType],
     text(formatPlaceLabel(order.zoneType, order.shippingCity, order.shippingCountry)),

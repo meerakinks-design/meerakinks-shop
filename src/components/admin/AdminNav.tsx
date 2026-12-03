@@ -68,6 +68,13 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M21 20H3" />
     </svg>
   ),
+  infrastructure: (
+    <svg {...ICON_PROPS}>
+      <rect x="3.5" y="4.5" width="17" height="6" rx="1.6" />
+      <rect x="3.5" y="13.5" width="17" height="6" rx="1.6" />
+      <path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6" />
+    </svg>
+  ),
   settings: (
     <svg {...ICON_PROPS}>
       <circle cx="12" cy="12" r="3.1" />
@@ -108,6 +115,8 @@ const ITEMS = [
   { href: '/admin/livraison', label: 'Livraison', short: 'Livraison', exact: false, icon: 'delivery', ownerOnly: true, group: 'Boutique' },
   // Statistiques de visites : réservées à la propriétaire (cahier §7.6).
   { href: '/admin/analytics', label: 'Analytics', short: 'Stats', exact: false, icon: 'analytics', ownerOnly: true, group: 'Boutique' },
+  // Consommation des services (Neon, Cloudinary, Vercel, Resend) et alertes de seuil : réservée à la propriétaire.
+  { href: '/admin/infrastructure', label: 'Infrastructure', short: 'Infra', exact: false, icon: 'infrastructure', ownerOnly: true, group: 'Boutique' },
 ] as const;
 
 export function AdminNav({ variant = 'side', isOwner = false }: { variant?: Variant; isOwner?: boolean }) {

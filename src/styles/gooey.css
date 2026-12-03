@@ -15,11 +15,12 @@
 .hs-blob-dot { width: var(--hs-size); }
 .hs-blob-bar { width: var(--hs-bar); }
 .hs-goo-edge .hs-blob { background: var(--color-brown); }
-.hs-goo-fill .hs-blob { height: calc(100% - 4px); margin: 2px; background: var(--color-bg); }
+.hs-goo-fill .hs-blob { height: calc(100% - 4px); margin: 2px; background: var(--hs-fill, var(--color-bg)); }
 .hs-goo-fill .hs-blob-dot { width: calc(var(--hs-size) - 4px); }
 .hs-goo-fill .hs-blob-bar { width: max(0px, calc(var(--hs-bar) - 4px)); }
 .hs-field { position: absolute; top: 0; right: calc(var(--hs-size) + var(--p) * var(--hs-gap)); z-index: 1; width: var(--hs-bar); height: 100%; margin: 0; overflow: hidden; opacity: max(0, min(1, calc((var(--p) - 0.5) * 2))); }
-.hs[data-open='false'] .hs-field { visibility: hidden; transition: visibility 0s linear 0.4s; }
+.hs[data-open='false'] .hs-field { pointer-events: none; }
+.hs[data-open='true'] .hs-field { pointer-events: auto; }
 .hs-field input { position: absolute; top: 0; right: 0; box-sizing: border-box; width: calc(var(--hs-w) - var(--hs-size) - var(--hs-gap)); height: 100%; min-height: 0; margin: 0; padding: 0 0.5rem 0 1rem; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--color-brown); font: inherit; font-size: 1rem; font-weight: 700; outline: none; appearance: none; -webkit-appearance: none; }
 .hs-field input::placeholder { color: var(--color-brown); opacity: 0.6; }
 .hs-field input::-webkit-search-cancel-button, .hs-field input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }

@@ -32,6 +32,8 @@ export interface OrderCreated extends OrderRecap {
   deliveryDelay?: DelayRange;
   /** Lien wa.me construit à partir de la commande ENREGISTRÉE ; null si le numéro de la vendeuse n'est pas configuré. */
   whatsappUrl: string | null;
+  /** Moyen choisi par le client : WHATSAPP (redirection vers la vendeuse) ou EMAIL (aucune redirection ; la vendeuse est alertée par e-mail). */
+  contactChannel?: 'WHATSAPP' | 'EMAIL';
 }
 
 export function formatPlaceLabel(zoneType: ZoneTypeValue, city: string, country: string): string {

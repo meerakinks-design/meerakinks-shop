@@ -6,6 +6,7 @@ const base = (overrides: Record<string, unknown> = {}): Record<string, unknown> 
   idempotencyKey: KEY,
   items: [{ productId: 'prod_1', quantity: 2 }],
   fullName: 'Awa Koné',
+  contactChannel: 'WHATSAPP',
   phoneDialCode: '225',
   phone: '07 00 00 00 00',
   email: '',
@@ -105,6 +106,23 @@ describe('commande — identité et téléphone', () => {
   });
   it('refuse un email mal formé', () => {
     expect(fieldErrors(base({ email: 'pas-un-email' }))?.email?.[0]).toBe('Adresse email invalide.');
+  });
+});
+
+describe('commande — WhatsApp OU e-mail', () => {
+  it('sans choix : erreur sur le choix, en français', () => {
+    expect(fieldErrors(base({ contactChannel: '' }))?.contactChannel?.[0]).toBe('Choisissez comment être contacté : WhatsApp ou e-mail.');
+    const { contactChannel: _removed, ...without } = base();
+    expect(fieldErrors(without)?.contactChannel).toBeDefined();
+  });
+  it('e-mail choisi : l’adresse suffit, aucun numéro demandé ; la fiche client est identifiée par l’adresse (pas un faux numéro WhatsApp)', () => {
+    const parsed = orderInputSchema.parse(base({ contactChannel: 'EMAIL', phone: '', email: ' Awa@Example.com ' }));
+    expect(parsed.email).toBe('awa@example.com');
+    expect(parsed.phoneE164).toBe('email:awa@example.com');
+  });
+  it('e-mail choisi sans adresse : erreur sur l’e-mail ; WhatsApp choisi sans numéro : erreur sur le numéro', () => {
+    expect(fieldErrors(base({ contactChannel: 'EMAIL', phone: '', email: '' }))?.email?.[0]).toBe('Indiquez votre adresse e-mail.');
+    expect(fieldErrors(base({ contactChannel: 'WHATSAPP', phone: '' }))?.phone?.[0]).toBe('Indiquez votre numéro de téléphone.');
   });
 });
 

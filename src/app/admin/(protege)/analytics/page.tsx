@@ -8,12 +8,13 @@ import { ADMIN_HOME_PATH } from '@/lib/constants/auth';
 import { HOME_ANALYTICS_ENABLED } from '@/lib/constants/features';
 import { ANALYTICS_DETAIL_RETENTION_DAYS } from '@/lib/constants/retention';
 import { requireAdminPage } from '@/server/auth/guards';
-import { getAnalyticsOverview, getVisitorJourney } from '@/server/services/analytics-stats.service';
+import { Pagination } from '@/components/admin/Pagination';
+import { getAnalyticsOverview, getVisitorJourney, listVisitors } from '@/server/services/analytics-stats.service';
 
 export const metadata: Metadata = { title: 'Analytics' };
 export const dynamic = 'force-dynamic';
 
-type SearchParams = { jours?: string | string[]; visiteur?: string | string[] };
+type SearchParams = { jours?: string | string[]; visiteur?: string | string[]; page?: string | string[] };
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -98,7 +99,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
   }
 
   const days = parsePeriod(searchParams.jours);
-  const overview = await getAnalyticsOverview(days);
+  const rawPage = Number(first(searchParams.page));
+  const [overview, visitors] = await Promise.all([getAnalyticsOverview(days), listVisitors(days, Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 10_000 ? rawPage : 1)]);
   const kpis: KpiItem[] = [
     { key: 'visitors', label: 'Visiteurs', value: String(overview.visitors), hint: `${overview.newVisitors} nouveaux · ${overview.returningVisitors} de retour`, series: overview.series.visitors, unit: 'count', chartTitle: 'Visiteurs par jour', valueName: 'Visiteurs', summary: 'none' },
     { key: 'visits', label: 'Visites', value: String(overview.visits), series: overview.series.visits, unit: 'count', chartTitle: 'Visites par jour', valueName: 'Visites', summary: 'sum' },
@@ -165,9 +167,11 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
       </section>
 
       <section className="card card-wide stack" aria-label="Derniers visiteurs">
-        <h2>Derniers visiteurs</h2>
-        {overview.recent.length === 0 ? (
-          <p className="help-text">Aucun visiteur pour l’instant.</p>
+        <h2>
+          Derniers visiteurs <span className="help-text">({visitors.total} sur la période)</span>
+        </h2>
+        {visitors.rows.length === 0 ? (
+          <p className="help-text">Aucun visiteur sur la période.</p>
         ) : (
           <div className="table-scroll">
             <table>
@@ -185,7 +189,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
                 </tr>
               </thead>
               <tbody>
-                {overview.recent.map((visitor) => (
+                {visitors.rows.map((visitor) => (
                   <tr key={visitor.id}>
                     <td data-label="Dernière activité">{formatAbidjanDateTime(visitor.lastSeenAt)}</td>
                     <td data-label="Zone">{visitor.place}</td>
@@ -204,6 +208,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
             </table>
           </div>
         )}
+        <Pagination basePath="/admin/analytics" params={{ jours: first(searchParams.jours) }} page={visitors.page} pageCount={visitors.pageCount} />
       </section>
     </main>
   );

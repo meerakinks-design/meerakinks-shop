@@ -26,6 +26,7 @@ import { ProductCard } from './ProductCard';
 import { ProductImage } from './ProductImage';
 import { ProductPurchase } from './ProductPurchase';
 import Spaghetti from './Spaghetti';
+import { TrustStats } from './TrustStats';
 import { effectivePrice } from '@/lib/shop/product-display';
 import { summarize } from '@/lib/shop/seo';
 
@@ -236,6 +237,12 @@ export function Why({ storeName }: { storeName: string }) {
             </li>
           ))}
         </ol>
+        {/* Chiffres clés (2 déc. 2026) : la preuve sociale juste après les étapes, avant les produits. Les chiffres finaux sont dans le HTML ; les compteurs se jouent au défilement. */}
+        <div className="trust">
+          <Spaghetti as="h3" mode="chars" className="trust-title">{copy.trust.title}</Spaghetti>
+          <p className="trust-text">{copy.trust.text}</p>
+          <TrustStats copy={copy.trust} />
+        </div>
       </div>
     </section>
   );

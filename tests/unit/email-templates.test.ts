@@ -109,7 +109,7 @@ describe('accusé de réception au client', () => {
     const outside = customer(receipt({ delivery: { zoneType: 'INTERIOR', country: 'Côte d’Ivoire', city: 'Bouaké', address: 'Quartier Air France' }, upfrontAmount: null }));
     expect(outside.text).toContain('le paiement intégral de la commande est requis avant l’expédition');
     expect(outside.text).not.toContain('communes d’Abidjan');
-    expect(customer().text).toContain('Après réception de la commande, l’équipe vous contacte sur WhatsApp afin de :');
+    expect(customer().text).toContain('Après réception de la commande, l’équipe vous écrit par e-mail, à cette adresse, afin de :');
   });
 
   it('ne promet rien : ni paiement reçu, ni délai de livraison (RM-10, RM-42)', () => {

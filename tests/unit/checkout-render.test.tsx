@@ -55,7 +55,7 @@ describe('formulaire de commande — champs', () => {
   const html = form();
 
   it('affiche les champs du cahier §6.2, chacun avec son libellé', () => {
-    for (const label of ['Nom complet', 'Téléphone (WhatsApp)', 'Email', 'Adresse précise', 'Précisions', 'Note pour notre équipe']) {
+    for (const label of ['Nom complet', 'Comment vous contacter ?', 'Adresse précise', 'Précisions', 'Note pour notre équipe']) {
       expect(html).toContain(label);
     }
     expect(html).toContain('(facultatif)');
@@ -63,6 +63,23 @@ describe('formulaire de commande — champs', () => {
     expect(html).toContain('Une commune d’Abidjan');
     expect(html).toContain('Une autre ville de Côte d’Ivoire');
     expect(html).toContain('Un autre pays');
+  });
+
+  it('le client DOIT choisir WhatsApp ou e-mail : aucun choix présélectionné, ni numéro ni e-mail tant qu’il n’a pas choisi', () => {
+    expect(html).toContain('Choisir : WhatsApp ou e-mail');
+    expect(html).toContain('name="contactChannel"');
+    expect(html).not.toContain('type="tel"');
+    expect(html).not.toContain('type="email"');
+  });
+
+  it('WhatsApp choisi : seul le numéro est demandé ; e-mail choisi : seule l’adresse est demandée', () => {
+    const whatsapp = form({}, { contactChannel: 'WHATSAPP' });
+    expect(whatsapp).toContain('WhatsApp s’ouvre automatiquement');
+    expect(whatsapp).not.toContain('type="email"');
+    const email = form({}, { contactChannel: 'EMAIL' });
+    expect(email).toContain('type="email"');
+    expect(email).toContain('Pas de WhatsApp');
+    expect(email).not.toContain('type="tel"');
   });
 
   it('un seul champ « Nom complet » (plus de prénom ni de nom séparés)', () => {
@@ -286,6 +303,14 @@ describe('page de confirmation', () => {
     expect(html).not.toContain('wa.me');
     expect(html).not.toContain('Ouvrir WhatsApp avec ma commande');
     expect(html).toContain('L’équipe vous contactera sur WhatsApp');
+  });
+
+  it('client « e-mail » : aucune redirection WhatsApp, un texte dit que l’e-mail est parti et que l’équipe est prévenue', () => {
+    const html = renderToStaticMarkup(<OrderConfirmation order={order({ whatsappUrl: null, contactChannel: 'EMAIL' })} depositAmount={2000} />);
+    expect(html).not.toContain('wa.me');
+    expect(html).not.toContain('WhatsApp s’ouvre tout seul');
+    expect(html).toContain('aucun WhatsApp ne s’ouvre');
+    expect(html).toContain('notre équipe est prévenue');
   });
 
   it('ne présente jamais un paiement comme reçu (RM-10)', () => {

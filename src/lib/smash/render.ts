@@ -137,7 +137,9 @@ export class SmashRenderer {
     for (const bug of effects.bugs) if (bug.state === 'crawl') this.drawBugAt(bug);
 
     // Le pot piège porte une lueur rouge qui pulse : on le repère d'un coup d'œil, même quand le jeu s'emballe.
-    for (const pot of engine.pots) if (isTrapKind(pot.kind)) this.drawTrapGlow(pot.x, pot.y, pot.radius, now);
+    // Sur un décor sombre (Crystal, Galaxy, Legendary) le piège brun-olive se fondrait dans le fond : la lueur est plus vive et cerclée de clair.
+    const darkEnv = engine.environment !== 'classic';
+    for (const pot of engine.pots) if (isTrapKind(pot.kind)) this.drawTrapGlow(pot.x, pot.y, pot.radius, now, darkEnv);
 
     for (const pot of engine.pots) {
       if (this.uses3d(pot.kind)) continue;
@@ -162,6 +164,9 @@ export class SmashRenderer {
     for (const shard of effects.shards) this.drawShard(shard);
     // Les pots et les moitiés ouvertes passent devant les éclats et les gouttes : c'est la coupe qu'on veut voir.
     this.draw3d(engine, effects);
+
+    // Explosions de série : lumière additive, par-dessus les pots (jamais sur les annonces).
+    if (effects.glows.length > 0 || effects.sparks.length > 0) this.drawLights(effects, engine.environment === 'galaxy' || engine.environment === 'legendary');
 
     // Les bêtes encore en l'air passent devant tout : elles jaillissent vers le joueur.
     for (const bug of effects.bugs) if (bug.state === 'air') this.drawBugAt(bug);
@@ -224,19 +229,86 @@ export class SmashRenderer {
     });
   }
 
-  /** Lueur rouge sous le pot piège. */
-  private drawTrapGlow(x: number, y: number, radius: number, now: number): void {
+  /** Lueur rouge sous le pot piège ; sur un décor sombre, plus vive et cerclée d'un liseré clair. */
+  private drawTrapGlow(x: number, y: number, radius: number, now: number, dark = false): void {
     const { ctx } = this;
     const pulse = 0.5 + 0.5 * Math.sin(now * 0.009);
-    const reach = radius * (1.7 + 0.25 * pulse);
+    const reach = radius * ((dark ? 2.1 : 1.7) + 0.25 * pulse);
     const glow = ctx.createRadialGradient(x, y, radius * 0.4, x, y, reach);
-    glow.addColorStop(0, `rgba(214,48,32,${0.26 + 0.14 * pulse})`);
-    glow.addColorStop(1, 'rgba(214,48,32,0)');
+    glow.addColorStop(0, `rgba(${dark ? '255,64,44' : '214,48,32'},${(dark ? 0.5 : 0.26) + 0.14 * pulse})`);
+    glow.addColorStop(1, `rgba(${dark ? '255,64,44' : '214,48,32'},0)`);
     ctx.save();
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(x, y, reach, 0, Math.PI * 2);
     ctx.fill();
+    if (dark) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 1.12, 0, Math.PI * 2);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = `rgba(255,240,230,${0.5 + 0.35 * pulse})`;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Couleur d'une étincelle ou d'un halo, opacité comprise. Sur fond clair les teintes sont plus denses (sinon elles disparaissent). */
+  private lightColor(tint: 'palette' | 'gold' | 'white', paletteIndex: number, alpha: number, onDark: boolean): string {
+    if (tint === 'white') return `rgba(255,255,255,${alpha})`;
+    if (tint === 'gold') return onDark ? `rgba(255,214,102,${alpha})` : `rgba(255,170,10,${alpha})`;
+    const { h, s } = this.palette(paletteIndex);
+    return `hsla(${Math.round(h)},${Math.round(clamp(s + 25, 65, 96))}%,${onDark ? 72 : 56}%,${alpha})`;
+  }
+
+  /**
+   * Halos puis étincelles de l'explosion de série. Décor sombre (Galaxy, Legendary) : lumière additive (`lighter`). Fond clair
+   * (classique, Crystal) : l'additif ne se verrait pas, les halos sont dessinés en couleur et les étincelles reçoivent un
+   * liseré brun sous leur cœur lumineux.
+   */
+  private drawLights(effects: Effects, onDark: boolean): void {
+    const { ctx } = this;
+    ctx.save();
+    if (onDark) ctx.globalCompositeOperation = 'lighter';
+    for (const glow of effects.glows) {
+      const progress = glow.life / glow.maxLife;
+      const radius = glow.radius * (0.35 + 0.65 * Math.sqrt(progress));
+      const gradient = ctx.createRadialGradient(glow.x, glow.y, 0, glow.x, glow.y, radius);
+      gradient.addColorStop(0, this.lightColor(glow.tint === 'white' && !onDark ? 'gold' : glow.tint, glow.paletteIndex, (onDark ? 0.7 : 0.55) * (1 - progress), onDark));
+      gradient.addColorStop(1, this.lightColor(glow.tint === 'white' && !onDark ? 'gold' : glow.tint, glow.paletteIndex, 0, onDark));
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(glow.x, glow.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.lineCap = 'round';
+    for (const spark of effects.sparks) {
+      const progress = spark.life / spark.maxLife;
+      const alpha = Math.min(1, (1 - progress) * 1.8);
+      const shrink = 1 - progress * 0.55;
+      const width = spark.size * shrink;
+      // Un trait qui suit la vitesse : l'étincelle file, elle ne flotte pas ; une tête ronde au bout, comme une vraie particule.
+      const tailX = spark.x - spark.vx * 0.045;
+      const tailY = spark.y - spark.vy * 0.045;
+      if (!onDark) {
+        ctx.beginPath();
+        ctx.moveTo(spark.x, spark.y);
+        ctx.lineTo(tailX, tailY);
+        ctx.lineWidth = width + 2.2;
+        ctx.strokeStyle = `rgba(92,40,14,${0.38 * alpha})`;
+        ctx.stroke();
+      }
+      const color = this.lightColor(spark.tint, spark.paletteIndex, alpha, onDark);
+      ctx.beginPath();
+      ctx.moveTo(spark.x, spark.y);
+      ctx.lineTo(tailX, tailY);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(spark.x, spark.y, width * 0.75, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -474,33 +546,44 @@ export class SmashRenderer {
   private drawPopup(popup: Effects['popups'][number]) {
     const { ctx } = this;
     const progress = popup.life / popup.maxLife;
-    // Temps perdu : plus gros, rouge vif ; annonce de niveau : très gros, beige chaud ; temps gagné : blanc cerclé de brun.
+    // Temps perdu : plus gros, rouge vif ; annonces (niveau, décor, série, COMBO) : de plus en plus grandes ; temps gagné : blanc cerclé de brun.
     const style =
       popup.tone === 'penalty'
-        ? { size: 30, fill: '#ff5b47', stroke: 'rgba(60,8,4,0.92)', width: 5.5 }
+        ? { size: 30, fill: '#ff5b47', stroke: 'rgba(60,8,4,0.92)', width: 5.5, kick: 0.28 }
         : popup.tone === 'info'
-          ? { size: 34, fill: '#fff1d6', stroke: 'rgba(89,38,20,0.92)', width: 6 }
-          : { size: 22, fill: '#ffffff', stroke: 'rgba(34,24,18,0.85)', width: 4.2 };
+          ? { size: 34, fill: '#fff1d6', stroke: 'rgba(89,38,20,0.92)', width: 6, kick: 0.28 }
+          : popup.tone === 'streak'
+            ? { size: 32, fill: '#ffe9a8', stroke: 'rgba(89,38,20,0.94)', width: 6.5, kick: 0.4 }
+            : popup.tone === 'combo'
+              ? { size: 50, fill: '#ffd23f', stroke: 'rgba(110,26,8,0.96)', width: 9, kick: 0.55 }
+              : popup.tone === 'mode'
+                ? { size: 36, fill: '#ffffff', stroke: 'rgba(24,12,64,0.94)', width: 7.5, kick: 0.35 }
+                : { size: 22, fill: '#ffffff', stroke: 'rgba(34,24,18,0.85)', width: 4.2, kick: 0.28 };
     ctx.save();
     ctx.globalAlpha = Math.min(1, (1 - progress) * 2);
-    const pop = 1 + 0.28 * Math.max(0, 1 - progress * 5);
-    ctx.font = `800 ${Math.round(style.size * pop)}px ${this.font}`;
+    // Le texte « tombe » à sa taille au début : plus l'annonce est importante, plus le coup est marqué.
+    const pop = 1 + style.kick * Math.max(0, 1 - progress * 5);
+    ctx.font = `800 ${style.size}px ${this.font}`;
+    // Jamais plus large que le plateau (« LEGENDARY SMASH » sur un téléphone de 320 px).
+    const fit = Math.min(1, Math.max(0.5, (this.width - 28) / Math.max(1, ctx.measureText(popup.text).width * (1 + style.kick))));
+    const size = Math.round(style.size * fit * pop);
+    ctx.font = `800 ${size}px ${this.font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     // Les annonces et le texte ne sortent jamais du plateau.
     const x = clamp(popup.x, 54, Math.max(54, this.width - 54));
-    ctx.lineWidth = style.width;
+    ctx.lineWidth = style.width * fit;
     ctx.strokeStyle = style.stroke;
     ctx.strokeText(popup.text, x, popup.y);
     ctx.fillStyle = style.fill;
     ctx.fillText(popup.text, x, popup.y);
     if (popup.sub) {
-      ctx.font = `800 ${Math.round(13 * pop)}px ${this.font}`;
+      ctx.font = `800 ${Math.round(13 * pop * Math.max(fit, 0.85))}px ${this.font}`;
       ctx.lineWidth = 3.4;
-      ctx.strokeText(popup.sub, x, popup.y + style.size * 0.78);
+      ctx.strokeText(popup.sub, x, popup.y + style.size * 0.78 * fit);
       ctx.fillStyle = 'rgba(255,236,200,0.96)';
-      ctx.fillText(popup.sub, x, popup.y + style.size * 0.78);
+      ctx.fillText(popup.sub, x, popup.y + style.size * 0.78 * fit);
     }
     ctx.restore();
   }

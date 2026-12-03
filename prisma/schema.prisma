@@ -107,6 +107,7 @@ enum EmailType {
   ORDER_RECEIVED_CUSTOMER  // accusé de réception au client (si email fourni)
   STATUS_CHANGED_CUSTOMER  // changement de statut (si activé et email fourni)
   NEW_VISITOR              // alerte d’arrivée analytics (consentement requis)
+  MONITOR_ALERT            // alerte de seuil de consommation d’un service (Neon, Cloudinary, Vercel, Resend)
 }
 
 enum EmailStatus {
@@ -630,3 +631,45 @@ model RateLimitBucket {
 }
 
 // L’assistant IA reste hors de cette itération : il lira ces modèles en lecture seule dans une phase dédiée.
+
+// ---------------------------------------------------------------------------
+// Surveillance des services (lot 4 : /admin/infrastructure)
+// ---------------------------------------------------------------------------
+
+enum ServiceName {
+  NEON
+  CLOUDINARY
+  VERCEL
+  RESEND
+}
+
+enum UsageSource {
+  API         // mesuré chez le fournisseur
+  DATABASE    // mesuré dans notre base (taille)
+  LOCAL_COUNT // compté dans notre base (e-mails envoyés)
+  MANUAL      // saisi à la main par la propriétaire
+}
+
+// Un relevé de consommation. Rétention : MONITORING_RETENTION_DAYS (400 jours), purgé par la tâche quotidienne.
+model ServiceUsageSnapshot {
+  id      String      @id @default(cuid())
+  service ServiceName
+  metric  String // ex. « storage_bytes », « credits », « emails_day » (liste : lib/monitoring/metrics.ts)
+  used    Float
+  limit   Float? // limite de l'offre au moment du relevé ; null = pas de limite propre à cette métrique
+  unit    String // bytes | count | credits | hours
+  source  UsageSource
+  takenAt DateTime    @default(now())
+
+  @@index([service, metric, takenAt])
+}
+
+// Une alerte déjà envoyée : `monitor:SERVICE:METRIC:NIVEAU:AAAA-MM`. Unique : une fois par seuil, par métrique et par mois.
+model ServiceAlert {
+  id        String      @id @default(cuid())
+  service   ServiceName
+  metric    String
+  level     String
+  dedupeKey String      @unique
+  createdAt DateTime    @default(now())
+}

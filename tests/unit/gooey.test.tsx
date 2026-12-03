@@ -61,9 +61,10 @@ describe('recherche de l’en-tête', () => {
 });
 
 describe('fiche produit : le prix est sur les boutons', () => {
-  it('plus de prix sous le titre : seule l’étiquette « Économie » d’une offre reste', () => {
+  it('sous le titre : une offre garde son ancien prix barré et « Économie » ; le prix réel est sur les boutons', () => {
     expect(renderToStaticMarkup(<FichePrice price={8000} salePrice={null} savingOnly />)).toBe('');
     const offer = renderToStaticMarkup(<FichePrice price={10500} salePrice={10000} savingOnly />);
+    expect(offer).toContain('<s ');
     expect(offer).toContain('fiche-saving');
     expect(offer).not.toContain('fiche-price-now');
     expect(read('src/components/shop/ProductFiche.tsx')).toContain('<FichePrice price={product.price} salePrice={product.salePrice} savingOnly />');

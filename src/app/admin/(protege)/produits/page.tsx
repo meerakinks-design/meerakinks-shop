@@ -106,6 +106,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     </span>
                   </span>
                   <span className="badge-row">
+                    <span className={`badge ${product.usageVideoUrl ? 'badge-ok' : 'badge-muted'}`}>{product.usageVideoUrl ? 'Vidéo ✓' : 'Sans vidéo'}</span>
                     {needsRestock(product.stock) && <span className="badge badge-warn">{isBundleProduct(product.slug) ? 'Un soin à recharger' : 'À recharger'}</span>}
                     <span className={`badge ${BADGE_BY_STATUS[product.status]}`}>{PRODUCT_STATUS_LABELS[product.status]}</span>
                   </span>

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { IDEMPOTENCY_KEY_PATTERN, ORDER_LIMITS, ZONE_TYPES, type ZoneTypeValue } from '@/lib/constants/order';
 import { MAX_CART_LINES } from '@/lib/shop/cart';
-import { DEFAULT_DIAL_CODE, normalizePhone } from '@/lib/shop/phone';
+import { DEFAULT_DIAL_CODE, emailOnlyPhone, normalizePhone } from '@/lib/shop/phone';
 import { cartItemSchema } from '@/lib/validation/cart.schema';
 
 // Schéma de la commande : le MÊME code valide le formulaire (confort) et le serveur (vérité).
@@ -60,6 +60,9 @@ const PLACE_REQUIRED_MESSAGES: Record<ZoneTypeValue, string> = {
   INTERNATIONAL: 'Indiquez votre pays.',
 };
 
+export const CONTACT_CHANNELS = ['WHATSAPP', 'EMAIL'] as const;
+export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
+
 const baseOrderSchema = z.object({
   idempotencyKey: z.string({ required_error: 'Clé de commande manquante.' }).regex(IDEMPOTENCY_KEY_PATTERN, 'Clé de commande invalide.'),
   items: z.array(cartItemSchema).min(1, 'Votre panier est vide.').max(MAX_CART_LINES),
@@ -67,11 +70,9 @@ const baseOrderSchema = z.object({
   /** « Nom complet » : nom et prénom dans un seul champ. */
   fullName: requiredLine(2, ORDER_LIMITS.fullName, 'Indiquez votre nom et prénom.', 'Votre nom doit compter au moins 2 caractères.'),
   phoneDialCode: z.string().trim().max(8).default(DEFAULT_DIAL_CODE),
-  phone: z
-    .string({ required_error: 'Indiquez votre numéro de téléphone.', invalid_type_error: 'Indiquez votre numéro de téléphone.' })
-    .trim()
-    .min(1, 'Indiquez votre numéro de téléphone.')
-    .max(ORDER_LIMITS.phone, 'Ce numéro de téléphone est trop long.'),
+  /** Le client DOIT choisir un moyen : WhatsApp (numéro, redirection vers la vendeuse) ou e-mail (adresse, aucune redirection, la vendeuse est alertée par e-mail). */
+  contactChannel: z.enum(CONTACT_CHANNELS, { errorMap: () => ({ message: 'Choisissez comment être contacté : WhatsApp ou e-mail.' }) }),
+  phone: z.string().trim().max(ORDER_LIMITS.phone, 'Ce numéro de téléphone est trop long.').optional().default(''),
   email: optionalEmail,
 
   zoneType: z.enum(ZONE_TYPES, { errorMap: () => ({ message: 'Choisissez une zone de livraison.' }) }),
@@ -111,17 +112,26 @@ export const orderInputSchema = baseOrderSchema
     }
     // Vérifié ici (et non seulement dans la transformation) pour que TOUTES les erreurs sortent en une seule fois :
     // une transformation ne s'exécute que si le reste du formulaire est déjà valide.
-    const phone = normalizePhone(value.phoneDialCode, value.phone);
-    if (!phone.ok && value.phone.length > 0) {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: ['phone'], message: phone.message });
+    // Un seul moyen est exigé, l'autre est ignoré : WhatsApp → numéro valide ; e-mail → adresse (jamais de redirection WhatsApp).
+    if (value.contactChannel === 'WHATSAPP') {
+      const phone = normalizePhone(value.phoneDialCode, value.phone);
+      if (!phone.ok) context.addIssue({ code: z.ZodIssueCode.custom, path: ['phone'], message: phone.message });
+    } else if (!value.email) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['email'], message: 'Indiquez votre adresse e-mail.' });
     }
   })
   .transform((value, context) => {
+    if (value.contactChannel === 'EMAIL') {
+      // Pas de numéro : la fiche client est identifiée par l'adresse (voir EMAIL_ONLY_PHONE_PREFIX).
+      const email = value.email as string;
+      return { ...value, phone: '', email, phoneE164: emailOnlyPhone(email) };
+    }
     const phone = normalizePhone(value.phoneDialCode, value.phone);
     if (!phone.ok) {
       context.addIssue({ code: z.ZodIssueCode.custom, path: ['phone'], message: phone.message });
       return z.NEVER;
     }
+    // Le formulaire n'envoie qu'UN moyen (l'autre est vidé côté navigateur) ; un e-mail reçu en plus d'un numéro WhatsApp reste un simple accusé.
     return { ...value, phoneE164: phone.e164 };
   });
 

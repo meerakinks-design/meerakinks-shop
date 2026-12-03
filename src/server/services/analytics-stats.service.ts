@@ -53,6 +53,55 @@ const FUNNEL_STEPS = [
   { key: 'order_submitted', label: 'Ont envoyé la commande' },
 ] as const;
 
+const VISITOR_SELECT = { id: true, country: true, region: true, city: true, source: true, device: true, browser: true, landingPath: true, firstSeenAt: true, lastSeenAt: true, durationSeconds: true, _count: { select: { events: true } } } as const;
+
+function toRecentVisitor(session: {
+  id: string;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  source: string | null;
+  device: string | null;
+  browser: string | null;
+  landingPath: string | null;
+  firstSeenAt: Date;
+  lastSeenAt: Date;
+  durationSeconds: number;
+  _count: { events: number };
+}): RecentVisitor {
+  return {
+    id: session.id,
+    place: formatGeo({ country: session.country, region: session.region, city: session.city }),
+    source: sourceLabel(session.source),
+    device: session.device ?? 'inconnu',
+    browser: session.browser ?? 'inconnu',
+    landingPath: session.landingPath,
+    firstSeenAt: session.firstSeenAt,
+    lastSeenAt: session.lastSeenAt,
+    durationSeconds: session.durationSeconds,
+    eventCount: session._count.events,
+  };
+}
+
+/** Visiteurs par page sur la période (les plus récents d'abord) : la liste « Derniers visiteurs » du tableau Analytics. */
+export const VISITORS_PAGE_SIZE = 15;
+
+export interface VisitorsPage {
+  rows: RecentVisitor[];
+  total: number;
+  page: number;
+  pageCount: number;
+}
+
+export async function listVisitors(days: number, page: number, now: Date = new Date(), db: StatsDb = prisma): Promise<VisitorsPage> {
+  const where = { lastSeenAt: { gte: periodStart(now, days) } };
+  const total = await db.visitorSession.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / VISITORS_PAGE_SIZE));
+  const current = Math.min(Math.max(1, Math.floor(page) || 1), pageCount);
+  const rows = await db.visitorSession.findMany({ where, orderBy: { lastSeenAt: 'desc' }, skip: (current - 1) * VISITORS_PAGE_SIZE, take: VISITORS_PAGE_SIZE, select: VISITOR_SELECT });
+  return { rows: rows.map(toRecentVisitor), total, page: current, pageCount };
+}
+
 export async function getAnalyticsOverview(days: number, now: Date = new Date(), db: StatsDb = prisma): Promise<AnalyticsOverview> {
   const since = periodStart(now, days);
   const inPeriod = { gte: since };
@@ -99,18 +148,7 @@ export async function getAnalyticsOverview(days: number, now: Date = new Date(),
     topPages: pageGroups.map((group) => ({ label: group.path ?? '/', count: group._count._all })),
     topClicks: clickGroups.map((group) => ({ label: isTrackTarget(group.target) ? TARGET_LABELS[group.target] : (group.target ?? 'Autre'), count: group._count._all })),
     funnel: buildFunnel(FUNNEL_STEPS.map((step, index) => ({ key: step.key, label: step.label, visitors: funnelRows[index]?.length ?? 0 }))),
-    recent: recent.map((session) => ({
-      id: session.id,
-      place: formatGeo({ country: session.country, region: session.region, city: session.city }),
-      source: sourceLabel(session.source),
-      device: session.device ?? 'inconnu',
-      browser: session.browser ?? 'inconnu',
-      landingPath: session.landingPath,
-      firstSeenAt: session.firstSeenAt,
-      lastSeenAt: session.lastSeenAt,
-      durationSeconds: session.durationSeconds,
-      eventCount: session._count.events,
-    })),
+    recent: recent.map(toRecentVisitor),
   };
 }
 

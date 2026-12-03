@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { ORDER_LIMITS, PLACE_LABELS, ZONE_TYPES, ZONE_TYPE_LABELS, type ZoneTypeValue } from '@/lib/constants/order';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { deliveryFeeTag } from '@/content/livraison';
@@ -106,23 +106,21 @@ export function CheckoutForm(props: CheckoutFormProps) {
   const placeLabel = PLACE_LABELS[values.zoneType];
   const international = values.zoneType === 'INTERNATIONAL';
   const phoneError = errors.phone;
-  // Même champ « Contact » que le formulaire de contact : une liste (WhatsApp / e-mail) et, à côté, la valeur. Le numéro WhatsApp reste
-  // OBLIGATOIRE (c'est là que l'équipe confirme la commande) ; l'e-mail est facultatif et ne sert qu'à l'accusé de réception.
-  const [channel, setChannel] = useState<'WHATSAPP' | 'EMAIL'>('WHATSAPP');
-  // Une erreur sur le champ caché le rend visible (et lui donne le focus) : le numéro d'abord, puis l'e-mail. Seul un NOUVEAU message
-  // d'erreur déclenche le changement, pour ne jamais faire basculer la liste pendant que le client tape.
+  // Le client CHOISIT un seul moyen (aucun n'est présélectionné) : WhatsApp → numéro, puis redirection automatique vers la vendeuse après
+  // la commande ; e-mail → adresse, aucune redirection, la vendeuse est alertée par e-mail. Le moyen non choisi n'est jamais envoyé.
+  const channel = values.contactChannel;
+  const channelError = errors.contactChannel;
   const emailError = errors.email;
-  const previousErrors = useRef<{ phone: string | undefined; email: string | undefined }>({ phone: undefined, email: undefined });
+  // Une erreur donne le focus au champ concerné (le choix d'abord, puis le numéro ou l'e-mail) ; seul un NOUVEAU message déclenche le focus.
+  const previousErrors = useRef<Record<'contactChannel' | 'phone' | 'email', string | undefined>>({ contactChannel: undefined, phone: undefined, email: undefined });
   useEffect(() => {
     const was = previousErrors.current;
-    previousErrors.current = { phone: phoneError, email: emailError };
-    const show = (field: 'phone' | 'email') => {
-      setChannel(field === 'phone' ? 'WHATSAPP' : 'EMAIL');
-      window.requestAnimationFrame(() => document.getElementById(`${idPrefix}-${field}`)?.focus());
-    };
-    if (phoneError && phoneError !== was.phone) show('phone');
-    else if (emailError && emailError !== was.email && !phoneError) show('email');
-  }, [phoneError, emailError, idPrefix]);
+    previousErrors.current = { contactChannel: channelError, phone: phoneError, email: emailError };
+    const focus = (field: 'contactChannel' | 'phone' | 'email') => window.requestAnimationFrame(() => document.getElementById(`${idPrefix}-${field}`)?.focus());
+    if (channelError && channelError !== was.contactChannel) focus('contactChannel');
+    else if (phoneError && phoneError !== was.phone) focus('phone');
+    else if (emailError && emailError !== was.email) focus('email');
+  }, [channelError, phoneError, emailError, idPrefix]);
 
   return (
     <form className="checkout-form" noValidate onSubmit={onSubmit} aria-busy={status === 'sending'}>
@@ -150,53 +148,70 @@ export function CheckoutForm(props: CheckoutFormProps) {
         </Field>
 
         <div className="field">
-          <label htmlFor={channel === 'WHATSAPP' ? id('phone') : id('email')}>Contact</label>
+          <label htmlFor={id('contactChannel')}>Comment vous contacter ?</label>
           <div className="contact-input">
-            <select name="replyChannel" aria-label="Moyen de contact" value={channel} onChange={(event) => setChannel(event.target.value === 'EMAIL' ? 'EMAIL' : 'WHATSAPP')}>
+            <select
+              name="contactChannel"
+              value={channel}
+              onChange={(event) => onChange('contactChannel', event.target.value)}
+              required
+              {...a11y(id('contactChannel'), channelError, true)}
+              aria-describedby={channelError ? `${id('contactChannel')}-error` : `${id('contact')}-help`}
+            >
+              <option value="">Choisir : WhatsApp ou e-mail</option>
               <option value="WHATSAPP">WhatsApp</option>
               <option value="EMAIL">E-mail</option>
             </select>
-            <div className="contact-value">
-              {channel === 'WHATSAPP' ? (
-                <PhoneInput
-                  id={id('phone')}
-                  dialCode={values.dialCode}
-                  phone={values.phone}
-                  onDialCodeChange={(dialCode) => onChange('dialCode', dialCode)}
-                  onPhoneChange={(phone) => onChange('phone', phone)}
-                  invalid={Boolean(phoneError)}
-                  describedBy={phoneError ? `${id('phone')}-error` : `${id('contact')}-help`}
-                  maxLength={ORDER_LIMITS.phone}
-                />
-              ) : (
-                <input
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  placeholder="Votre adresse e-mail (facultatif)"
-                  maxLength={ORDER_LIMITS.email}
-                  {...text('email')}
-                  {...a11y(id('email'), errors.email, true)}
-                  aria-describedby={errors.email ? `${id('email')}-error` : `${id('contact')}-help`}
-                />
-              )}
-            </div>
+            {channel !== '' && (
+              <div className="contact-value">
+                {channel === 'WHATSAPP' ? (
+                  <PhoneInput
+                    id={id('phone')}
+                    dialCode={values.dialCode}
+                    phone={values.phone}
+                    onDialCodeChange={(dialCode) => onChange('dialCode', dialCode)}
+                    onPhoneChange={(phone) => onChange('phone', phone)}
+                    invalid={Boolean(phoneError)}
+                    describedBy={phoneError ? `${id('phone')}-error` : `${id('contact')}-help`}
+                    maxLength={ORDER_LIMITS.phone}
+                  />
+                ) : (
+                  <input
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    placeholder="Votre adresse e-mail"
+                    maxLength={ORDER_LIMITS.email}
+                    {...text('email')}
+                    {...a11y(id('email'), errors.email, true)}
+                    aria-describedby={errors.email ? `${id('email')}-error` : `${id('contact')}-help`}
+                  />
+                )}
+              </div>
+            )}
           </div>
-          {phoneError && (
+          {channelError && (
+            <p id={`${id('contactChannel')}-error`} className="field-error">
+              {channelError}
+            </p>
+          )}
+          {channel === 'WHATSAPP' && phoneError && (
             <p id={`${id('phone')}-error`} className="field-error">
               {phoneError}
             </p>
           )}
-          {errors.email && (
+          {channel === 'EMAIL' && errors.email && (
             <p id={`${id('email')}-error`} className="field-error">
               {errors.email}
             </p>
           )}
-          {!phoneError && !errors.email && (
+          {!channelError && !(channel === 'WHATSAPP' && phoneError) && !(channel === 'EMAIL' && errors.email) && (
             <p id={`${id('contact')}-help`} className="help-text">
               {channel === 'WHATSAPP'
-                ? 'Notre équipe vous contactera sur ce numéro.'
-                : 'Facultatif : pour recevoir un accusé de réception. Votre numéro WhatsApp reste nécessaire pour confirmer la commande.'}
+                ? 'Après votre commande, WhatsApp s’ouvre automatiquement vers notre équipe avec votre message déjà rédigé.'
+                : channel === 'EMAIL'
+                  ? 'Pas de WhatsApp : vous recevez votre confirmation par e-mail et notre équipe est prévenue, elle vous écrira à cette adresse.'
+                  : 'Un seul choix suffit : WhatsApp (ouverture automatique de la conversation) ou e-mail (aucune redirection).'}
             </p>
           )}
         </div>

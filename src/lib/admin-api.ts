@@ -2,7 +2,10 @@
 import { deleteJson, postJson, putJson } from '@/lib/api-client';
 import { ADMIN_ORDERS_API_PATH } from '@/lib/constants/admin-orders';
 import type { CloudinaryResourceType, UploadKind } from '@/lib/constants/images';
+import { MONITORING_REFRESH_API_PATH, MONITORING_USAGE_API_PATH } from '@/lib/constants/service-limits';
 import type { DeliveryStatusValue } from '@/lib/constants/order-status';
+import type { UsageLevel } from '@/lib/monitoring/levels';
+import type { ManualVercelMetric, ServiceKey } from '@/lib/monitoring/metrics';
 import type { StockSignal } from '@/lib/shop/stock';
 import type { CategoryFormInput } from '@/lib/validation/category.schema';
 import type { DeliveryNotesFormInput, DeliveryZoneFormInput } from '@/lib/validation/delivery-zone.schema';
@@ -32,9 +35,21 @@ export interface UploadSignature {
   signature: string;
 }
 
+/** Résultat de « Actualiser » : état de chaque service et nombre d'alertes créées. */
+export interface MonitoringRefreshResult {
+  collectedAt: string;
+  services: { service: ServiceKey; state: 'ok' | 'partial' | 'not_configured' | 'error'; message: string | null }[];
+  alertsCreated: number;
+}
+
 const BASE = '/api/v1/admin';
 
 export const adminApi = {
+  // Surveillance des services (écran /admin/infrastructure, propriétaire). La collecte interroge quatre fournisseurs : on laisse 60 s.
+  monitoring: {
+    refresh: () => postJson<MonitoringRefreshResult>(MONITORING_REFRESH_API_PATH, {}, { timeoutMs: 60_000 }),
+    recordUsage: (input: { metric: ManualVercelMetric; value: number }) => postJson<{ metric: ManualVercelMetric; level: UsageLevel | null; alertsCreated: number }>(MONITORING_USAGE_API_PATH, input),
+  },
   products: {
     create: (input: ProductFormInput) => postJson<{ id: string; slug: string }>(`${BASE}/products`, input),
     update: (id: string, input: ProductFormInput) => putJson<{ id: string; slug: string }>(`${BASE}/products/${encodeURIComponent(id)}`, input),

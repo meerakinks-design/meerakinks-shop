@@ -48,6 +48,7 @@ const input = (overrides: Record<string, unknown> = {}) =>
     idempotencyKey: KEY,
     items: [{ productId: 'prod_a', quantity: 2 }],
     fullName: 'Awa Koné',
+    contactChannel: 'WHATSAPP',
     phoneDialCode: '225',
     phone: '07 00 00 00 00',
     zoneType: 'ABIDJAN',
@@ -97,7 +98,8 @@ beforeEach(() => {
     deliveryFee: data.deliveryFee,
     total: data.total,
     upfrontAmount: data.upfrontAmount,
-    customer: { fullName: 'Awa Koné', phone: '+2250700000000' },
+    // Le numéro stocké est celui de la fiche client retrouvée/créée par la commande (WhatsApp : un numéro ; e-mail : « email:<adresse> »).
+    customer: { fullName: 'Awa Koné', phone: tx.customer.upsert.mock.calls.at(-1)?.[0]?.where?.phone ?? '+2250700000000' },
     items: data.items.create,
   }));
 });
@@ -228,6 +230,20 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
     const logged = JSON.stringify(logInfo.mock.calls[0]);
     for (const personal of ['Awa', 'Koné', '0700000000', 'awa@example.com', 'Riviera']) expect(logged).not.toContain(personal);
     expect(logInfo.mock.calls[0]?.[0]).toBe('order.created');
+  });
+
+  it('client « e-mail » : fiche identifiée par l’adresse, aucun lien WhatsApp, la vendeuse reste alertée et le client reçoit son accusé', async () => {
+    const { order } = await createOrder(input({ contactChannel: 'EMAIL', phone: '', email: 'Awa@Example.com' }));
+    expect(tx.customer.upsert.mock.calls.at(-1)?.[0].where).toEqual({ phone: 'email:awa@example.com' });
+    expect(order.contactChannel).toBe('EMAIL');
+    expect(order.whatsappUrl).toBeNull();
+    expect(createdArgs().data.emails.create.map((email: { type: string }) => email.type)).toEqual(['NEW_ORDER_SELLER', 'ORDER_RECEIVED_CUSTOMER']);
+  });
+
+  it('client WhatsApp : redirection vers la vendeuse (lien présent), canal WHATSAPP', async () => {
+    const { order } = await createOrder(input());
+    expect(order.contactChannel).toBe('WHATSAPP');
+    expect(order.whatsappUrl).toMatch(/^https:\/\/wa\.me\//);
   });
 
   it('pas de lien WhatsApp tant que le numéro de la vendeuse n’est pas configuré', async () => {

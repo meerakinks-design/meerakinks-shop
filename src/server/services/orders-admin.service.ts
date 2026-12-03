@@ -15,7 +15,7 @@ import { periodStart } from '@/lib/analytics/aggregate';
 import { DASHBOARD_SERIES_DAYS, collectedPerDay, lastDayKeys, monthCumulative, countPerDay, type SeriesPoint } from '@/lib/admin-series';
 import { bundleComponentSlugs, expandStockClaims } from '@/lib/shop/stock';
 import { loadComponents, refreshStockPagesById } from '@/server/services/stock.service';
-import { checkNewPayment, collectedSince, derivePaymentStatus, groupOrdersByTodo, planStockRestoration, refundDue, type OrderTodo } from '@/lib/shop/order-admin';
+import { checkNewPayment, collectedSince, displayTotal, derivePaymentStatus, groupOrdersByTodo, planStockRestoration, refundDue, type OrderTodo } from '@/lib/shop/order-admin';
 import { netPaid, type PaymentLine } from '@/lib/shop/payments';
 import { prisma } from '@/server/db';
 import { HttpError } from '@/server/http';
@@ -216,6 +216,9 @@ export interface AdminOrderRow {
   deliveryStatus: DeliveryStatusValue;
   paymentStatus: PaymentStatusValue;
   total: number | null;
+  /** Montant affiché : le total, ou sous-total + frais de la zone quand le total n'est pas encore enregistré (alors `totalEstimated`). */
+  displayAmount: number;
+  totalEstimated: boolean;
   paid: number;
   itemCount: number;
 }
@@ -227,7 +230,7 @@ export interface AdminOrderPage {
   pageCount: number;
 }
 
-const ROW_SELECT = {
+export const ROW_SELECT = {
   id: true,
   reference: true,
   createdAt: true,
@@ -235,6 +238,8 @@ const ROW_SELECT = {
   deliveryStatus: true,
   paymentStatus: true,
   total: true,
+  subtotal: true,
+  deliveryFee: true,
   customer: { select: { fullName: true } },
   payments: { select: PAYMENT_LINE_SELECT },
   _count: { select: { items: true } },
@@ -242,7 +247,7 @@ const ROW_SELECT = {
 
 type RowSource = Prisma.OrderGetPayload<{ select: typeof ROW_SELECT }>;
 
-const toRow = (order: RowSource): AdminOrderRow => ({
+export const toRow = (order: RowSource): AdminOrderRow => ({
   id: order.id,
   reference: order.reference,
   createdAt: order.createdAt,
@@ -251,6 +256,8 @@ const toRow = (order: RowSource): AdminOrderRow => ({
   deliveryStatus: order.deliveryStatus,
   paymentStatus: order.paymentStatus,
   total: order.total,
+  displayAmount: displayTotal(order).amount,
+  totalEstimated: order.total === null,
   paid: netPaid(order.payments),
   itemCount: order._count.items,
 });
@@ -343,6 +350,8 @@ export interface DashboardOrder {
   deliveryStatus: DeliveryStatusValue;
   paymentStatus: PaymentStatusValue;
   total: number | null;
+  displayAmount: number;
+  totalEstimated: boolean;
   payments: PaymentLine[];
   paid: number;
 }
@@ -387,7 +396,7 @@ export async function getAdminDashboard(now: Date = new Date()): Promise<AdminDa
           { deliveryStatus: 'DELIVERED', paymentStatus: { in: ['TO_CONFIRM', 'DEPOSIT_DUE', 'DEPOSIT_PAID', 'PARTIALLY_PAID'] } },
         ],
       },
-      select: { id: true, reference: true, createdAt: true, deliveryStatus: true, paymentStatus: true, total: true, customer: { select: { fullName: true } }, payments: { select: PAYMENT_LINE_SELECT } },
+      select: { id: true, reference: true, createdAt: true, deliveryStatus: true, paymentStatus: true, total: true, subtotal: true, deliveryFee: true, zoneType: true, customer: { select: { fullName: true } }, payments: { select: PAYMENT_LINE_SELECT } },
       orderBy: { createdAt: 'asc' },
       take: DASHBOARD_LIMIT + 1,
     }),
@@ -405,6 +414,8 @@ export async function getAdminDashboard(now: Date = new Date()): Promise<AdminDa
     deliveryStatus: order.deliveryStatus,
     paymentStatus: order.paymentStatus,
     total: order.total,
+    displayAmount: displayTotal(order).amount,
+    totalEstimated: order.total === null,
     payments: order.payments,
     paid: netPaid(order.payments),
   }));

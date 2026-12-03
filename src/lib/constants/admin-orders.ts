@@ -33,3 +33,7 @@ export const ORDER_PAYMENT_FILTERS = {
   rembourse: ['REFUNDED'],
 } as const;
 export type OrderPaymentFilterKey = keyof typeof ORDER_PAYMENT_FILTERS;
+
+// Corbeilles du back-office (propriétaire) : suppression définitive en une fois.
+export const TRASH_ORDERS_API_PATH = '/api/v1/admin/trash/orders';
+export const TRASH_CUSTOMERS_API_PATH = '/api/v1/admin/trash/customers';

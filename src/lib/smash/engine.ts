@@ -4,6 +4,10 @@
 // Mode « durer » (28 nov. 2026) : on part avec 4 s au chronomètre, chaque pot cassé en rapporte 2, le POT PIÈGE (rempli
 // de bêtes) en retire 4. Au début les pots montent lentement ; plus la partie dure, plus le jeu accélère. La partie
 // s'arrête quand le chronomètre tombe à zéro : le score qui compte, c'est le temps tenu.
+// Séries (déc. 2026) : chaque pot tranché d'affilée allonge la SÉRIE ; un pot piège ou un pot qui retombe sans être tranché
+// la remet à zéro. Les paliers (5, 8, puis tous les 4) ne changent PAS le chronomètre ni le score : ils déclenchent seulement des
+// effets (voir effects.ts), pour que le classement reste celui de la durée tenue. Le niveau, lui, fait changer de décor (Crystal,
+// Galaxy, Legendary) : voir ENVIRONMENTS.
 // Les valeurs marquées 🟡 sont des réglages de jeu : elles tiennent toutes dans SMASH, faciles à ajuster.
 
 export const SMASH = {
@@ -68,11 +72,44 @@ export const SMASH = {
   slashMinLength: 6,
 } as const;
 
+/** Variété des lancers 🟡 : un même modèle de pot ne revient pas avant que ce nombre d'autres modèles soient passés, ni la même couleur deux fois de suite. */
+export const VARIETY = { avoidRecentKinds: 2 } as const;
+
+/** Séries 🟡 : à 5 pots d'affilée, explosion de particules ; à 8, annonce « COMBO ! », puis de nouveau tous les 4 pots (12, 16, 20…). */
+export const STREAK = { burstAt: 5, comboAt: 8, comboEvery: 4 } as const;
+export type StreakMilestone = 'burst' | 'combo';
+
+/** Palier atteint EXACTEMENT par cette série, sinon null : la série ne fait que monter de 1 en 1, donc chaque palier ne sonne qu'une fois. */
+export function streakMilestone(streak: number): StreakMilestone | null {
+  if (streak === STREAK.burstAt) return 'burst';
+  if (streak >= STREAK.comboAt && (streak - STREAK.comboAt) % STREAK.comboEvery === 0) return 'combo';
+  return null;
+}
+
+/** Décors 🟡 : un décor de plus à chaque seuil de niveau (niveau 6 ≈ 50 s de partie, 10 ≈ 1 min 30, 15 ≈ 2 min 20). */
+export const ENVIRONMENTS = [
+  { id: 'classic', fromLevel: 1 },
+  { id: 'crystal', fromLevel: 6 },
+  { id: 'galaxy', fromLevel: 10 },
+  { id: 'legendary', fromLevel: 15 },
+] as const;
+export type EnvironmentId = (typeof ENVIRONMENTS)[number]['id'];
+
+/** Décor du niveau donné : le dernier dont le seuil est atteint. */
+export function environmentAt(level: number): EnvironmentId {
+  let current: EnvironmentId = 'classic';
+  for (const environment of ENVIRONMENTS) if (level >= environment.fromLevel) current = environment.id;
+  return current;
+}
+
 export type PotSize = keyof typeof SMASH.sizes;
 export const POT_SIZES = Object.keys(SMASH.sizes) as PotSize[];
 
-/** Les trois produits de la boutique : pot de crème (Fluffy Kinks), flacon « élixir » (Elixir Wunter), flacon de brume (Brume). */
-export const POT_KINDS = ['jar', 'dropper', 'bottle'] as const;
+/**
+ * Les contenants cosmétiques lancés : pot de crème (Fluffy Kinks), flacon « élixir » (Elixir Wunter), flacon de brume (Brume),
+ * puis tube souple, spray et flacon à pompe. Aucune marque : ce sont des contenants génériques de soin.
+ */
+export const POT_KINDS = ['jar', 'dropper', 'bottle', 'tube', 'spray', 'pump'] as const;
 /** Le pot piège : un bocal sombre rempli de bêtes (punaises, poux, cafards), mauvaises pour les cheveux. Il n'est JAMAIS un produit. */
 export const TRAP_KIND = 'trap' as const;
 export type PotKind = (typeof POT_KINDS)[number] | typeof TRAP_KIND;
@@ -118,6 +155,10 @@ export interface SmashEvent {
   trap: boolean;
   /** Variation du chronomètre en ms : +2 000 pour un pot, −4 000 pour le piège (avant plafonnement). */
   timeDeltaMs: number;
+  /** Série en cours APRÈS cette coupe (0 si c'était le piège). */
+  streak: number;
+  /** Palier de série franchi par cette coupe, ou null. */
+  milestone: StreakMilestone | null;
 }
 
 export interface EngineOptions {
@@ -201,6 +242,12 @@ export class SmashEngine {
   smashed = 0;
   /** Fois où le pot piège a été cassé. */
   trapsHit = 0;
+  /** Pots tranchés d'affilée : remis à zéro par le piège et par un pot qui retombe sans être tranché. */
+  streak = 0;
+  /** Plus longue série de la partie. */
+  bestStreak = 0;
+  /** Pots (hors piège) sortis de l'écran sans être tranchés. */
+  missed = 0;
   pots: Pot[] = [];
   width: number;
   height: number;
@@ -213,6 +260,9 @@ export class SmashEngine {
   /** Délai avant le prochain lancer, en ms réelles. */
   private spawnInMs = 0;
   private trapSpawned = false;
+  /** Derniers modèles de pot lancés (hors piège) et dernière couleur : pour ne pas se répéter. */
+  private recentKinds: (typeof POT_KINDS)[number][] = [];
+  private lastPaletteIndex = -2;
 
   constructor(options: EngineOptions) {
     this.width = options.width;
@@ -233,6 +283,11 @@ export class SmashEngine {
     return levelAt(this.elapsedMs);
   }
 
+  /** Décor courant (classic, crystal, galaxy, legendary). */
+  get environment(): EnvironmentId {
+    return environmentAt(this.level);
+  }
+
   /** Nouvelle partie (depuis « Jouer », « Recommencer » ou « Rejouer ») : 4 s au chronomètre, score à zéro, terrain vide. */
   start(): void {
     this.status = 'running';
@@ -241,9 +296,14 @@ export class SmashEngine {
     this.elapsedMs = 0;
     this.smashed = 0;
     this.trapsHit = 0;
+    this.streak = 0;
+    this.bestStreak = 0;
+    this.missed = 0;
     this.pots = [];
     this.spawnInMs = SMASH.firstSpawnMs;
     this.trapSpawned = false;
+    this.recentKinds = [];
+    this.lastPaletteIndex = -2;
   }
 
   pause(): void {
@@ -290,7 +350,19 @@ export class SmashEngine {
       pot.y += pot.vy * seconds;
       pot.angle += pot.spin * seconds;
     }
-    this.pots = this.pots.filter((pot) => !(pot.vy > 0 && pot.y > this.height + pot.radius * 2) && pot.x > -pot.radius * 3 && pot.x < this.width + pot.radius * 3);
+    const staying: Pot[] = [];
+    let escaped = 0;
+    for (const pot of this.pots) {
+      if ((pot.vy > 0 && pot.y > this.height + pot.radius * 2) || pot.x <= -pot.radius * 3 || pot.x >= this.width + pot.radius * 3) {
+        if (!isTrapKind(pot.kind)) escaped += 1;
+      } else staying.push(pot);
+    }
+    this.pots = staying;
+    // Un pot qui retombe sans avoir été tranché casse la série (le piège, lui, peut très bien s'en aller : on a bien fait de l'éviter).
+    if (escaped > 0 && this.status === 'running') {
+      this.missed += escaped;
+      this.streak = 0;
+    }
 
     if (this.status !== 'running') return;
     this.elapsedMs += dt;
@@ -354,6 +426,7 @@ export class SmashEngine {
     this.score += points;
     if (trap) {
       this.trapsHit += 1;
+      this.streak = 0;
       this.timeLeftMs -= SMASH.trapPenaltyMs;
       if (this.timeLeftMs <= 0) {
         this.timeLeftMs = 0;
@@ -361,9 +434,27 @@ export class SmashEngine {
       }
     } else {
       this.smashed += 1;
+      this.streak += 1;
+      this.bestStreak = Math.max(this.bestStreak, this.streak);
       this.timeLeftMs = Math.min(SMASH.maxTimeMs, this.timeLeftMs + SMASH.bonusMs);
     }
-    return { potId: pot.id, kind: pot.kind, size: pot.size, paletteIndex: pot.paletteIndex, x: pot.x, y: pot.y, vx: pot.vx, vy: pot.vy, angle: pot.angle, radius: pot.radius, points, trap, timeDeltaMs };
+    return {
+      potId: pot.id,
+      kind: pot.kind,
+      size: pot.size,
+      paletteIndex: pot.paletteIndex,
+      x: pot.x,
+      y: pot.y,
+      vx: pot.vx,
+      vy: pot.vy,
+      angle: pot.angle,
+      radius: pot.radius,
+      points,
+      trap,
+      timeDeltaMs,
+      streak: this.streak,
+      milestone: trap ? null : streakMilestone(this.streak),
+    };
   }
 
   private pickSize(): PotSize {
@@ -384,6 +475,25 @@ export class SmashEngine {
     return this.random() < trapChanceAt(this.elapsedMs);
   }
 
+  /** Modèle du prochain pot : jamais l'un des derniers lancés, donc jamais deux fois le même d'affilée. */
+  private pickKind(): (typeof POT_KINDS)[number] {
+    const candidates = POT_KINDS.filter((kind) => !this.recentKinds.includes(kind));
+    const kind = candidates[Math.floor(this.random() * candidates.length)] ?? POT_KINDS[0];
+    this.recentKinds = [...this.recentKinds, kind].slice(-Math.min(VARIETY.avoidRecentKinds, POT_KINDS.length - 1));
+    return kind;
+  }
+
+  /** Couleur du prochain pot : jamais la même que le précédent (s'il existe au moins deux palettes). */
+  private pickPalette(): number {
+    if (this.paletteCount < 2 || this.lastPaletteIndex < 0) {
+      this.lastPaletteIndex = Math.floor(this.random() * this.paletteCount);
+      return this.lastPaletteIndex;
+    }
+    const pick = Math.floor(this.random() * (this.paletteCount - 1));
+    this.lastPaletteIndex = pick >= this.lastPaletteIndex ? pick + 1 : pick;
+    return this.lastPaletteIndex;
+  }
+
   /** Un pot est lancé depuis le bas du terrain : il monte, atteint son sommet, puis retombe. */
   private spawn(): void {
     const isTrap = this.shouldSpawnTrap();
@@ -398,9 +508,9 @@ export class SmashEngine {
     const targetX = this.width * (0.25 + 0.5 * this.random());
     this.pots.push({
       id: this.nextId++,
-      kind: isTrap ? TRAP_KIND : (POT_KINDS[Math.floor(this.random() * POT_KINDS.length)] ?? 'jar'),
+      kind: isTrap ? TRAP_KIND : this.pickKind(),
       size,
-      paletteIndex: isTrap ? TRAP_PALETTE_INDEX : Math.floor(this.random() * this.paletteCount),
+      paletteIndex: isTrap ? TRAP_PALETTE_INDEX : this.pickPalette(),
       x,
       y: this.height + radius * 1.4,
       vx: (targetX - x) / flightSeconds,

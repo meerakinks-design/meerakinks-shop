@@ -75,6 +75,9 @@ _État au 25 novembre 2026 (boutique-4 relue dans le code + mise à jour du 25 n
 - [ ] **À essayer sur téléphone** : sentir la montée de la vitesse (niveau 4 à 6) et l'équilibre du piège ; ajuster `SMASH` si besoin (`npx tsx tools/simulate-smash.ts` donne des ordres de grandeur).
 - [ ] **À valider** : les textes ajoutés au jeu (`LANDING.smash` : règles, « Vous avez tenu », « Meilleure durée », « Niveau ») et le plafond de 12 s du chronomètre.
 - [x] (présent dans le code, à essayer sur appareil) Afficher une traînée de coupe; tout pot croisé est séparé en deux moitiés avec tranche crème, chute et éclaboussure.
+- [ ] **À valider** (1er déc. 2026) : les textes de séries et décors (`LANDING.smash` : `streakRules`, « Série », « COMBO ! », noms des modes), les seuils 5 / 8 / +4 (`STREAK`) et les niveaux 6 / 10 / 15 (`ENVIRONMENTS`).
+- [ ] **À essayer sur téléphone** : lisibilité du pot piège sur les trois décors, fluidité de l'explosion et du COMBO sur un Android d'entrée de gamme (la qualité baisse seule sous ~38 images/s), poids du premier « Jouer » (+730 Ko de modèles).
+- [ ] Classement (podium + pseudo) : pas commencé. Voir `evolution_cosmetic_smash_meera_kinks.md` ; ordre conseillé : durée tenue, puis score, puis date ; session et jeton côté serveur ; mettre à jour cookies et confidentialité.
 - [x] (présent dans le code, à essayer sur appareil) Ajouter son de coupe et assets GLB de pots génériques documentés dans `public/assets/smash/`.
 - [x] (présent dans le code, à essayer sur appareil) Afficher effets, score 10/20/30 et état de fin/rejouer.
 

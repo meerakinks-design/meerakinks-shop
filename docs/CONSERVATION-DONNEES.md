@@ -30,7 +30,7 @@ API : `POST /api/v1/admin/customers/anonymize` avec `{ "phone": "...", "phoneDia
 
 ## 2. Effacement automatique (fermé par défaut)
 
-Une tâche quotidienne (`/api/cron/retention`, 03:00 UTC, déclarée dans `vercel.json`) :
+Une étape de la tâche quotidienne unique (`/api/cron/daily`, 06:00 UTC, déclarée dans `vercel.json`, voir `docs/MONITORING.md`) :
 - **toujours** : supprime les empreintes anti-abus expirées (adresse IP et téléphone hachés) ;
 - **seulement si `RETENTION_PURGE_ENABLED=1`** : anonymise par lot de 50 les clients dont la **dernière commande** a plus de `CUSTOMER_RETENTION_MONTHS` mois (36) et qui n'ont **aucune commande ouverte**. Les clients restants sont traités le lendemain.
 
@@ -40,6 +40,7 @@ Lancement à la main (par exemple pour un premier essai) :
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" https://<ton-site>/api/cron/retention
 ```
+(`/api/cron/retention` reste disponible pour lancer cette seule étape.) Elle purge aussi les relevés et alertes de surveillance de plus de 400 jours : ce sont des compteurs, sans donnée personnelle.
 La réponse indique le nombre de clients anonymisés, ignorés, en échec et restants. Chaque passage qui efface quelque chose est journalisé (`RETENTION_PURGE`).
 
 Vercel (offre Hobby) : la tâche s'exécute une fois par jour, avec une précision d'environ ±59 minutes.

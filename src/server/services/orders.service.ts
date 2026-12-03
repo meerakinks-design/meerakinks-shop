@@ -5,7 +5,7 @@ import { STORE_SETTINGS_ID } from '@/lib/constants/store';
 import { computeUpfrontAmount, initialPaymentStatus } from '@/lib/shop/order-amounts';
 import { buildOrderMessage } from '@/lib/shop/order-message';
 import { formatPlaceLabel, type OrderCreated, type OrderRecap } from '@/lib/shop/order-types';
-import { formatPhoneDisplay } from '@/lib/shop/phone';
+import { formatPhoneDisplay, isEmailOnlyPhone } from '@/lib/shop/phone';
 import { effectiveDelay, type DelayRange } from '@/lib/shop/delivery-delay';
 import { effectivePrice, isOutOfStock } from '@/lib/shop/product-display';
 import { bundleComponentSlugs as bundleComponentSlugsOf, expandStockClaims } from '@/lib/shop/stock';
@@ -92,6 +92,8 @@ function toRecap(row: OrderRow): OrderRecap {
 
 function toOrderCreated(row: OrderRow, settings: Pick<SettingsRow, 'storeName' | 'sellerWhatsApp' | 'depositAmount'>): OrderCreated {
   const recap = toRecap(row);
+  // Client « e-mail » : aucune redirection vers WhatsApp (la vendeuse est alertée par e-mail et écrit au client).
+  const emailOnly = isEmailOnlyPhone(row.customer.phone);
   // Délai indicatif : celui de la zone choisie, sinon celui de son type (RM-47).
   const deliveryDelay = effectiveDelay(row.zoneType, row.deliveryZone?.deliveryMinHours, row.deliveryZone?.deliveryMaxHours);
   const message = buildOrderMessage({
@@ -107,7 +109,8 @@ function toOrderCreated(row: OrderRow, settings: Pick<SettingsRow, 'storeName' |
   return {
     ...recap,
     deliveryDelay,
-    whatsappUrl: whatsappLink(settings.sellerWhatsApp, message),
+    whatsappUrl: emailOnly ? null : whatsappLink(settings.sellerWhatsApp, message),
+    contactChannel: emailOnly ? 'EMAIL' : 'WHATSAPP',
     ...(row.createdAt instanceof Date ? { createdAt: row.createdAt.toISOString() } : {}),
   };
 }

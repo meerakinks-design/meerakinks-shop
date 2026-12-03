@@ -75,6 +75,16 @@ export const LANDING = {
         text: 'Passez votre commande sur le site. Notre équipe vous contacte ensuite sur WhatsApp pour vérifier les informations et confirmer les modalités.',
       },
     ],
+    // Chiffres clés de la section guide (2 déc. 2026) : textes et chiffres donnés par la marque, À VALIDER avant la mise en ligne.
+    // Pour les changer : modifier `value` ici (les compteurs et l'anneau suivent) ; rien d'autre à toucher.
+    trust: {
+      title: 'La confiance se tisse avec le temps.',
+      text: 'Chaque commande est une histoire, chaque cliente une nouvelle aventure.',
+      region: 'Nos chiffres clés',
+      clients: { value: 50, suffix: '+', label: 'clientes livrées' },
+      satisfaction: { value: 99, suffix: '\u00a0%', label: 'de satisfaction' },
+      delivery: { label: 'Livraison en Côte d’Ivoire et à l’international' },
+    },
   },
   reviews: {
     title: 'Vos retours nous font avancer.',
@@ -181,6 +191,9 @@ export const LANDING = {
     controls: 'Commandes du jeu',
     // 🟡 Libellés techniques ajoutés par le code, absents des textes v1.0 : À VALIDER.
     boardLabel: 'Zone de jeu Cosmetic Smash',
+    // 🟡 Bouton « i » du plateau (2 déc. 2026) : ouvre les règles (le texte `hint`). À VALIDER.
+    infoLabel: 'Comment jouer',
+    infoClose: 'Fermer les règles',
     hint: 'Tranchez les pots avec le doigt ou la souris : +2 s chacun. Évitez le bocal aux bêtes : −4 s. Au clavier : Espace ou Entrée (le bocal piège n’est jamais touché).',
     livePaused: 'Partie en pause.',
     liveResumed: 'Partie reprise.',
@@ -192,5 +205,15 @@ export const LANDING = {
     best: 'Meilleure durée',
     liveTrap: 'Bocal piège : moins 4 secondes.',
     liveLevel: 'Niveau',
+    // 🟡 Séries et décors (1er déc. 2026) : À VALIDER. Les seuils (5 et 8 pots) sont vérifiés par un test contre les réglages du jeu.
+    streakRules: 'Enchaînez les pots sans en laisser filer : 5 d’affilée font exploser le plateau, 8 déclenchent un COMBO ! Le bocal piège ou un pot raté casse la série.',
+    streak: 'Série',
+    streakMax: 'Série max',
+    streakLabel: 'SÉRIE',
+    combo: 'COMBO !',
+    liveStreak: 'Série de',
+    liveCombo: 'COMBO ! Série de',
+    liveMode: 'Nouveau décor :',
+    modes: { crystal: 'Crystal Mode', galaxy: 'Galaxy Mode', legendary: 'Legendary Smash' },
   },
 } as const;

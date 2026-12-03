@@ -30,7 +30,7 @@ describe('createIdempotencyKey', () => {
 });
 
 describe('buildOrderPayload', () => {
-  const values = { ...emptyCheckoutValues(), fullName: 'Awa Koné', phone: '07 00 00 00 00', placeName: 'Cocody', address: 'Riviera Palmeraie', infoConfirmed: true };
+  const values = { ...emptyCheckoutValues(), fullName: 'Awa Koné', contactChannel: 'WHATSAPP' as const, phone: '07 00 00 00 00', placeName: 'Cocody', address: 'Riviera Palmeraie', infoConfirmed: true };
   const items = [{ productId: 'prod_a', quantity: 2, name: 'ne doit pas partir', unitPrice: 1 }];
 
   it('n’envoie que des identifiants et des quantités : jamais de prix, de nom de produit ni de total (D-10)', () => {
@@ -49,6 +49,18 @@ describe('buildOrderPayload', () => {
     expect(emptyCheckoutValues().infoConfirmed).toBe(false); // jamais cochée d’avance
     const unchecked = orderInputSchema.safeParse(buildOrderPayload({ ...values, infoConfirmed: false }, items, createIdempotencyKey()));
     expect(unchecked.success).toBe(false);
+  });
+
+  it('WhatsApp OU e-mail, jamais les deux : le moyen non choisi est vidé, et sans choix la commande est refusée', () => {
+    const both = { ...values, email: 'awa@example.com' };
+    const whatsapp = buildOrderPayload(both, items, createIdempotencyKey());
+    expect(whatsapp.phone).toBe('07 00 00 00 00');
+    expect(whatsapp.email).toBe('');
+    const email = buildOrderPayload({ ...both, contactChannel: 'EMAIL' }, items, createIdempotencyKey());
+    expect(email.phone).toBe('');
+    expect(email.email).toBe('awa@example.com');
+    expect(orderInputSchema.safeParse(email).success).toBe(true);
+    expect(orderInputSchema.safeParse(buildOrderPayload({ ...both, contactChannel: '' }, items, createIdempotencyKey())).success).toBe(false);
   });
 
   it('utilise tel quel l’indicatif tapé par le client, même absent de la liste', () => {

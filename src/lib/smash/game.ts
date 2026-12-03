@@ -1,6 +1,6 @@
 import { SmashAudio } from './audio';
-import { Effects } from './effects';
-import { ALL_KINDS, SMASH, SmashEngine, secondsLeft, type EngineStatus, type SmashEvent } from './engine';
+import { Effects, QUALITY } from './effects';
+import { ALL_KINDS, SMASH, SmashEngine, secondsLeft, type EngineStatus, type EnvironmentId, type SmashEvent, type StreakMilestone } from './engine';
 import { Pots3D } from './gl3d';
 import { buildPalettes } from './palette';
 import { POT_MATERIAL } from './pots';
@@ -24,7 +24,33 @@ export interface SmashHud {
   smashed: number;
   /** Dernière variation du chronomètre (+2 s, −4 s) : `id` change à chaque variation, pour relancer l'animation de l'affichage. */
   delta: { id: number; ms: number } | null;
+  /** Pots d'affilée sans piège ni pot raté. */
+  streak: number;
+  /** Plus longue série de la partie. */
+  bestStreak: number;
+  /** Décor en cours (selon le niveau). */
+  env: EnvironmentId;
+  /** Dernier palier de série franchi (5 pots, COMBO) : `id` change à chaque palier, pour l'annonce aux lecteurs d'écran. */
+  milestone: { id: number; kind: StreakMilestone; streak: number } | null;
 }
+
+/** Textes dessinés DANS le plateau. */
+export interface SmashLabels {
+  level: string;
+  /** Annonce du palier de 5 pots : « SÉRIE ×5 ». */
+  streak: string;
+  /** Annonce du palier de 8 pots. */
+  combo: string;
+  /** Nom de chaque décor, annoncé à l'entrée dans le niveau. */
+  modes: Record<Exclude<EnvironmentId, 'classic'>, string>;
+}
+
+const DEFAULT_LABELS: SmashLabels = {
+  level: 'Niveau',
+  streak: 'SÉRIE',
+  combo: 'COMBO !',
+  modes: { crystal: 'Crystal Mode', galaxy: 'Galaxy Mode', legendary: 'Legendary Smash' },
+};
 
 export interface SmashOptions {
   canvas: HTMLCanvasElement;
@@ -33,8 +59,8 @@ export interface SmashOptions {
   /** Appelé quand le score, la seconde affichée ou l'état changent (pas à chaque image). */
   onChange: (hud: SmashHud) => void;
   random?: () => number;
-  /** Textes affichés DANS le plateau (annonce de niveau : « Niveau 3 »). */
-  labels?: { level: string };
+  /** Textes affichés DANS le plateau (annonce de niveau : « Niveau 3 », paliers de série, noms des décors). */
+  labels?: Partial<SmashLabels>;
   /** Dossier des pots 3D (.glb). Défaut : `/assets/smash`. `null` : pas de 3D, uniquement les pots dessinés. */
   modelsUrl?: string | null;
 }
@@ -54,8 +80,15 @@ const MAX_DPR = 2;
 /** Deux coupes séparées de moins que cela comptent dans le même enchaînement (la hauteur du son monte). */
 const COMBO_WINDOW_MS = 450;
 const MODELS_URL = '/assets/smash';
+/** Qualité des effets : on mesure le temps moyen d'une image ; au-delà de SLOW_FRAME_MS les particules diminuent, en deçà de FAST_FRAME_MS elles reviennent. */
+const SLOW_FRAME_MS = 26;
+const FAST_FRAME_MS = 19;
+const QUALITY_CHECK_FRAMES = 40;
+const QUALITY_DOWN = 0.15;
+const QUALITY_UP = 0.05;
 
-export function createSmash({ canvas, accents, onChange, random = Math.random, modelsUrl = MODELS_URL, labels = { level: 'Niveau' } }: SmashOptions): SmashController {
+export function createSmash({ canvas, accents, onChange, random = Math.random, modelsUrl = MODELS_URL, labels: customLabels }: SmashOptions): SmashController {
+  const labels: SmashLabels = { ...DEFAULT_LABELS, ...customLabels, modes: { ...DEFAULT_LABELS.modes, ...customLabels?.modes } };
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     // Navigateur sans canvas 2D : le jeu ne peut pas démarrer, la page reste intacte.
@@ -84,15 +117,45 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
   let lastTime = 0;
   let lastHud: SmashHud | null = null;
   let lastLevel = 1;
+  let lastEnv: EnvironmentId = 'classic';
   let endPlayed = false;
   let deltaId = 0;
   let delta: SmashHud['delta'] = null;
+  let milestoneId = 0;
+  let milestone: SmashHud['milestone'] = null;
+  let frameMs = 0;
+  let framesSinceCheck = 0;
   let destroyed = false;
   let pointer: { id: number; x: number; y: number } | null = null;
 
   const emit = () => {
-    const hud: SmashHud = { status: engine.status, score: engine.score, seconds: secondsLeft(engine.timeLeftMs), level: engine.level, elapsed: Math.floor(engine.elapsedMs / 1000), smashed: engine.smashed, delta };
-    if (lastHud && lastHud.status === hud.status && lastHud.score === hud.score && lastHud.seconds === hud.seconds && lastHud.level === hud.level && lastHud.elapsed === hud.elapsed && lastHud.delta?.id === hud.delta?.id) return;
+    const hud: SmashHud = {
+      status: engine.status,
+      score: engine.score,
+      seconds: secondsLeft(engine.timeLeftMs),
+      level: engine.level,
+      elapsed: Math.floor(engine.elapsedMs / 1000),
+      smashed: engine.smashed,
+      delta,
+      streak: engine.streak,
+      bestStreak: engine.bestStreak,
+      env: engine.environment,
+      milestone,
+    };
+    if (
+      lastHud &&
+      lastHud.status === hud.status &&
+      lastHud.score === hud.score &&
+      lastHud.seconds === hud.seconds &&
+      lastHud.level === hud.level &&
+      lastHud.elapsed === hud.elapsed &&
+      lastHud.delta?.id === hud.delta?.id &&
+      lastHud.streak === hud.streak &&
+      lastHud.bestStreak === hud.bestStreak &&
+      lastHud.env === hud.env &&
+      lastHud.milestone?.id === hud.milestone?.id
+    )
+      return;
     lastHud = hud;
     onChange(hud);
   };
@@ -118,6 +181,14 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
       } else {
         audio.cut({ material: POT_MATERIAL[event.kind], combo, radius: event.radius });
         combo += 1;
+        if (event.milestone) {
+          // 5 pots : explosion de particules ; 8 pots (puis tous les 4) : « COMBO ! ». Décor et son seulement : le score ne bouge pas.
+          const text = event.milestone === 'combo' ? labels.combo : `${labels.streak} ×${event.streak}`;
+          effects.celebrate(event.milestone, event.x, event.y, event.paletteIndex, text, event.milestone === 'combo' ? `×${event.streak}` : undefined);
+          audio.milestone(event.milestone);
+          milestoneId += 1;
+          milestone = { id: milestoneId, kind: event.milestone, streak: event.streak };
+        }
       }
     }
     if (events.length > 0) {
@@ -157,6 +228,17 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
     renderer.draw(engine, effects, trail, performance.now());
   };
 
+  /** Si l'écran rame (téléphone d'entrée de gamme), les particules diminuent ; elles reviennent doucement quand tout est fluide. */
+  const adaptQuality = (dt: number) => {
+    if (engine.status !== 'running') return;
+    frameMs = frameMs === 0 ? dt : frameMs * 0.9 + Math.min(dt, 100) * 0.1;
+    framesSinceCheck += 1;
+    if (framesSinceCheck < QUALITY_CHECK_FRAMES) return;
+    framesSinceCheck = 0;
+    if (frameMs > SLOW_FRAME_MS) effects.setQuality(effects.quality - QUALITY_DOWN);
+    else if (frameMs < FAST_FRAME_MS && effects.quality < QUALITY.max) effects.setQuality(effects.quality + QUALITY_UP);
+  };
+
   const tick = (time: number) => {
     frame = 0;
     if (destroyed) return;
@@ -166,9 +248,18 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
     checkEnd();
     if (engine.status === 'running' && engine.level > lastLevel) {
       lastLevel = engine.level;
-      effects.announce(`${labels.level} ${engine.level}`, engine.width / 2, engine.height * 0.3);
-      audio.levelUp();
+      const env = engine.environment;
+      if (env !== lastEnv) {
+        // Nouveau décor : le nom du mode remplace l'annonce du niveau (le niveau reste en petit dessous).
+        lastEnv = env;
+        if (env !== 'classic') effects.announce(labels.modes[env], engine.width / 2, engine.height * 0.3, 'mode', `${labels.level} ${engine.level}`);
+        audio.mode();
+      } else {
+        effects.announce(`${labels.level} ${engine.level}`, engine.width / 2, engine.height * 0.3);
+        audio.levelUp();
+      }
     }
+    adaptQuality(dt);
     effects.update(dt, engine.height, engine.width);
     trail.prune(time);
     renderer.draw(engine, effects, trail, time);
@@ -281,8 +372,12 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
       trail.clear();
       combo = 0;
       lastLevel = 1;
+      lastEnv = 'classic';
       endPlayed = false;
       delta = null;
+      milestone = null;
+      frameMs = 0;
+      framesSinceCheck = 0;
       engine.start();
       emit();
       ensureLoop();

@@ -19,6 +19,12 @@ const serverEnvSchema = z.object({
   CLOUDINARY_API_KEY: optional(z.string().min(1)),
   CLOUDINARY_API_SECRET: optional(z.string().min(1)),
   CRON_SECRET: optional(z.string().min(16)),
+  // Surveillance des services (lot 4), facultative : sans ces clés, la carte Neon n'affiche que la taille de la base et la carte
+  // Vercel passe par la saisie manuelle. Lues UNIQUEMENT côté serveur, jamais renvoyées au navigateur ni écrites dans les journaux.
+  NEON_API_KEY: optional(z.string().min(1)),
+  NEON_PROJECT_ID: optional(z.string().min(1)),
+  VERCEL_TOKEN: optional(z.string().min(1)),
+  VERCEL_TEAM_ID: optional(z.string().min(1)),
   // Compte propriétaire du back-office. Validés (forme, longueur) par server/auth/env-admin.ts : une valeur refusée ne doit
   // pas empêcher le site de démarrer, seulement le compte de se créer.
   ADMIN_EMAIL: optional(z.string().min(1)),

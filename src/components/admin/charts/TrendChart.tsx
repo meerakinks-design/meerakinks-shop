@@ -47,7 +47,7 @@ export function TrendChart({ data, unit, name, summary, height = 230 }: TrendCha
   const peak = known.length === 0 ? 0 : Math.max(...known);
   const gradientId = `trend-fill-${unit}`;
   // Tout à zéro : on garde une échelle lisible au lieu d'une courbe collée au bord.
-  const yMax = peak === 0 ? (unit === 'count' ? 4 : 1000) : undefined;
+  const yMax = peak === 0 ? (unit === 'count' ? 4 : unit === 'decimal' ? 1 : unit === 'bytes' ? 1_000_000 : 1000) : undefined;
   return (
     <figure className="chart" role="group" aria-label={summary}>
       <div className="chart-box" style={{ height }}>
@@ -62,8 +62,8 @@ export function TrendChart({ data, unit, name, summary, height = 230 }: TrendCha
             <CartesianGrid strokeDasharray="4 5" vertical={false} stroke={GRID} />
             <XAxis dataKey="day" tickFormatter={(day: string) => formatShortDay(day)} tickLine={false} axisLine={{ stroke: GRID }} tick={{ fill: BROWN, fontSize: 12 }} minTickGap={28} interval="preserveStartEnd" />
             <YAxis
-              width={unit === 'fcfa' ? 62 : 40}
-              allowDecimals={false}
+              width={unit === 'fcfa' || unit === 'bytes' ? 62 : 40}
+              allowDecimals={unit === 'decimal'}
               tickLine={false}
               axisLine={false}
               tick={{ fill: BROWN, fontSize: 12 }}

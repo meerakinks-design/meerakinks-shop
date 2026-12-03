@@ -7,13 +7,13 @@ import { ShowcaseGroups } from '@/components/shop/ShowcaseGroups';
 import Spaghetti from '@/components/shop/Spaghetti';
 import { Collections, Contact, Faq, FinalCta, Hero, Marquee, Testimonials, Why } from '@/components/shop/LandingSections';
 import { LANDING } from '@/content/landing';
-import { SEO } from '@/content/seo';
+import { SEO, SITE_ALTERNATE_NAMES, SITE_NAME } from '@/content/seo';
 import { SHOWCASE_ENABLED } from '@/content/vitrine';
 import { groupShowcase } from '@/lib/shop/catalogue';
 import { cld } from '@/lib/cloudinary-static';
 import { hasPromotion } from '@/lib/shop/product-display';
 import { buildShopLayout } from '@/lib/shop/sections';
-import { absoluteUrl } from '@/lib/shop/seo';
+import { absoluteUrl, websiteJsonLd } from '@/lib/shop/seo';
 import { getHeroMedia, getPublicDelivery, getPublicSettings, getPublishedTestimonials, getShopData, getShowcaseRows } from '@/server/services/catalog.queries';
 
 // Page statique régénérée toutes les heures, et immédiatement après chaque modification du back-office.
@@ -89,6 +89,8 @@ export default async function HomePage() {
       <Contact settings={settings} />
       <FinalCta />
 
+      {/* Nom du site pour Google (« Meëra Kinks » au-dessus de l'adresse) : il ne le lit que dans ce bloc WebSite de la page d'accueil. */}
+      <JsonLd data={websiteJsonLd(SITE_NAME, SITE_ALTERNATE_NAMES, siteUrl)} />
       <JsonLd
         data={{
           '@context': 'https://schema.org',

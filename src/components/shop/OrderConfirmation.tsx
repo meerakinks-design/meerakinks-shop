@@ -75,7 +75,9 @@ export function OrderConfirmation({
 
       <section aria-labelledby="order-next-title" className="order-next">
         <h2 id="order-next-title">Et maintenant ?</h2>
-        {order.whatsappUrl ? (
+        {order.contactChannel === 'EMAIL' ? (
+          <p>Vous avez choisi l’e-mail : aucun WhatsApp ne s’ouvre. Un e-mail de confirmation vous est envoyé, notre équipe est prévenue et vous écrira à l’adresse indiquée dans votre commande.</p>
+        ) : order.whatsappUrl ? (
           <>
             <p>Votre reçu se télécharge, puis WhatsApp s’ouvre tout seul avec votre commande : le message est déjà rédigé, il ne reste qu’à l’envoyer à notre équipe.</p>
           </>

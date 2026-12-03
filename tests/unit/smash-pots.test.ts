@@ -42,16 +42,16 @@ describe('dessin des pots', () => {
     });
   }
 
-  it('les trois contenants sont les produits de la boutique : pot de crème, flacon élixir (compte-gouttes), flacon de brume', () => {
-    expect([...POT_KINDS].sort()).toEqual(['bottle', 'dropper', 'jar']);
+  it('six contenants à trancher : pot de crème, flacon élixir (compte-gouttes), flacon de brume, tube, spray et flacon à pompe', () => {
+    expect([...POT_KINDS].sort()).toEqual(['bottle', 'dropper', 'jar', 'pump', 'spray', 'tube']);
   });
 
   it('verre ou plastique : un matériau pour chaque contenant', () => {
-    expect(POT_MATERIAL).toEqual({ jar: 'glass', dropper: 'glass', bottle: 'plastic', trap: 'glass' });
+    expect(POT_MATERIAL).toEqual({ jar: 'glass', dropper: 'glass', bottle: 'plastic', tube: 'plastic', spray: 'plastic', pump: 'plastic', trap: 'glass' });
   });
 
   it('le bocal piège se dessine lui aussi, avec ses bêtes (neuf images de corps pré-dessinées) ou sans fabrique de canvas', () => {
-    expect([...ALL_KINDS].sort()).toEqual(['bottle', 'dropper', 'jar', 'trap']);
+    expect([...ALL_KINDS].sort()).toEqual(['bottle', 'dropper', 'jar', 'pump', 'spray', 'trap', 'tube']);
     const bare = recorder();
     drawPotShape(bare.ctx, 'trap', TRAP_GLASS, TRAP_PALETTE_INDEX);
     expect(bare.calls.save).toBe(bare.calls.restore);

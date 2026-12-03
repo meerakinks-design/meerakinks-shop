@@ -71,3 +71,13 @@ export function SoundOffIcon({ size }: IconProps) {
     </Icon>
   );
 }
+
+/** Le « i » du bouton d'information : un point et un trait, pleins (lisibles en petit sur un fond uni). */
+export function InfoIcon({ size }: IconProps) {
+  return (
+    <Icon size={size} fill="currentColor" strokeWidth="1.5">
+      <circle cx="12" cy="6.25" r="1.9" />
+      <rect x="10.4" y="10" width="3.2" height="9.5" rx="1.4" />
+    </Icon>
+  );
+}

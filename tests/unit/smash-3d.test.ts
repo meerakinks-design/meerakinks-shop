@@ -10,15 +10,20 @@ import { SlashTrail } from '@/lib/smash/trail';
 import { POT_KINDS } from '@/lib/smash/engine';
 
 const ASSETS = path.resolve(__dirname, '../../public/assets/smash');
+/** Contenants livrés en couleurs unies (sans image de texture). */
+const UNTEXTURED: readonly string[] = ['tube', 'spray'];
 const load = (file: string) => {
   const buffer = readFileSync(path.join(ASSETS, file));
   return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
 };
 
 describe('lecteur GLB', () => {
-  it('lit les huit fichiers livrés avec le jeu (entier + découpé pour chacun des trois produits, puis pour le bocal piège)', () => {
+  it('lit les quatorze fichiers livrés avec le jeu (entier + découpé pour chacun des six contenants, puis pour le bocal piège)', () => {
     const files = readdirSync(ASSETS).filter((file) => file.endsWith('.glb'));
-    expect(files.sort()).toEqual(['bottle-cut.glb', 'bottle.glb', 'dropper-cut.glb', 'dropper.glb', 'jar-cut.glb', 'jar.glb', 'trap-cut.glb', 'trap.glb']);
+    expect(files.sort()).toEqual([
+      'bottle-cut.glb', 'bottle.glb', 'dropper-cut.glb', 'dropper.glb', 'jar-cut.glb', 'jar.glb', 'pump-cut.glb', 'pump.glb',
+      'spray-cut.glb', 'spray.glb', 'trap-cut.glb', 'trap.glb', 'tube-cut.glb', 'tube.glb',
+    ]);
     for (const kind of POT_KINDS) {
       const base = POT_MODEL_FILES[kind];
       const whole = parseGlb(load(`${base}.glb`));
@@ -33,7 +38,7 @@ describe('lecteur GLB', () => {
     }
   });
 
-  it('les moitiés recollent à la forme entière : même hauteur, même largeur, coupées au plan x = 0', () => {
+  it('les moitiés recollent à la forme entière : même hauteur, même profondeur, coupées au plan x = 0 (à la couture près)', () => {
     for (const kind of POT_KINDS) {
       const whole = parseGlb(load(`${POT_MODEL_FILES[kind]}.glb`));
       const cut = parseGlb(load(`${POT_MODEL_FILES[kind]}-cut.glb`));
@@ -50,28 +55,46 @@ describe('lecteur GLB', () => {
         }
         return [min, max] as const;
       });
-      // Une moitié reste du côté x ≥ 0, l'autre du côté x ≤ 0 (au pas de quantification près).
-      expect(xs.some(([min]) => min >= -1e-3)).toBe(true);
-      expect(xs.some(([, max]) => max <= 1e-3)).toBe(true);
-      for (const axis of [0, 1, 2]) {
+      // Largeur : les trois premiers modèles sont coupés net ; les trois derniers (tube, spray, pompe) se chevauchent d'une « couture » que
+      // le chargeur (`seam`, gl3d.ts) remet à la bonne place en écartant chaque moitié. Elle reste petite et symétrique, jamais une moitié manquante.
+      const seam = (whole.bounds.max[0] as number) - (cut.bounds.max[0] as number);
+      expect(seam).toBeGreaterThanOrEqual(-1e-3);
+      expect(seam).toBeLessThan((whole.bounds.max[0] as number) * 0.25);
+      expect(cut.bounds.min[0] as number).toBeCloseTo(-(cut.bounds.max[0] as number), 2);
+      // Une moitié reste du côté x ≥ 0, l'autre du côté x ≤ 0 (à la couture et au pas de quantification près).
+      expect(xs.some(([min]) => min >= -seam - 1e-3)).toBe(true);
+      expect(xs.some(([, max]) => max <= seam + 1e-3)).toBe(true);
+      for (const axis of [1, 2]) {
         expect(cut.bounds.max[axis] as number).toBeCloseTo(whole.bounds.max[axis] as number, 2);
         expect(cut.bounds.min[axis] as number).toBeCloseTo(whole.bounds.min[axis] as number, 2);
       }
     }
   });
 
-  it('les produits sont texturés : une seule texture de couleur en JPEG, matériaux et UV présents', () => {
+  it('les produits sont texturés (une seule texture de couleur en JPEG) ou, pour tube et spray, en couleurs unies par matériau ; UV et normales présents', () => {
     for (const kind of POT_KINDS) {
       for (const file of [`${POT_MODEL_FILES[kind]}.glb`, `${POT_MODEL_FILES[kind]}-cut.glb`]) {
         const model = parseGlb(load(file));
-        expect(model.images).toHaveLength(1);
-        expect(model.images[0]?.mimeType).toBe('image/jpeg');
-        expect(model.images[0]?.bytes.length).toBeLessThan(120_000);
         const textured = model.nodes.filter((node) => !node.name.endsWith('cream_core'));
+        if (UNTEXTURED.includes(kind)) {
+          // Modèles « couleurs unies » : aucune image, chaque matériau porte sa couleur de base.
+          expect(model.images).toHaveLength(0);
+          for (const node of textured) {
+            for (const primitive of node.primitives) expect(model.materials[primitive.material]?.baseColorImage ?? null).toBeNull();
+          }
+        } else {
+          expect(model.images).toHaveLength(1);
+          expect(model.images[0]?.mimeType).toBe('image/jpeg');
+          expect(model.images[0]?.bytes.length).toBeLessThan(120_000);
+          for (const node of textured) {
+            for (const primitive of node.primitives) {
+              expect(primitive.uvs).not.toBeNull();
+              expect(model.materials[primitive.material]?.baseColorImage).toBe(0);
+            }
+          }
+        }
         for (const node of textured) {
           for (const primitive of node.primitives) {
-            expect(primitive.uvs).not.toBeNull();
-            expect(model.materials[primitive.material]?.baseColorImage).toBe(0);
             // Les normales quantifiées (entiers 8 bits) restent quasi unitaires.
             for (let i = 0; i < Math.min(primitive.normals.length, 300); i += 3) {
               expect(Math.hypot(primitive.normals[i] as number, primitive.normals[i + 1] as number, primitive.normals[i + 2] as number)).toBeCloseTo(1, 1);
@@ -82,9 +105,11 @@ describe('lecteur GLB', () => {
     }
   });
 
-  it('les modèles des produits sont allégés : moins de 800 Ko en tout, moins de 6 000 triangles par pot', () => {
+  it('les modèles des produits sont allégés : moins de 1,6 Mo en tout pour les six contenants, moins de 6 000 triangles par pot', () => {
     const glbs = readdirSync(ASSETS).filter((file) => file.endsWith('.glb') && !file.startsWith('trap'));
-    expect(glbs.reduce((sum, file) => sum + readFileSync(path.join(ASSETS, file)).length, 0)).toBeLessThan(800_000);
+    // Chargés en tâche de fond au premier « Jouer » seulement ; le jeu reste jouable avec les dessins 2D en attendant. Budget : 780 Ko pour les trois
+    // premiers, 730 Ko pour tube, spray et pompe (la pompe pèse 420 Ko à elle seule : premier candidat à un allègement).
+    expect(glbs.reduce((sum, file) => sum + readFileSync(path.join(ASSETS, file)).length, 0)).toBeLessThan(1_600_000);
     for (const kind of POT_KINDS) {
       const whole = parseGlb(load(`${POT_MODEL_FILES[kind]}.glb`));
       const triangles = whole.nodes.reduce((sum, node) => sum + node.primitives.reduce((count, primitive) => count + primitive.indices.length / 3, 0), 0);

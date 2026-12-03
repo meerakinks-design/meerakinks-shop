@@ -1,3 +1,80 @@
+# Rapport des modifications : 3 décembre 2026 (boutique-21 : recherche corrigée, prix de la fiche, e-mail OU WhatsApp, admin)
+
+Base : `boutique-20-complet.zip` (surveillance des services, smash v2, logo/Lenis, gooey, mur de témoignages), à laquelle j'ai appliqué ce lot. Aucune migration Prisma.
+
+## Ce qui est fait
+- **Barre de recherche du header (landing) : on peut enfin écrire dedans.** Cause : le champ était masqué (`visibility: hidden`) au moment où le clic essayait d'y placer le curseur. Il reste maintenant simplement non cliquable tant que la barre est fermée, et le curseur y est posé **après** l'ouverture. Vérifié dans un navigateur (téléphone et ordinateur) : la saisie passe.
+- **Fiche produit (slug)** : sous le titre, une offre garde son **ancien prix barré** et l'étiquette « Économie » ; les boutons (principal et barre collée) affichent **le prix réel seulement** (plus de montant barré dedans).
+- **Panier / confirmation de commande : on choisit entre WhatsApp ou e-mail** (aucun choix présélectionné, message d'erreur si on ne choisit pas).
+  - **WhatsApp choisi** : seul le numéro est demandé ; après la commande, WhatsApp s'ouvre automatiquement vers la vendeuse (comme avant).
+  - **E-mail choisi** : seule l'adresse est demandée ; **aucune redirection WhatsApp** ; la vendeuse reçoit l'alerte par Resend (`NEW_ORDER_SELLER`, qui part toujours) et le client reçoit son accusé par e-mail ; la page de confirmation le dit clairement.
+  - La validation est refaite côté serveur (`contactChannel` obligatoire).
+- **Admin, en-tête** : sur ordinateur, plus d'en-tête visible (ni fond, ni logo, ni bouton) : seule la **loupe gooey** reste en haut à droite ; le bouton « Boutique » est retiré **sur ordinateur et téléphone** (le lien reste dans le menu du compte). Sur téléphone, le logo est à gauche et la loupe à droite ; en s'ouvrant, la barre efface le logo derrière elle.
+- **Admin, recherche gooey** (même effet que sur le site) vers la nouvelle page `/admin/recherche?q=…` : commandes (référence CMD-…, nom, téléphone, e-mail, produit commandé, **montants** : total, sous-total, livraison, acompte, ligne, paiement), clients (nom, téléphone, e-mail) et produits (nom, adresse, **prix** normal ou promo). 12 résultats par groupe avec le total exact et un lien vers la liste complète.
+- **Vidéo d'utilisation (admin)** : le formulaire produit/duo/gamme contenait déjà la section, mais elle était au milieu d'un long formulaire, sans repère. Ajouts : lien « ↓ Aller à la vidéo d'utilisation » en haut du formulaire, section encadrée en pointillés (`#video`), bouton « Ajouter une vidéo » plus visible, et **pastille « Vidéo ✓ / Sans vidéo »** sur chaque ligne de la liste des produits.
+- **Analytics** : la liste « Derniers visiteurs » est **paginée** (15 par page, sur la période choisie, avec le nombre total) ; la page et la période se conservent d'une page à l'autre.
+- **Corbeilles (compte propriétaire uniquement)** : « Corbeille des commandes annulées » (page Commandes) et « Corbeille des clients » (page Clients) : case de confirmation obligatoire, suppression définitive, journal d'audit (nombres seulement, jamais de donnée client).
+  - Une commande annulée dont **de l'argent est encore encaissé sans remboursement n'est jamais supprimée** (elle est comptée « gardée »).
+  - Un client n'est supprimé que s'il n'a **plus aucune commande** (la base l'impose déjà) : pour retirer aussi les clients dont toutes les commandes étaient annulées, vider d'abord la corbeille des commandes, puis celle des clients.
+- **« Total à confirmer »** : les commandes anciennes sans total enregistré affichent maintenant sous-total + frais de la zone (frais fixes), suivi de « (estimé) », dans la liste, le tableau de bord et la fiche client. Les règles de paiement continuent d'utiliser le vrai total.
+
+## Choix à connaître
+- **Client « e-mail »** : la base exige un identifiant unique par client (`Customer.phone`). Sans WhatsApp, la fiche est identifiée par `email:<adresse>` (pas de migration). Partout où le numéro s'affiche, on lit « Non communiqué (e-mail) » ; aucun lien WhatsApp n'est tiré de cette valeur ; l'export Excel/CSV laisse la colonne vide. **Limite** : « Effacer un client » (page Données clients) se fait par numéro : pour un client « e-mail », l'effacement sur demande par numéro ne le retrouve pas.
+- Si une même personne commande une fois par WhatsApp et une fois par e-mail, elle aura deux fiches clients.
+- La recherche admin d'un montant cherche aussi des numéros contenant ces chiffres (ex. « 12500 »).
+
+## Tests
+- Ajoutés/mis à jour : choix du moyen de contact (schéma, formulaire, rendu, service de commande, confirmation, e-mails), prix de la fiche et boutons, recherche admin (lecture du texte, requêtes), montant estimé, en-tête admin, corbeilles (service simulé), pagination des visiteurs, aides « client e-mail ».
+- **Exécutés ici** : seulement des vérifications de logique pure (lecture du texte de recherche, montant estimé, aides téléphone/WhatsApp) et la saisie dans la barre, dans un navigateur. **La suite complète (vitest) n'a pas pu tourner** (pas d'installation possible ici) : lance `npm test` de ton côté. Contrôle de types : aucune erreur propre aux fichiers modifiés, hormis celles dues à l'absence des types React/Node/Prisma dans mon environnement.
+
+## Ce qui n'a PAS été vérifié
+- Aucune page admin n'a été ouverte avec de vraies données (recherche, corbeilles, pagination) ; l'en-tête a été vérifié sur une page de test avec les vrais fichiers CSS.
+- Le parcours de commande complet (WhatsApp / e-mail) n'a pas été joué contre une vraie base ni Resend.
+
+## À faire de ton côté
+1. Copier les fichiers (rien à supprimer, aucune migration), `npm test`, puis déployer.
+2. Passer une commande test en choisissant **e-mail** (vérifier l'alerte vendeuse et l'absence de WhatsApp), puis une en choisissant **WhatsApp**.
+3. Ouvrir `/admin/recherche?q=CMD`, la corbeille des commandes annulées et celle des clients.
+
+# Rapport des modifications : 2 décembre 2026 (lot 4 du plan : surveillance des services, `/admin/infrastructure`)
+
+Base : `boutique-19-smash-v2-complet.zip`, livré ici fusionné sous le nom **boutique-20**. **Cette base ne contient ni promotions ni newsletter** (aucune table, aucun service, aucune page ; sa dernière migration est `20261201000000_usage_video_and_hero_media`). Le lot 4 est donc fusionné seul, sans m'appuyer sur aucun lot précédent. Le lot 4 a été écrit sur `boutique-10` puis fusionné ici ; les fichiers touchés des deux côtés sont listés à la fin de cette section. Documentation complète : `docs/MONITORING.md`.
+
+## Ce qui est fait
+- **Page `/admin/infrastructure`** (compte propriétaire, entrée « Infrastructure » dans le menu) : quatre cartes (Neon, Cloudinary, Vercel, Resend) avec, pour chaque mesure, la valeur, la limite, la barre, le niveau écrit en toutes lettres (Normal, Attention, Avertissement, Critique, Limite atteinte), l'étiquette de source (API, Base, Comptage, Saisie) et la date. Un bandeau de santé (temps de réponse de la base, dernière collecte, dernier passage de la tâche quotidienne), un résumé de ce qui dépasse 70 %, un historique de 30 jours (mêmes courbes que le tableau de bord) et le bouton **Actualiser** (une collecte par minute au plus).
+- **Un service qui ne répond pas n'empêche pas les autres** : la carte affiche « Erreur du fournisseur » avec la raison, ou « Non configuré » avec les variables manquantes. Aucun message ne contient de clé, d'adresse appelée ni de corps de réponse.
+- **Alertes e-mail** à 70, 85, 95 et 100 %, **une par niveau, par mesure et par mois** (clé unique en base). L'alerte et sa ligne d'e-mail naissent dans la même transaction. Elles passent par la boîte d'envoi existante (nouveau type `MONITOR_ALERT`). Sans adresse de notification dans les paramètres, rien n'est « consommé » : l'alerte partira dès qu'une adresse existera.
+- **Vercel** : lecture par l'API de facturation si `VERCEL_TOKEN` existe, sinon **saisie manuelle datée** (formulaire dans la carte). Rappel « offre Hobby : usage non commercial » tant que `VERCEL_PLAN` vaut `'hobby'`.
+- **Tâche quotidienne unique `/api/cron/daily`** (06:00 UTC) : collecte, puis envoi des e-mails en attente, puis rétention. Une étape en échec n'empêche pas les suivantes.
+- **Limites des offres gratuites relues sur les pages des fournisseurs le 2026-12-01**, toutes dans `src/lib/constants/service-limits.ts` (source et date à côté de chaque valeur). Rien n'est écrit en dur ailleurs.
+- Migration `20261201020000_monitoring` : deux tables (`ServiceUsageSnapshot`, `ServiceAlert`), deux types, une valeur ajoutée à `EmailType`. Rien n'est supprimé.
+- Fichiers : voir la liste à la fin de `docs/MONITORING.md`. Modifiés ailleurs : `notifications.service.ts` et `email-templates.ts` (alerte), `AdminNav.tsx`, `TrendChart.tsx` et `admin-chart-format.ts` (unités octets et décimales), `admin-api.ts`, `env.ts`, `audit.ts`, `admin.css`, `.env.example`, `vercel.json`.
+
+## Écarts avec le plan, et pourquoi
+- **`vercel.json` ne planifie plus que `/api/cron/daily`** (le plan le prévoyait). Les routes `send-emails` et `retention` restent appelables à la main. Jusqu'ici `vercel.json` ne planifiait que `send-emails` (la doc de rétention annonçait un cron de rétention qui n'y était pas) : **la rétention s'exécute donc désormais chaque jour**. La purge des clients reste fermée tant que `RETENTION_PURGE_ENABLED=1` n'est pas posé. Le test existant `cron.route.test.ts` vérifiait le contenu exact de `vercel.json` : je l'ai mis à jour.
+- **Pas de nouvelle table pour l'état des services** : l'état de chaque service et le dernier passage de la tâche sont relus dans le journal d'audit (actions `MONITORING_COLLECTED` et `DAILY_JOB_RUN`).
+- **`VERCEL_PROJECT_ID` non retenue** : les quotas Vercel sont par équipe, pas par projet. Variables ajoutées : `NEON_API_KEY`, `NEON_PROJECT_ID`, `VERCEL_TOKEN`, `VERCEL_TEAM_ID` (toutes facultatives).
+- **Resend compte nos envois, pas ceux du formulaire de contact** : ce formulaire part directement chez Resend, sans ligne en base. Le compteur le dit sous la mesure. Le lot 2 (campagnes) devra ajouter ses envois au compteur ; l'emplacement est réservé dans `daily-job.service.ts`.
+- **Mode « Simulation » (données de démonstration) non fait** : le plan le disait optionnel.
+- **Neon Free : 1 Go**, d'après la FAQ du fournisseur (mise à jour le 2026-11-03). Certaines pages anciennes de Neon indiquent encore 0,5 Go : à confirmer dans ta console.
+
+## Tests
+- **142 tests exécutés ici, tous passés** : niveaux et bornes (37), collecteurs sur réponses simulées de chaque fournisseur (29), service de collecte et d'alertes sur une base simulée qui reproduit l'unicité et les transactions (34), tâche quotidienne (8), e-mail d'alerte (8), saisie manuelle (5), rendu des cartes (14), et le branchement `MONITOR_ALERT` dans la boîte d'envoi (7).
+- **Écrits mais non exécutés ici** (ils utilisent `vi.mock` et demandent l'installation complète) : `monitoring.routes.test.ts` (routes Actualiser, saisie, cron quotidien), `notifications.monitor.test.ts` (le même scénario que les 7 ci-dessus, exécuté via une copie adaptée), et la modification de `cron.route.test.ts`. Le reste de la suite existante n'a pas été relancé.
+- Contrôle de types TypeScript sur tous les fichiers du lot : aucune erreur propre au lot ; restent seulement celles dues à l'absence des types React, Node et Prisma dans mon environnement (dont une, `composeEmail`, identique dans l'archive d'origine).
+
+## Ce qui n'a PAS été vérifié
+- **Aucune des API Neon, Cloudinary et Vercel n'a été appelée pour de vrai** (pas de réseau). Les formats de réponse viennent de leur documentation et sont testés sur des réponses simulées. Le rapprochement des lignes de l'API de facturation Vercel se fait sur leur texte (« Fast Data Transfer », « Edge/CDN Requests », « Function Invocations ») : une ligne non reconnue est ignorée, jamais devinée.
+- **La page n'a pas été ouverte dans un navigateur** : le rendu des cartes est testé, pas l'aspect visuel (mise en page, barre de menu mobile). Avec Infrastructure, le menu du bas du compte propriétaire compte 11 icônes : à regarder sur téléphone.
+- La migration n'a pas été appliquée sur une vraie base.
+
+## À faire de ton côté
+1. Déployer : le build de production applique la migration (`prisma migrate deploy`) et régénère le client.
+2. Vérifier sur Vercel que `CRON_SECRET` existe et que le cron `/api/cron/daily` apparaît dans l'onglet Cron Jobs.
+3. Ouvrir `/admin/infrastructure` et cliquer sur **Actualiser** : c'est la première vraie lecture. Comparer les chiffres avec les consoles Neon (heures de calcul) et Cloudinary (crédits).
+4. Facultatif : créer `NEON_API_KEY` et `NEON_PROJECT_ID` (heures de calcul, transfert) et `VERCEL_TOKEN`. Sans eux, la carte Neon montre la taille de la base et la carte Vercel passe par la saisie manuelle.
+5. Vérifier que l'adresse de notification des paramètres est remplie : c'est elle qui reçoit les alertes.
+
 # Rapport des modifications : 2 décembre 2026 (boutique-18 : mur de témoignages épinglé sur ordinateur)
 
 Base : `boutique-17.zip` (ta dernière version + loupe et achat gooey). Aucune migration, aucune nouvelle dépendance.
@@ -645,3 +722,32 @@ Fusion de `boutique-maj-26nov-fichiers.zip` (vitrine lue en base, témoignages, 
 **Non vérifié** : `npm run typecheck`, `npm test`, `next build`, `e2e:visual` (pas de dépendances installées ici : à lancer chez toi avant de déployer) ; le seed contre une vraie base ; Cloudinary (non configuré ici : les images du seed peuvent rester locales).
 **À savoir** : le prix des cartes vient de la base ; le prix « statique » de la fiche (`FichePrice`) peut donc différer si tu modifies un prix dans l'admin (la fiche lit déjà la base pour l'achat). La commande dépend toujours de `CHECKOUT_ENABLED`. Origine et licence des trois modèles 3D : à vérifier (générateur 3D).
 
+
+# Mise à jour du 2 décembre 2026 : chiffres clés du guide, jeu agrandi, témoignages sur ordinateur
+
+## 33. Section guide : chiffres clés (« La confiance se tisse avec le temps. »)
+
+- Ajoutés **après les cartes empilées** de la section guide (`#pourquoi-nous`), sans toucher à leur chevauchement : titre « La confiance se tisse avec le temps. », texte « Chaque commande est une histoire, chaque cliente une nouvelle aventure. », puis trois cartes.
+- **50+ clientes livrées** : compteur qui monte de 0 à 50 quand la carte arrive à l'écran. **99 % de satisfaction** : compteur progressif (un peu plus lent) dans un **anneau qui se remplit** au même rythme. **Livraison en Côte d'Ivoire et à l'international** : petit **globe** (méridiens qui tournent doucement) avec deux **itinéraires** tracés depuis Abidjan et un point qui voyage ; un globe stylisé, pas une carte exacte.
+- Le HTML du serveur contient déjà les chiffres **finaux** (lecteurs d'écran, robots, sans JavaScript) ; l'animation ne se joue qu'une fois, à l'arrivée à l'écran, et pas du tout si « moins d'animations » est demandé. Un bloc déjà visible au chargement n'est pas rejoué (pas de clignotement).
+- **Pour changer un chiffre** : `src/content/landing.ts`, `LANDING.why.trust` (`clients.value`, `satisfaction.value`) : compteurs et anneau suivent. Textes et chiffres donnés par la marque : **à valider** avant la mise en ligne.
+- Fichiers : `src/components/shop/TrustStats.tsx` et `useInViewProgress.ts` (nouveaux), `src/lib/shop/count-up.ts` (calculs purs, nouveau), `LandingSections.tsx` (`Why`), `landing.ts`, `stage.css`. Tests : `count-up.test.ts`, `trust-and-smash-layout.test.tsx`.
+
+## 34. Mini-jeu : le plateau occupe tout le bloc, tout le reste est posé dedans
+
+- Plateau ouvert : **plus de cadre en pointillés ni de marge**, le jeu remplit tout le bloc (téléphone : hauteur 9 / 16, ordinateur : large et plus haut qu'avant).
+- **Dans le jeu** (par-dessus le plateau) : le titre « Une petite pause beauté ? », Temps, Durée, Score et les trois boutons (pause, recommencer, son). Le bloc laisse passer les doigts : on peut trancher sous le titre ; seuls les boutons captent le toucher.
+- **Titre** : même taille (`--text-title`) et même police (Modak, `--font-logo`) que les titres de section, **en marron**. Même typographie avant « Jouer » (en beige sur le fond sombre du bloc) : pas de saut de taille à l'ouverture.
+- **Couleurs** : marron sur le plateau clair et le Crystal Mode ; **beige sur Galaxy et Legendary** (fonds sombres), pour que titre et chiffres restent lisibles (`--smash-ink` sur `.smash-stage`).
+- **Bouton « i »** (bas à gauche) : ouvre les règles (le texte d'aide du jeu, inchangé). Le panneau **met la partie en pause** le temps de lire, et la reprend à la fermeture (seulement si c'est lui qui l'avait mise en pause) ; Échap le ferme. Le texte reste dans le HTML : le plateau le garde comme description pour les lecteurs d'écran.
+- Pastilles « Niveau » et « Série » déplacées en bas à droite (le haut est pris). En fin de partie, titre, chiffres et « i » s'effacent : l'écran de résultat prend toute la place.
+- Fichiers : `SmashGame.tsx`, `SmashIcons.tsx` (`InfoIcon`), `smash.css`, `landing.ts` (`infoLabel`, `infoClose`, à valider).
+
+## 35. Témoignages sur ordinateur : titre et description comme les autres sections
+
+- Cause : dans le mur épinglé, le titre et la description sont dans un conteneur plus bas (`.tpin-stage > .container`), donc les règles des titres de section (`.section > .container > h2`) ne s'y appliquaient pas : police Poppins au lieu de Modak, alignement à gauche, et une taille propre (`clamp(2rem, 4.2vw, 3.5rem)`).
+- Correction : plus aucune taille propre (`testimonials.css`) : le titre prend `--text-title` et la description `--text-content`, comme partout ; la police Modak s'applique aussi à ce titre (`titles.css`) ; centrage, largeur de lecture et équilibre des lignes reposés. Mesuré dans Chromium à 1 440 px : titre 76 px Modak centré, description 40 px, identiques à la section guide.
+- À savoir : le titre étant plus grand, la fenêtre du mur est plus petite sur un écran peu haut (mesuré : ≈ 456 px de haut à 1 440 × 900, ≈ 276 px à 1 280 × 720) ; les cartes défilent dedans, rien n'est coupé de façon définitive.
+
+**Vérifié** : syntaxe/types des fichiers touchés (`tsc` : aucune erreur dans ces fichiers) ; suite de tests complète : mêmes 76 échecs qu'avant ma mise à jour (environnement sans client Prisma ni base), **aucun nouvel échec**, 19 tests de plus qui passent ; rendu Chromium des vrais composants (`Why`, `Testimonials`, `SmashGame`) à 360 px (téléphone) et 1 440 px : chiffres clés (début et fin d'animation), jeu ouvert, partie jouée (pots, série, niveau), panneau « i » avec pause automatique puis reprise, décor sombre, fin de partie, mur de témoignages ; aucune erreur JavaScript.
+**Non vérifié** : `next build` et `npm run typecheck` complets (client Prisma non générable ici : pas de réseau vers les binaires Prisma) ; rendu avec la vraie police Modak du site (remplacée ici par le même fichier de police) ; essai sur un vrai téléphone.

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import '@/styles/gooey.css';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { requireAdminPage } from '@/server/auth/guards';
 import { AdminAccount } from './AdminAccount';
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Coque du back-office. Ordinateur : barre latérale (façon E-Carnet, repliable) + contenu. Téléphone et tablette : en-tête de la
- * landing (logo, bouton « Boutique », compte) et barre de navigation flottante en bas. Le rendu est dans AdminShell ; les styles
+ * landing (logo, loupe de recherche, compte) et barre de navigation flottante en bas. Le rendu est dans AdminShell ; les styles
  * dans styles/admin.css.
  */
 export default async function ProtectedAdminLayout({ children }: { children: React.ReactNode }) {

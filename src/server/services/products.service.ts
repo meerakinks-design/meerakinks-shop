@@ -45,6 +45,7 @@ export async function listAdminProducts(filter: AdminProductFilter = {}) {
       stock: true,
       status: true,
       isFeatured: true,
+      usageVideoUrl: true,
       category: { select: { name: true } },
       images: { orderBy: { position: 'asc' }, take: 1, select: { url: true, alt: true } },
     },

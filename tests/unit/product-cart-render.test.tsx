@@ -70,12 +70,11 @@ describe('achat sur la fiche produit', () => {
     expect(html).toContain('tabindex="-1"');
   });
 
-  it('une offre : l’ancien total est barré à côté du total réel (bouton et barre collée) ; un soin seul n’a rien de barré', () => {
+  it('une offre : les boutons (principal et barre collée) affichent le prix réel, sans montant barré (il est sur la fiche)', () => {
     const offer = wrap(<ProductPurchase product={{ id: 'o1', name: 'Duo jaune', price: 10000, regularPrice: 10500, salePrice: 10000, stock: null }} />);
-    expect(offer).toContain('class="purchase-add-old"');
-    expect(offer).toContain('class="sticky-buy-old"');
-    expect(offer).toContain(`aria-label="Ancien prix ${formatFcfa(10500)}"`);
     expect(offer).toContain(formatFcfa(10000));
+    expect(offer).not.toMatch(/<s[ >]/);
+    expect(offer).not.toContain(formatFcfa(10500));
     expect(html).not.toMatch(/<s[ >]/);
   });
 

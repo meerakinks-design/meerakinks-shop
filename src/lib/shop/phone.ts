@@ -94,8 +94,18 @@ export function normalizePhone(dialCodeInput: string, numberInput: string): Phon
   return { ok: true, e164: `+${full}` };
 }
 
-/** +2250700000000 → « +225 07 00 00 00 00 » ; les autres pays : « +<chiffres> ». */
+/**
+ * Client qui a choisi l'e-mail (et non WhatsApp) : la fiche client exige un identifiant unique (RM-15), on y range « email:<adresse> ».
+ * Ce n'est PAS un numéro : aucun lien WhatsApp n'en est tiré et l'affichage dit « Non communiqué ».
+ */
+export const EMAIL_ONLY_PHONE_PREFIX = 'email:';
+export const EMAIL_ONLY_PHONE_LABEL = 'Non communiqué (e-mail)';
+export const emailOnlyPhone = (email: string): string => `${EMAIL_ONLY_PHONE_PREFIX}${email.trim().toLowerCase()}`;
+export const isEmailOnlyPhone = (phone: string | null | undefined): boolean => Boolean(phone?.startsWith(EMAIL_ONLY_PHONE_PREFIX));
+
+/** +2250700000000 → « +225 07 00 00 00 00 » ; les autres pays : « +<chiffres> ». Un client « e-mail » n'a pas de numéro. */
 export function formatPhoneDisplay(e164: string): string {
+  if (isEmailOnlyPhone(e164)) return EMAIL_ONLY_PHONE_LABEL;
   const digits = digitsOf(e164);
   if (digits.startsWith(IVORY_COAST_CODE) && digits.length === IVORY_COAST_CODE.length + IVORY_COAST_NATIONAL_LENGTH) {
     return `+${IVORY_COAST_CODE} ${digits.slice(IVORY_COAST_CODE.length).replace(/(\d{2})(?=\d)/g, '$1 ')}`;

@@ -37,14 +37,6 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
   const resetTimer = useRef<number | undefined>(undefined);
   const variant = product.variants?.find((item) => item.id === variantId) ?? null;
   const currentPrice = variant?.salePrice ?? variant?.price ?? product.salePrice ?? product.price;
-  // Ancien prix d'une offre (duo, gamme complète) : affiché barré à côté du total, jamais utilisé pour facturer (le serveur recalcule).
-  const regularUnit = variant
-    ? variant.price !== null && variant.salePrice !== null && variant.salePrice < variant.price
-      ? variant.price
-      : null
-    : product.regularPrice != null && product.salePrice != null && product.salePrice < product.regularPrice
-      ? product.regularPrice
-      : null;
   const currentStock = variant ? variant.stock : product.stock;
   const max = maxOrderableQuantity(currentStock);
   const inCart = hydrated ? quantityOf(product.id, variantId) : 0;
@@ -91,10 +83,9 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
 
   useEffect(() => () => window.clearTimeout(resetTimer.current), []);
 
-  // Prix sur les boutons : celui d'un exemplaire tant que rien n'est au panier, puis le total de la ligne du panier.
+  // Prix sur les boutons (toujours le prix réel ; l'ancien prix barré est sur la fiche, sous le titre) : celui d'un exemplaire tant que rien n'est au panier, puis le total de la ligne du panier.
   const shownQuantity = revealed ? inCart : 1;
   const total = format(currentPrice * shownQuantity);
-  const oldTotal = regularUnit === null ? null : format(regularUnit * shownQuantity);
 
   function handleAdd() {
     add({ ...product, price: currentPrice, stock: currentStock, variantId }, 1);
@@ -106,7 +97,7 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
   const showCart = () => openModal(MODAL_HASHES.cart);
   const priceNode = (
     <span className="buy-goo-price">
-      {oldTotal && <s className="purchase-add-old" aria-label={`Ancien prix ${oldTotal}`}>{oldTotal}</s>} {total}
+      {total}
     </span>
   );
 
@@ -157,7 +148,7 @@ export function ProductPurchase({ product, stickyBar = true }: ProductPurchasePr
           <button type="button" className="sticky-buy-add" onClick={revealed ? showCart : handleAdd} tabIndex={barVisible ? 0 : -1}>
             {revealed ? (justAdded ? PRODUCT_TEXT.added : PRODUCT_TEXT.viewCart) : PRODUCT_TEXT.stickyAdd}
             <span className="sticky-buy-price">
-              {oldTotal && <s className="sticky-buy-old" aria-label={`Ancien prix ${oldTotal}`}>{oldTotal}</s>} {total}
+              {total}
             </span>
           </button>
         </div>

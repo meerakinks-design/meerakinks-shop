@@ -50,18 +50,16 @@
 .admin-root .admin-header-brand { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: none; }
 .admin-root .admin-header-brand img { display: block; width: auto; height: clamp(2.5rem, 7vw, 3.25rem); aspect-ratio: 1600 / 624; object-fit: contain; }
 .admin-root .admin-header-actions { display: flex; align-items: center; gap: var(--space-2); }
-.admin-root .admin-header-shop { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0 1.1rem; border-radius: 12px; background: var(--color-orange); color: var(--color-brown); font-size: 1.1875rem; font-weight: 800; text-decoration: none; white-space: nowrap; transition: background-color 0.12s ease; }
-.admin-root .admin-header-shop:hover { background: var(--color-gold-orange); }
+/* Loupe de recherche gooey (même composant que sur le site) : fond de la barre = beige du back-office. */
+.admin-root .hs { --hs-fill: var(--color-beige); }
 .admin-root .admin-account-btn { display: inline-grid; flex: none; place-items: center; width: 3rem; height: 3rem; padding: 0; border: 2px solid var(--color-brown); border-radius: 12px; background: var(--color-beige); color: var(--color-brown); font: inherit; font-size: 1.125rem; font-weight: 800; text-transform: uppercase; cursor: pointer; }
 .admin-root .admin-account-btn:hover, .admin-root .admin-account-btn:focus-visible { background: var(--color-brown); color: var(--color-beige); }
-/* Petits téléphones : l'en-tête tient dans 360 px ; sous 336 px, « Boutique » quitte l'en-tête (le menu du compte la propose). */
+/* Petits téléphones : l'en-tête (logo, loupe de recherche, compte) tient dans 360 px. Plus de bouton « Boutique » : le menu du compte la propose. */
 @media (max-width: 25rem) {
   .admin-root .admin-header-inner { gap: 0.25rem; }
   .admin-root .admin-header-actions { gap: 0.375rem; }
-  .admin-root .admin-header-shop { min-height: 2.75rem; padding: 0 0.8rem; font-size: 1rem; }
   .admin-root .admin-account-btn { width: 2.75rem; height: 2.75rem; }
 }
-@media (max-width: 21rem) { .admin-root .admin-header-shop { display: none; } }
 
 /* Barre latérale : masquée sous 900 px */
 .admin-root .admin-side { display: none; }
@@ -100,8 +98,10 @@
 @media (min-width: 56.25rem) {
   .admin-root .admin-app { display: grid; grid-template-columns: var(--a-side-w) minmax(0, 1fr); align-items: start; transition: grid-template-columns 0.18s ease; }
   .admin-root .admin-nav-tabs, .admin-root .admin-header-brand, .admin-root .admin-header .admin-account-btn { display: none; }
-  .admin-root .admin-header-inner { justify-content: flex-end; min-height: 4.25rem; }
-  .admin-root .admin-header-shop { min-height: 3.25rem; padding-inline: 1.5rem; }
+  /* Plus d'en-tête sur ordinateur : ni fond, ni logo, ni bouton ; seule la loupe de recherche (gooey) reste en haut à droite. */
+  .admin-root .admin-header { background: transparent; pointer-events: none; }
+  .admin-root .admin-header .hs { pointer-events: auto; }
+  .admin-root .admin-header-inner { justify-content: flex-end; min-height: 4rem; }
   .admin-root .admin-content { padding-top: 0.25rem; padding-bottom: 4rem; }
 
   .admin-root .admin-side { position: sticky; top: 0; z-index: 40; grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: var(--space-3); height: 100vh; height: 100dvh; padding: 1.25rem 0.85rem 1rem; background: var(--color-brown); color: var(--color-beige); }
@@ -610,3 +610,58 @@
 .admin-root .hero-row-media img, .admin-root .hero-row-media video, .admin-root .hero-row-default img { display: block; width: min(100%, 9rem); height: auto; border-radius: 0.8rem; background: #1c1410; }
 .admin-root .hero-row-default { grid-template-columns: 9rem minmax(0, 1fr); align-items: center; }
 .admin-root .hero-dates { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+
+/* ---------- Infrastructure : consommation des services (lot 4) ---------- */
+.admin-root .badge-danger { background: #f8d9cf; color: #7a1f06; }
+.admin-root .badge-danger::before { background: var(--a-danger); }
+.admin-root .badge-limit { background: var(--a-danger); border-color: var(--a-danger); color: #fff; }
+.admin-root .badge-limit::before { background: #fff; }
+.admin-root .infra-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); margin: var(--space-4) 0; align-items: start; }
+.admin-root .infra-card { display: grid; gap: var(--space-3); }
+.admin-root .infra-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.admin-root .infra-card-head h2 { margin: 0; }
+.admin-root .infra-note { margin: 0; }
+.admin-root .infra-metrics { gap: var(--space-4); }
+.admin-root .usage-row { display: grid; gap: 0.35rem; padding-bottom: var(--space-3); border-bottom: 1.5px dashed var(--a-dashed); }
+.admin-root .usage-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.admin-root .usage-row-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.admin-root .usage-label { font-weight: 700; }
+.admin-root .usage-value { margin: 0; }
+.admin-root .usage-value strong { font-size: 1.25rem; }
+.admin-root .usage-bar { height: 0.75rem; overflow: hidden; border: 1px solid var(--a-line-strong); border-radius: 999px; background: #fff; }
+.admin-root .usage-bar > span { display: block; height: 100%; min-width: 0.2rem; border-radius: 999px; background: #5d7d33; transition: width 0.3s ease; }
+.admin-root .usage-bar[data-level='ATTENTION'] > span { background: #d9a21b; }
+.admin-root .usage-bar[data-level='WARNING'] > span { background: var(--color-orange); }
+.admin-root .usage-bar[data-level='CRITICAL'] > span, .admin-root .usage-bar[data-level='LIMIT'] > span { background: var(--a-danger); }
+.admin-root .usage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0; font-size: 0.8125rem; }
+.admin-root .usage-chip { display: inline-flex; align-items: center; padding: 0.05rem 0.55rem; border: 1px solid var(--a-line-strong); border-radius: 999px; background: #fff; color: var(--color-brown); font-weight: 700; }
+.admin-root .usage-chip-stale { border-style: dashed; color: var(--a-danger); }
+.admin-root .usage-hint { margin: 0; font-size: 0.8125rem; }
+.admin-root .infra-foot { margin: 0; }
+.admin-root .infra-foot a { color: var(--color-brown); font-weight: 600; text-underline-offset: 3px; }
+.admin-root .infra-alerts { gap: var(--space-2); margin-top: var(--space-2); }
+.admin-root .infra-alerts li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.admin-root .infra-health { margin: var(--space-4) 0; display: grid; gap: var(--space-3); }
+.admin-root .infra-health-list { display: grid; gap: var(--space-3) var(--space-6); grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin: 0; }
+.admin-root .infra-health-list dt { color: var(--a-muted); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+.admin-root .infra-health-list dd { margin: 0.15rem 0 0; font-weight: 700; }
+.admin-root .infra-refresh { display: grid; gap: 0.35rem; justify-items: start; }
+.admin-root .infra-refresh > p { margin: 0; min-height: 1.25rem; }
+.admin-root .infra-manual { display: grid; gap: var(--space-3); padding-top: var(--space-3); border-top: 1.5px dashed var(--a-dashed); }
+.admin-root .infra-manual h3 { margin: 0; font-size: 1.0625rem; }
+.admin-root .infra-manual > p { margin: 0; }
+.admin-root .infra-legal { margin-top: var(--space-4); font-size: 0.8125rem; }
+@media (prefers-reduced-motion: reduce) { .admin-root .usage-bar > span { transition: none; } }
+.admin-root main > .card + .card { margin-top: var(--space-4); }
+.admin-root .video-jump { margin: 0 0 var(--space-3); }
+.admin-root .video-jump a { color: var(--color-brown); font-weight: 700; text-underline-offset: 3px; }
+.admin-root .video-section { scroll-margin-top: 5rem; border-style: dashed; border-width: 2px; }
+.admin-root .video-uploader { min-width: 0; margin: 0; padding: 0; border: 0; }
+.admin-root .video-uploader .file-button { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding-inline: 1.25rem; }
+.admin-root .trash-panel { margin-top: var(--space-6); border-style: dashed; }
+.admin-root .trash-actions { display: grid; gap: var(--space-3); justify-items: start; margin-top: var(--space-3); }
+.admin-root .trash-panel .check-row { display: flex; align-items: flex-start; gap: 0.6rem; font-weight: 600; }
+.admin-root .trash-panel .alert-success, .admin-root .trash-panel .alert-error { margin: var(--space-3) 0 0; }
+/* Barre de recherche ouverte : le logo s'efface derrière elle (téléphone) au lieu de dépasser sous la barre. */
+.admin-root .admin-header-inner:has(.hs[data-open='true']) .admin-header-brand { opacity: 0; transition: opacity 0.2s ease; }
+.admin-root .admin-header-brand { transition: opacity 0.2s ease 0.15s; }

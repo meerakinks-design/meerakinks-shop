@@ -3,13 +3,16 @@ import Link from 'next/link';
 import { DeliveryBadge, PaymentBadge } from '@/components/admin/OrderBadges';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { Pagination } from '@/components/admin/Pagination';
+import { TrashPanel } from '@/components/admin/TrashPanel';
 import { formatDateTime } from '@/lib/admin-format';
-import { ADMIN_ORDERS_PATH, adminOrderPath, ORDER_DELIVERY_FILTERS, ORDER_PAYMENT_FILTERS, type OrderDeliveryFilterKey, type OrderPaymentFilterKey } from '@/lib/constants/admin-orders';
+import { ADMIN_ORDERS_PATH, TRASH_ORDERS_API_PATH, adminOrderPath, ORDER_DELIVERY_FILTERS, ORDER_PAYMENT_FILTERS, type OrderDeliveryFilterKey, type OrderPaymentFilterKey } from '@/lib/constants/admin-orders';
 import { DELIVERY_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/lib/constants/order-status';
 import { ZONE_TYPE_LABELS } from '@/lib/constants/order';
 import { formatFcfa } from '@/lib/money';
+import { formatDisplayTotal } from '@/lib/shop/order-admin';
 import { parseOrderListQuery } from '@/lib/validation/order-admin.schema';
 import { requireAdminPage } from '@/server/auth/guards';
+import { getTrashCounts } from '@/server/services/trash.service';
 import { listAdminOrders } from '@/server/services/orders-admin.service';
 
 export const metadata: Metadata = { title: 'Commandes' };
@@ -37,7 +40,8 @@ interface OrdersPageProps {
 }
 
 export default async function OrdersPage({ searchParams }: OrdersPageProps) {
-  await requireAdminPage();
+  const admin = await requireAdminPage();
+  const trash = admin.role === 'OWNER' ? await getTrashCounts() : null;
   const query = parseOrderListQuery(searchParams);
   const result = await listAdminOrders(query);
   const hasFilter = Boolean(query.deliveryKey || query.paymentKey || query.q);
@@ -118,7 +122,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
                     <DeliveryBadge status={order.deliveryStatus} />
                     <PaymentBadge status={order.paymentStatus} />
                   </span>
-                  <span className="money">{order.total === null ? 'Total à confirmer' : formatFcfa(order.total)}</span>
+                  <span className="money">{formatDisplayTotal({ amount: order.displayAmount, estimated: order.totalEstimated })}</span>
                 </span>
                 <span className="help-text">
                   {order.itemCount} article{order.itemCount > 1 ? 's' : ''} · {ZONE_TYPE_LABELS[order.zoneType]}
@@ -130,6 +134,18 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
         </ul>
       )}
       <Pagination basePath={ADMIN_ORDERS_PATH} params={params} page={result.page} pageCount={result.pageCount} />
+      {trash && (
+        <TrashPanel
+          title="Corbeille des commandes annulées"
+          summary={trash.cancelledOrders === 0 ? 'Aucune commande annulée à supprimer.' : `${trash.cancelledOrders} commande${trash.cancelledOrders > 1 ? 's annulées peuvent être supprimées' : ' annulée peut être supprimée'} pour de bon.`}
+          note={`${trash.cancelledOrdersKept > 0 ? `${trash.cancelledOrdersKept} commande${trash.cancelledOrdersKept > 1 ? 's annulées restent' : ' annulée reste'} : de l’argent encaissé n’est pas encore remboursé. ` : ''}Suppression définitive : articles, historique et e-mails de ces commandes partent avec elles (le stock a déjà été restitué à l’annulation).`}
+          count={trash.cancelledOrders}
+          endpoint={TRASH_ORDERS_API_PATH}
+          confirmLabel="Je confirme : supprimer définitivement toutes les commandes annulées"
+          buttonLabel="Vider la corbeille"
+          doneLabel={(deleted) => `${deleted} commande${deleted > 1 ? 's supprimées' : ' supprimée'}.`}
+        />
+      )}
     </main>
   );
 }

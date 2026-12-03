@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Effects, MAX_BUGS, bugAlpha } from '@/lib/smash/effects';
 import { TRAP_KIND, TRAP_PALETTE_INDEX, mulberry32, type SmashEvent } from '@/lib/smash/engine';
 
-const event = (overrides: Partial<SmashEvent> = {}): SmashEvent => ({ potId: 1, kind: 'jar', size: 'medium', paletteIndex: 0, x: 200, y: 150, vx: 0, vy: 0, angle: 0, radius: 36, points: 20, trap: false, timeDeltaMs: 2_000, ...overrides });
-const trapEvent = (overrides: Partial<SmashEvent> = {}): SmashEvent => event({ kind: TRAP_KIND, paletteIndex: TRAP_PALETTE_INDEX, size: 'large', radius: 46, points: 0, trap: true, timeDeltaMs: -4_000, ...overrides });
+const event = (overrides: Partial<SmashEvent> = {}): SmashEvent => ({ potId: 1, kind: 'jar', size: 'medium', paletteIndex: 0, x: 200, y: 150, vx: 0, vy: 0, angle: 0, radius: 36, points: 20, trap: false, timeDeltaMs: 2_000, streak: 1, milestone: null, ...overrides });
+const trapEvent = (overrides: Partial<SmashEvent> = {}): SmashEvent => event({ kind: TRAP_KIND, paletteIndex: TRAP_PALETTE_INDEX, size: 'large', radius: 46, points: 0, trap: true, timeDeltaMs: -4_000, streak: 0, milestone: null, ...overrides });
 
 describe('éclatement : éclats, crème, onde, points', () => {
   it('le verre donne beaucoup d’éclats, le plastique moins', () => {

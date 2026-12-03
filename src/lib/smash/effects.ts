@@ -1,5 +1,5 @@
 import { BUG_VARIANTS, type BugSpecies } from './bugs';
-import type { SmashEvent } from './engine';
+import type { SmashEvent, StreakMilestone } from './engine';
 import { CUT, potYaw } from './pose';
 
 // Effets visuels de l'éclatement (D-19) : éclats, gouttes de crème, éclaboussure, onde de choc, points qui montent.
@@ -56,8 +56,38 @@ export interface Ring {
   danger?: boolean;
 }
 
-/** `gain` : temps gagné ; `penalty` : temps perdu (pot piège) ; `info` : annonce (nouveau niveau). */
-export type PopupTone = 'gain' | 'penalty' | 'info';
+/**
+ * `gain` : temps gagné ; `penalty` : temps perdu (pot piège) ; `info` : annonce (nouveau niveau) ;
+ * `streak` : série de 5 pots ; `combo` : « COMBO ! » (8 pots et plus) ; `mode` : entrée dans un nouveau décor.
+ */
+export type PopupTone = 'gain' | 'penalty' | 'info' | 'streak' | 'combo' | 'mode';
+
+/** Couleur d'une étincelle : celle de la catégorie du pot, or, ou blanc. */
+export type SparkTint = 'palette' | 'gold' | 'white';
+
+/** Étincelle des explosions de série (5 pots) et du COMBO : un trait lumineux qui file, dessiné en lumière additive. */
+export interface Spark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  life: number;
+  maxLife: number;
+  paletteIndex: number;
+  tint: SparkTint;
+}
+
+/** Halo qui s'épanouit au cœur d'une explosion de série, puis s'éteint. */
+export interface Glow {
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+  paletteIndex: number;
+  tint: SparkTint;
+}
 
 export interface Popup {
   x: number;
@@ -138,6 +168,13 @@ export const MAX_BUGS = 110;
 /** Durée du fondu final d'une bête, en ms. */
 const BUG_FADE_MS = 450;
 
+/** Étincelles à l'écran au plus : un plafond dur, quoi qu'il arrive (téléphones d'entrée de gamme). */
+export const MAX_SPARKS = 240;
+/** Qualité des effets : 1 = tout, 0,4 = environ 30 % de particules en moins. Le jeu la baisse seul si l'écran rame. */
+export const QUALITY = { min: 0.4, max: 1 } as const;
+/** Durée de vie (ms) des annonces selon leur ton. */
+const POPUP_LIFE: Record<PopupTone, number> = { gain: 800, penalty: 1100, info: 1200, streak: 1100, combo: 1500, mode: 1900 };
+
 export class Effects {
   shards: Shard[] = [];
   drops: Drop[] = [];
@@ -148,22 +185,35 @@ export class Effects {
   cores: CutCore[] = [];
   flashes: Flash[] = [];
   bugs: Bug[] = [];
+  sparks: Spark[] = [];
+  glows: Glow[] = [];
   /** Amplitude (px) de la secousse de l'écran, qui décroît seule. Décor : sans effet sur le jeu. */
   shake = 0;
   /** Voile rouge sur les bords du plateau après le pot piège (1 → 0). Décor : sans effet sur le jeu. */
   alarm = 0;
   /** Taille du terrain, pour faire atterrir les bêtes sur la table (renseignée par `setField`, puis par `update`). */
   private field = { width: 0, height: 0 };
+  /** Densité des particules (voir QUALITY). Décor : sans effet sur le jeu. */
+  private density = 1;
 
   constructor(private readonly random: () => number = Math.random) {}
 
   get active(): boolean {
-    return this.shards.length + this.drops.length + this.splats.length + this.rings.length + this.popups.length + this.cutHalves.length + this.cores.length + this.flashes.length + this.bugs.length > 0 || this.shake > 0.05 || this.alarm > 0.01;
+    return this.shards.length + this.drops.length + this.splats.length + this.rings.length + this.popups.length + this.cutHalves.length + this.cores.length + this.flashes.length + this.bugs.length + this.sparks.length + this.glows.length > 0 || this.shake > 0.05 || this.alarm > 0.01;
   }
 
   /** Taille du terrain en pixels (à appeler au démarrage et à chaque redimensionnement). */
   setField(width: number, height: number): void {
     this.field = { width, height };
+  }
+
+  get quality(): number {
+    return this.density;
+  }
+
+  /** Règle la densité des particules (entre QUALITY.min et QUALITY.max). */
+  setQuality(value: number): void {
+    this.density = Math.min(QUALITY.max, Math.max(QUALITY.min, value));
   }
 
   /** Éclatement d'un pot : le verre donne beaucoup d'éclats fins et brillants, le plastique peu de gros morceaux mats. */
@@ -180,7 +230,9 @@ export class Effects {
     // Un petit coup à l'écran, plus fort pour les petits pots (qui rapportent le plus) et bien plus fort pour le piège.
     this.shake = Math.max(this.shake, trap ? 9 : 2 + 36 / Math.max(20, radius) * 1.6);
     const scale = radius / 36;
-    const shardCount = Math.round((material === 'glass' ? 18 : 10) * (0.8 + 0.4 * this.random()));
+    // Qualité réduite : moins d'éclats et de gouttes (jamais moins de la moitié, la coupe doit rester lisible).
+    const thin = 0.55 + 0.45 * this.density;
+    const shardCount = Math.round((material === 'glass' ? 18 : 10) * (0.8 + 0.4 * this.random()) * thin);
     for (let index = 0; index < shardCount; index += 1) {
       const angle = this.random() * Math.PI * 2;
       const speed = (120 + this.random() * 360) * scale;
@@ -200,7 +252,7 @@ export class Effects {
         material,
       });
     }
-    const dropCount = Math.round(11 + this.random() * 6);
+    const dropCount = Math.round((11 + this.random() * 6) * thin);
     for (let index = 0; index < dropCount; index += 1) {
       const angle = this.random() * Math.PI * 2;
       const speed = (90 + this.random() * 300) * scale;
@@ -248,9 +300,48 @@ export class Effects {
     }
   }
 
-  /** Annonce centrée (nouveau niveau) : un grand texte qui monte et s'efface. */
-  announce(text: string, x: number, y: number): void {
-    this.popups.push({ x, y, text, tone: 'info', life: 0, maxLife: 1200 });
+  /** Annonce centrée (nouveau niveau, nouveau décor) : un grand texte qui monte et s'efface. */
+  announce(text: string, x: number, y: number, tone: Extract<PopupTone, 'info' | 'mode'> = 'info', sub?: string): void {
+    this.popups.push({ x, y, text, ...(sub ? { sub } : {}), tone, life: 0, maxLife: POPUP_LIFE[tone] });
+  }
+
+  /**
+   * Un palier de série. 5 pots d'affilée : une grande explosion d'étincelles à l'endroit de la coupe. 8 pots (puis tous les
+   * 4) : « COMBO ! » au centre du plateau, une gerbe dorée et trois ondes. Décor pur : aucune incidence sur le score.
+   */
+  celebrate(milestone: StreakMilestone, x: number, y: number, paletteIndex: number, text: string, sub?: string): void {
+    const combo = milestone === 'combo';
+    const width = this.field.width > 0 ? this.field.width : 640;
+    const height = this.field.height > 0 ? this.field.height : 400;
+    // Les vitesses suivent la taille du plateau : la même explosion sur un téléphone et sur un grand écran.
+    const reach = Math.min(width, height) / 400;
+    const count = Math.round((combo ? 46 : 64) * (0.5 + 0.5 * this.density));
+    for (let index = 0; index < count; index += 1) {
+      const angle = (index / count) * Math.PI * 2 + (this.random() - 0.5) * 0.4;
+      const speed = (combo ? 200 + this.random() * 320 : 260 + this.random() * 480) * reach;
+      const roll = this.random();
+      this.sparks.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 40 * reach,
+        size: (combo ? 3 : 2.6) + this.random() * 3.8,
+        life: 0,
+        maxLife: 650 + this.random() * 650,
+        paletteIndex,
+        tint: roll < 0.4 ? 'palette' : roll < 0.78 ? 'gold' : 'white',
+      });
+    }
+    if (this.sparks.length > MAX_SPARKS) this.sparks.splice(0, this.sparks.length - MAX_SPARKS);
+    this.glows.push({ x, y, radius: (combo ? 170 : 130) * reach, life: 0, maxLife: combo ? 560 : 440, paletteIndex, tint: combo ? 'gold' : 'white' });
+    this.rings.push({ x, y, radius: 120 * reach, life: 0, maxLife: 520 });
+    if (combo) {
+      this.rings.push({ x, y, radius: 190 * reach, life: 0, maxLife: 680 });
+      this.rings.push({ x, y, radius: 70 * reach, life: 0, maxLife: 380 });
+    }
+    this.shake = Math.max(this.shake, combo ? 7 : 5);
+    const tone: PopupTone = combo ? 'combo' : 'streak';
+    this.popups.push({ x: combo ? width / 2 : x, y: combo ? height * 0.46 : Math.max(52, y - 54), text, ...(sub ? { sub } : {}), tone, life: 0, maxLife: POPUP_LIFE[tone] });
   }
 
   /**
@@ -334,6 +425,16 @@ export class Effects {
       core.y += core.vy * seconds;
     }
     for (const flash of this.flashes) flash.life += dtMs;
+    for (const spark of this.sparks) {
+      spark.life += dtMs;
+      spark.vy += gravity * 0.3 * seconds;
+      const drag = Math.max(0, 1 - 1.5 * seconds);
+      spark.vx *= drag;
+      spark.vy *= drag;
+      spark.x += spark.vx * seconds;
+      spark.y += spark.vy * seconds;
+    }
+    for (const glow of this.glows) glow.life += dtMs;
     for (const bug of this.bugs) this.moveBug(bug, dtMs, seconds, gravity, fieldHeight);
     this.shake = this.shake > 0.05 ? this.shake * Math.max(0, 1 - 9 * seconds) : 0;
     this.alarm = this.alarm > 0.01 ? Math.max(0, this.alarm - dtMs / 700) : 0;
@@ -345,6 +446,8 @@ export class Effects {
     this.cutHalves = this.cutHalves.filter((half) => half.life < half.maxLife);
     this.cores = this.cores.filter((core) => core.life < core.maxLife);
     this.flashes = this.flashes.filter((flash) => flash.life < flash.maxLife);
+    this.sparks = this.sparks.filter((spark) => spark.life < spark.maxLife);
+    this.glows = this.glows.filter((glow) => glow.life < glow.maxLife);
     this.bugs = this.bugs.filter((bug) => bug.life < bug.maxLife && (fieldWidth <= 0 || (bug.x > -bug.size * 2 && bug.x < fieldWidth + bug.size * 2)));
   }
 
@@ -407,6 +510,8 @@ export class Effects {
     this.cutHalves = [];
     this.cores = [];
     this.flashes = [];
+    this.sparks = [];
+    this.glows = [];
     this.bugs = [];
     this.shake = 0;
     this.alarm = 0;

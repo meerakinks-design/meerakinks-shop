@@ -12,8 +12,8 @@ export type Ctx = CanvasRenderingContext2D;
 /** Boîte de dessin : 100 × 120 unités, centrée sur (0, 0). Les pots y tiennent tous. */
 export const DESIGN = { width: 100, height: 120, visualHeight: 108 } as const;
 
-/** Verre pour le pot de crème, le flacon « élixir » (compte-gouttes) et le bocal piège, plastique pour le flacon de brume. */
-export const POT_MATERIAL: Record<PotKind, 'glass' | 'plastic'> = { jar: 'glass', dropper: 'glass', bottle: 'plastic', trap: 'glass' };
+/** Verre pour le pot de crème, le flacon « élixir » (compte-gouttes) et le bocal piège, plastique pour le flacon de brume, le tube, le spray et la pompe. */
+export const POT_MATERIAL: Record<PotKind, 'glass' | 'plastic'> = { jar: 'glass', dropper: 'glass', bottle: 'plastic', tube: 'plastic', spray: 'plastic', pump: 'plastic', trap: 'glass' };
 
 const TAU = Math.PI * 2;
 type Stops = ReadonlyArray<readonly [number, string]>;
@@ -437,6 +437,152 @@ function drawBottle(ctx: Ctx, p: PotPalette, paletteIndex: number) {
 
 
 // ---------------------------------------------------------------------------------------------------------------
+// 3 bis. Tube souple, spray et flacon à pompe : plastique satiné, dessinés à la main pour le repli sans 3D
+// (les modèles 3D tube / spray / pump les remplacent dès qu'ils sont chargés)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Plastique satiné : bord sombre, bande claire à gauche, lumière rebondie à droite, ombre sous l'épaule et au pied. */
+const plasticBody = (ctx: Ctx, p: PotPalette, left: number, right: number, top: number, bottom: number) => {
+  ctx.fillStyle = linear(ctx, left, 0, right, 0, cylinderStops(p, 4, Math.min(70, p.s)));
+  ctx.fill();
+  ctx.clip();
+  verticalShade(ctx, top, bottom, 0.28, 0.3, 0.14, 0.28);
+  streak(ctx, left + (right - left) * 0.2, top + 8, bottom - 6, 5, 0.42);
+  streak(ctx, left + (right - left) * 0.34, top + 12, bottom - 14, 1.6, 0.3);
+  streak(ctx, right - 5, top + 8, bottom - 6, 2.2, 0.16);
+};
+
+function drawTube(ctx: Ctx, p: PotPalette, paletteIndex: number) {
+  const m = metalAt(paletteIndex);
+  ctx.translate(0, 4);
+  ctx.save();
+  ctx.beginPath();
+  // Épaule arrondie vers le goulot, corps droit, pied aplati et serti.
+  ctx.moveTo(-9, -38);
+  ctx.bezierCurveTo(-9, -28, -24, -30, -24, -16);
+  ctx.lineTo(-24, 40);
+  ctx.lineTo(-20, 52);
+  ctx.lineTo(20, 52);
+  ctx.lineTo(24, 40);
+  ctx.lineTo(24, -16);
+  ctx.bezierCurveTo(24, -30, 9, -28, 9, -38);
+  ctx.closePath();
+  plasticBody(ctx, p, -24, 24, -38, 52);
+  // Bandeau vierge (aucune marque) et sertissage plat du pied : des stries fines.
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(-24, 2, 48, 14);
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  ctx.fillRect(-24, 2, 48, 0.8);
+  ctx.fillRect(-24, 15.2, 48, 0.8);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  for (let y = 41; y <= 51; y += 2.5) ctx.fillRect(-24, y, 48, 0.9);
+  // Pied serti : le métal pincé du bas se fond dans le plastique (ombre qui descend), et un reflet doux glisse sur l'épaule.
+  ctx.fillStyle = linear(ctx, 0, 38, 0, 52, [
+    [0, 'rgba(0,0,0,0)'],
+    [1, 'rgba(0,0,0,0.22)'],
+  ]);
+  ctx.fillRect(-24, 38, 48, 14);
+  ctx.fillStyle = radial(ctx, -10, -22, 1, 20, [
+    [0, 'rgba(255,255,255,0.4)'],
+    [1, 'rgba(255,255,255,0)'],
+  ]);
+  ctx.fillRect(-24, -34, 48, 24);
+  ctx.restore();
+  // Bouchon métallique, large et bas.
+  metalCap(ctx, m, 12, -52, -37, 3.4, true);
+}
+
+function drawSpray(ctx: Ctx, p: PotPalette, paletteIndex: number) {
+  const m = metalAt(paletteIndex + 2);
+  const ivory = { h: 38, s: 36, l: 82 } satisfies PotPalette;
+  ctx.translate(0, 6);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-22, 50);
+  ctx.lineTo(-22, -4);
+  ctx.bezierCurveTo(-22, -14, -9, -14, -9, -22);
+  ctx.lineTo(9, -22);
+  ctx.bezierCurveTo(9, -14, 22, -14, 22, -4);
+  ctx.lineTo(22, 50);
+  ctx.quadraticCurveTo(22, 58, 14, 58);
+  ctx.lineTo(-14, 58);
+  ctx.quadraticCurveTo(-22, 58, -22, 50);
+  ctx.closePath();
+  plasticBody(ctx, p, -22, 22, -22, 58);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(-22, 14, 44, 22);
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  ctx.fillRect(-22, 14, 44, 0.8);
+  ctx.fillRect(-22, 35.2, 44, 0.8);
+  ctx.restore();
+  // Collerette métallique, puis tête de pulvérisation ivoire avec sa buse sur le côté.
+  metalCap(ctx, m, 11, -30, -23, 2.8, false);
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, -9, -50, 18, 20, 4);
+  ctx.fillStyle = linear(ctx, -9, 0, 9, 0, cylinderStops(ivory, 0, 30));
+  ctx.fill();
+  ctx.clip();
+  verticalShade(ctx, -50, -30, 0.1, 0.3, 0.2, 0.4);
+  streak(ctx, -4.5, -47, -33, 2.6, 0.55);
+  ctx.restore();
+  ctx.beginPath();
+  roundRect(ctx, 6, -46, 12, 7, 2.5);
+  ctx.fillStyle = linear(ctx, 0, -46, 0, -39, [[0, tone(ivory, 8)], [1, tone(ivory, -14)]]);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(17, -42.5, 1.7, 0, TAU);
+  ctx.fillStyle = 'rgb(64,36,26)';
+  ctx.fill();
+}
+
+function drawPump(ctx: Ctx, p: PotPalette, paletteIndex: number) {
+  const m = metalAt(paletteIndex + 1);
+  const ivory = { h: 38, s: 30, l: 86 } satisfies PotPalette;
+  ctx.translate(-2, 8);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-27, 48);
+  ctx.lineTo(-27, 0);
+  ctx.bezierCurveTo(-27, -10, -10, -10, -10, -18);
+  ctx.lineTo(10, -18);
+  ctx.bezierCurveTo(10, -10, 27, -10, 27, 0);
+  ctx.lineTo(27, 48);
+  ctx.quadraticCurveTo(27, 56, 19, 56);
+  ctx.lineTo(-19, 56);
+  ctx.quadraticCurveTo(-27, 56, -27, 48);
+  ctx.closePath();
+  plasticBody(ctx, p, -27, 27, -18, 56);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(-27, 12, 54, 26);
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  ctx.fillRect(-27, 12, 54, 0.8);
+  ctx.fillRect(-27, 37.2, 54, 0.8);
+  ctx.restore();
+  metalCap(ctx, m, 12, -26, -19, 2.8, false);
+  // Tige, puis tête de pompe à long bec dirigé vers la droite.
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, -4, -44, 8, 20, 2);
+  ctx.fillStyle = linear(ctx, -4, 0, 4, 0, cylinderStops(ivory, -2, 24));
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, -12, -52, 34, 10, [5, 5, 3, 3]);
+  ctx.fillStyle = linear(ctx, 0, -52, 0, -42, [[0, tone(ivory, 8)], [0.5, tone(ivory, 0)], [1, tone(ivory, -18)]]);
+  ctx.fill();
+  ctx.clip();
+  streak(ctx, 4, -51, -44, 2, 0.4);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(21, -45, 1.8, 0, TAU);
+  ctx.fillStyle = 'rgb(64,36,26)';
+  ctx.fill();
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------
 // 4. Le POT PIÈGE : un bocal de verre fumé, plein de bêtes, fermé par un couvercle noir, étiquette rouge « interdit »
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -603,6 +749,15 @@ export function drawPotShape(ctx: Ctx, kind: PotKind, palette: PotPalette, palet
       break;
     case 'bottle':
       drawBottle(ctx, palette, paletteIndex);
+      break;
+    case 'tube':
+      drawTube(ctx, palette, paletteIndex);
+      break;
+    case 'spray':
+      drawSpray(ctx, palette, paletteIndex);
+      break;
+    case 'pump':
+      drawPump(ctx, palette, paletteIndex);
       break;
     case 'trap':
       drawTrap(ctx, makeCanvas);

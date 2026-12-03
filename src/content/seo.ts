@@ -1,3 +1,12 @@
+/**
+ * Nom du site tel que Google doit l'afficher au-dessus de l'adresse (« Meëra Kinks », pas « meerakinks.com »).
+ * Google le lit dans les données structurées WebSite de la page d'accueil (voir websiteJsonLd), puis dans og:site_name.
+ * Ce nom est volontairement fixe et en casse normale : le nom de la boutique en base (« MEËRA KINKS ») sert à l'affichage.
+ */
+export const SITE_NAME = 'Meëra Kinks';
+/** Variantes que les gens tapent (sans le tréma, en un seul mot) : Google les rattache au même site. */
+export const SITE_ALTERNATE_NAMES = ['Meera Kinks', 'MeeraKinks'] as const;
+
 // Titres et descriptions des pages (textes v1.0, §11 : propositions éditoriales, à valider avec le SEO & GEO Expert).
 // Le titre « absolu » remplace le modèle « % – Meëra Kinks » : il contient déjà le nom de la marque.
 export const SEO = {

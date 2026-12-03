@@ -13,6 +13,7 @@ const validBody = (overrides: Record<string, unknown> = {}) => ({
   idempotencyKey: KEY,
   items: [{ productId: 'prod_a', quantity: 1 }],
   fullName: 'Awa Koné',
+  contactChannel: 'WHATSAPP',
   phoneDialCode: '225',
   phone: '07 00 00 00 00',
   zoneType: 'ABIDJAN',

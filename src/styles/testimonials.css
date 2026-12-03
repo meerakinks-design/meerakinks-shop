@@ -70,8 +70,12 @@
 .testimonials:has(.tpin) { padding-block: 0; }
 .tpin { --tp: 0; --tpin-extra: 60vh; position: relative; height: calc(100vh + var(--tpin-extra)); }
 .tpin-stage { position: sticky; top: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; padding-top: 5.5rem; overflow: hidden; background: var(--color-bg); }
-.tpin-stage > .container > h2 { margin-bottom: var(--space-2); font-size: clamp(2rem, 4.2vw, 3.5rem); }
-.tpin-stage > .container > .lead { margin-bottom: var(--space-3); font-size: clamp(1rem, 1.5vw, 1.25rem); }
+/* Titre et description du mur : EXACTEMENT ceux des autres sections. Ni taille ni police propres ici : la taille vient de `.section h2` / `.section .lead` (ui.css, --text-title et --text-content),
+   la police de titles.css (Modak, qui cible aussi ce titre). Seul ce qui dépendait de `.section > .container` (centrage, largeur de lecture, équilibre des lignes) est reposé ici,
+   car dans le mur épinglé le conteneur est un cran plus bas (dans .tpin-stage) ; les marges sont resserrées pour laisser sa place au mur dans l'écran. */
+.tpin-stage > .container > :is(h2, .lead) { text-align: center; margin-inline: auto; }
+.tpin-stage > .container > h2 { max-width: 20ch; margin-bottom: var(--space-2); text-wrap: balance; }
+.tpin-stage > .container > .lead { max-width: 52rem; margin-bottom: var(--space-3); text-wrap: balance; }
 .tpin-field { position: relative; min-height: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 91%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 91%, transparent 100%); }
 .tpin-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: var(--space-4); max-width: 80rem; height: 100%; margin-inline: auto; padding-inline: clamp(1rem, 6vw, 5rem); }
 .tpin-col { list-style: none; margin: 0; padding: 2rem 0 6.5rem; display: flex; flex-direction: column; gap: var(--space-4); transform: translate3d(0, calc(var(--tp) * var(--travel, 0px) * -1), 0); will-change: transform; }

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SEO } from '@/content/seo';
+import { SEO, SITE_NAME } from '@/content/seo';
 import { LANDING } from '@/content/landing';
 import { LOADER_PRODUCTS } from '@/content/loader';
 import { SHOWCASE_ENABLED } from '@/content/vitrine';
@@ -47,7 +47,9 @@ export async function generateMetadata(): Promise<Metadata> {
     ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
     title: { default: SEO.home.title, template: `%s – ${settings.storeName}` },
     description: SEO.home.description,
-    openGraph: { siteName: settings.storeName, locale: 'fr_FR', type: 'website' },
+    // og:site_name est le 2e signal du nom de site pour Google : on lui donne le nom en casse normale, pas « MEËRA KINKS ».
+    applicationName: SITE_NAME,
+    openGraph: { siteName: SITE_NAME, locale: 'fr_FR', type: 'website' },
   };
 }
 

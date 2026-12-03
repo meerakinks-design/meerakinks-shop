@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/server/db', () => ({ prisma: {} }));
 
-const { getAnalyticsOverview } = await import('@/server/services/analytics-stats.service');
+const { getAnalyticsOverview, listVisitors, VISITORS_PAGE_SIZE } = await import('@/server/services/analytics-stats.service');
 
 // Base simulée : le service reçoit son client en paramètre, on lui en donne un qui répond selon le type d'événement demandé.
 const NOW = new Date('2026-11-25T15:00:00Z');
@@ -43,5 +43,27 @@ describe('getAnalyticsOverview : courbes des indicateurs', () => {
     expect(overview.pageViews).toBe(4);
     expect(overview.visitors).toBe(2);
     expect(overview.avgVisitSeconds).toBe(37);
+  });
+});
+
+describe('listVisitors : pagination de la liste des visiteurs', () => {
+  const rows = Array.from({ length: 3 }, (_, index) => ({ ...session('2026-11-24T08:00:00Z'), id: `s${index}` }));
+  const db = (count: number) => {
+    const findMany = vi.fn(async () => rows);
+    return { db: { visitorSession: { count: async () => count, findMany } }, findMany };
+  };
+
+  it('15 par page ; saute les pages déjà vues ; borne la page demandée', async () => {
+    const { db: fake, findMany } = db(40);
+    const page = await listVisitors(30, 3, NOW, fake as never);
+    expect(VISITORS_PAGE_SIZE).toBe(15);
+    expect(page).toMatchObject({ total: 40, pageCount: 3, page: 3 });
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 30, take: 15 }));
+    expect((await listVisitors(30, 99, NOW, fake as never)).page).toBe(3);
+    expect((await listVisitors(30, -2, NOW, fake as never)).page).toBe(1);
+  });
+
+  it('aucune visite : une seule page vide', async () => {
+    expect(await listVisitors(7, 1, NOW, db(0).db as never)).toMatchObject({ total: 0, pageCount: 1, page: 1 });
   });
 });

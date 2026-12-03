@@ -1,3 +1,19 @@
+/**
+ * Données structurées « WebSite » de la page d'accueil : c'est elles que Google lit pour afficher le NOM DU SITE
+ * (« Meëra Kinks ») au-dessus de l'adresse, au lieu du nom de domaine. `url` doit être la page d'accueil exacte,
+ * avec le même domaine que celui qui est indexé (www ou non). Sans adresse de site configurée, on ne l'invente pas.
+ */
+export function websiteJsonLd(name: string, alternateNames: readonly string[], homeUrl: string | null): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name,
+    ...(alternateNames.length > 0 ? { alternateName: [...alternateNames] } : {}),
+    ...(homeUrl ? { url: homeUrl } : {}),
+    inLanguage: 'fr',
+  };
+}
+
 /** Résumé pour une méta-description : espaces réduits, coupé proprement entre deux mots (≈ 155 caractères). */
 export function summarize(text: string, max = 155): string {
   const clean = text.replace(/\s+/g, ' ').trim();

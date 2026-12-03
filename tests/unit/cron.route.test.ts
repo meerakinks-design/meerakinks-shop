@@ -67,9 +67,9 @@ describe('GET /api/cron/send-emails', () => {
     expect(JSON.stringify(json)).not.toContain('neondb_owner');
   });
 
-  it('est planifiée dans vercel.json, une fois par jour (compatible avec tous les plans)', async () => {
+  it('reste appelable seule (relance à la main) ; vercel.json planifie la tâche quotidienne unique qui l’englobe, une fois par jour (compatible avec tous les plans)', async () => {
     const { readFileSync } = await import('node:fs');
     const config = JSON.parse(readFileSync('vercel.json', 'utf-8')) as { crons: { path: string; schedule: string }[] };
-    expect(config.crons).toEqual([{ path: '/api/cron/send-emails', schedule: '0 6 * * *' }]);
+    expect(config.crons).toEqual([{ path: '/api/cron/daily', schedule: '0 6 * * *' }]);
   });
 });

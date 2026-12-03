@@ -5,7 +5,7 @@ import { DeliveryBadge, PaymentBadge } from '@/components/admin/OrderBadges';
 import { ADMIN_ORDERS_PATH, adminOrderPath } from '@/lib/constants/admin-orders';
 import { formatDay } from '@/lib/admin-format';
 import { formatFcfa } from '@/lib/money';
-import { TODO_LABELS } from '@/lib/shop/order-admin';
+import { TODO_LABELS, formatDisplayTotal } from '@/lib/shop/order-admin';
 import { requireAdminPage } from '@/server/auth/guards';
 import { getAdminDashboard } from '@/server/services/orders-admin.service';
 import { listLowStock } from '@/server/services/products.service';
@@ -121,7 +121,7 @@ export default async function AdminDashboardPage() {
                           <DeliveryBadge status={order.deliveryStatus} />
                           <PaymentBadge status={order.paymentStatus} />
                         </span>
-                        <span className="money">{group.todo === 'REFUND' ? `${formatFcfa(order.paid)} à rendre` : order.total === null ? 'Total à confirmer' : formatFcfa(order.total)}</span>
+                        <span className="money">{group.todo === 'REFUND' ? `${formatFcfa(order.paid)} à rendre` : formatDisplayTotal({ amount: order.displayAmount, estimated: order.totalEstimated })}</span>
                       </span>
                     </Link>
                   </li>

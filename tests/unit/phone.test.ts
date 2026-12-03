@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIAL_CODES, dialCountryName, formatPhoneDisplay, normalizePhone, sanitizeDialCode } from '@/lib/shop/phone';
+import { DIAL_CODES, dialCountryName, emailOnlyPhone, formatPhoneDisplay, isEmailOnlyPhone, normalizePhone, sanitizeDialCode } from '@/lib/shop/phone';
 
 const e164 = (dial: string, number: string) => {
   const result = normalizePhone(dial, number);
@@ -81,5 +81,21 @@ describe('indicatif tapé librement', () => {
   });
   it('un numéro collé en entier avec « + » passe sans indicatif séparé', () => {
     expect(normalizePhone('', '+971 50 123 4567')).toEqual({ ok: true, e164: '+971501234567' });
+  });
+});
+
+describe('client « e-mail » (pas de WhatsApp)', () => {
+  it('la fiche est identifiée par l’adresse ; ce n’est jamais un numéro', () => {
+    expect(emailOnlyPhone(' Awa@Example.com ')).toBe('email:awa@example.com');
+    expect(isEmailOnlyPhone('email:awa@example.com')).toBe(true);
+    expect(isEmailOnlyPhone('+2250700000000')).toBe(false);
+    expect(isEmailOnlyPhone(null)).toBe(false);
+    expect(formatPhoneDisplay('email:awa@example.com')).toBe('Non communiqué (e-mail)');
+  });
+
+  it('aucun lien WhatsApp n’est tiré des chiffres d’une adresse e-mail', async () => {
+    const { whatsappLink } = await import('@/lib/shop/whatsapp');
+    expect(whatsappLink('email:awa22501234567@example.com')).toBeNull();
+    expect(whatsappLink('+2250700000000')).toMatch(/^https:\/\/wa\.me\/2250700000000/);
   });
 });

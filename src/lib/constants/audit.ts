@@ -12,6 +12,11 @@ export const AUDIT_ACTIONS = [
   'ORDER_FEE_SET', // ancien : frais fixés à la main par la vendeuse (plus possible depuis le 1er déc. 2026) ; gardé pour lire l'historique
   'SETTINGS_UPDATED', // paramètres de la boutique modifiés (details : noms des champs changés, jamais leurs valeurs)
   'EMAIL_REQUEUED', // email abandonné relancé depuis la fiche commande (details : référence, type)
+  'MONITORING_COLLECTED', // collecte de la surveillance des services (details : déclencheur, état et motif de chaque service, alertes créées)
+  'MONITORING_USAGE_RECORDED', // consommation saisie à la main (details : service, métrique, valeur)
+  'CANCELLED_ORDERS_DELETED', // corbeille : commandes annulées supprimées pour de bon (details : nombre supprimé, nombre gardé car encore de l'argent encaissé)
+  'CUSTOMERS_DELETED', // corbeille : clients sans aucune commande supprimés (details : nombre)
+  'DAILY_JOB_RUN', // passage de la tâche planifiée quotidienne (details : état de chaque étape)
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

@@ -14,7 +14,7 @@ import { chain, pixelProjection, rotationPart, rotationX, rotationY, rotationZ, 
 export type Rgb = readonly [number, number, number];
 
 /** Nom du fichier .glb de chaque contenant : les produits de la boutique, allégés pour le jeu (tools/optimize-product-glb.py). */
-export const POT_MODEL_FILES: Record<PotKind, string> = { jar: 'jar', dropper: 'dropper', bottle: 'bottle', trap: 'trap' };
+export const POT_MODEL_FILES: Record<PotKind, string> = { jar: 'jar', dropper: 'dropper', bottle: 'bottle', tube: 'tube', spray: 'spray', pump: 'pump', trap: 'trap' };
 
 /**
  * Matériaux ré-colorés par la couleur de la catégorie, et à quel point. Les produits sont texturés (étiquette, couleurs
@@ -24,6 +24,10 @@ export const TINT_CONFIG: Record<PotKind, { materials: readonly number[]; amount
   jar: { materials: [0], amount: 0.22 },
   dropper: { materials: [0], amount: 0.22 },
   bottle: { materials: [0], amount: 0.22 },
+  // Tube et spray : plastique de couleur unie (aucune étiquette à préserver), donc un teint un peu plus marqué que les produits texturés.
+  tube: { materials: [0], amount: 0.32 },
+  spray: { materials: [0], amount: 0.32 },
+  pump: { materials: [0], amount: 0.22 },
   // Le bocal piège n'a pas de couleur de catégorie : aucun teint, ni sur le verre ni sur l'intérieur.
   trap: { materials: [], amount: 0 },
 };

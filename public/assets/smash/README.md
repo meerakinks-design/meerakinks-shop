@@ -1,14 +1,17 @@
 # Pots 3D de Cosmetic Smash
 
-Six fichiers `.glb` : pour chacun des **trois produits de la boutique**, la forme **entière** (`<nom>.glb`) et la forme **découpée** (`<nom>-cut.glb` : deux moitiés coupées au plan x = 0, plus le disque de crème `<nom>_cream_core`).
+Douze fichiers `.glb` pour les **six contenants** (trois produits de la boutique + tube, spray et flacon à pompe) : pour chacun, la forme **entière** (`<nom>.glb`) et la forme **découpée** (`<nom>-cut.glb` : deux moitiés coupées au plan x = 0, plus le disque de crème `<nom>_cream_core`). Le bocal piège a le sien (`trap`, voir `docs/JEU-ENDURANCE.md`).
 
 | Fichier | Produit | Contenant dans le jeu | Fichier d'origine (fiche produit) |
 |---|---|---|---|
 | `jar` | Fluffy Kinks | pot de crème | `public/models/fluffy-kinks-jar.glb` |
 | `dropper` | Elixir Wunter | flacon compte-gouttes | `public/models/elixir-winter-50ml.glb` |
 | `bottle` | Brume | flacon spray | `public/models/brume-spray-200ml.glb` |
+| `tube` | (générique) | tube souple, bouchon métal | fourni le 1er déc. 2026 (modèle généré, couleurs unies) |
+| `spray` | (générique) | spray à tête ivoire | fourni le 1er déc. 2026 (modèle généré, couleurs unies) |
+| `pump` | (générique) | flacon à pompe | fourni le 1er déc. 2026 (modèle généré, 1 texture JPEG) |
 
-Poids total : ~780 Ko (les trois modèles d'origine pèsent ~10 Mo). Chaque pot : 1 400 à 3 800 triangles et une seule texture de couleur de 512 px (1 024 × 512 pour le pot).
+Poids : ~780 Ko pour les trois produits (les modèles d'origine pèsent ~10 Mo), +730 Ko pour tube, spray et pompe (la pompe, 420 Ko, est la première à alléger si besoin ; les modèles ne sont chargés qu'au premier « Jouer »). Chaque pot : 1 400 à 3 800 triangles et une seule texture de couleur de 512 px (1 024 × 512 pour le pot).
 
 ## Comment ils sont produits
 
@@ -34,4 +37,4 @@ python3 tools/optimize-product-glb.py --turn -90 --triangles 3800 public/models/
 
 Pour ajouter un produit : générer le couple `<nom>.glb` / `<nom>-cut.glb` avec l'outil, ajouter le nom dans `POT_KINDS` (`engine.ts`), `POT_MODEL_FILES` et `TINT_CONFIG` (`gl3d.ts`), `POT_MATERIAL` et un dessin 2D de secours (`pots.ts`).
 
-Origine et licence des modèles : à documenter par l'équipe (les trois modèles viennent d'un générateur 3D : vérifier ses conditions d'utilisation commerciale).
+Origine et licence des modèles : à documenter par l'équipe (les trois modèles des produits et les trois contenants génériques viennent de générateurs 3D : vérifier leurs conditions d'utilisation commerciale ; les modèles tube, spray et pompe n'ont pas été passés dans `tools/optimize-product-glb.py`).
