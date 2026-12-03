@@ -111,7 +111,8 @@ export function buildOrderPayload(values: CheckoutValues, items: readonly Payloa
     items: items.map(({ productId, quantity }) => ({ productId, quantity })),
     fullName: values.fullName,
     phoneDialCode: values.dialCode,
-    contactChannel: values.contactChannel,
+    // Valeur '' (aucun choix) volontairement envoyée telle quelle : le schéma la refuse et renvoie « Choisissez comment être contacté ».
+    contactChannel: values.contactChannel as OrderPayload['contactChannel'],
     // Un seul moyen part au serveur : l'autre champ (resté rempli si le client a changé d'avis) est vidé.
     phone: values.contactChannel === 'WHATSAPP' ? values.phone : '',
     email: values.contactChannel === 'EMAIL' ? values.email : '',
