@@ -1,4 +1,5 @@
-Fichier à SUPPRIMER du projet (retiré avec « Lien balisé » d’analytics) :
-src/components/admin/UtmLinkBuilder.tsx
+Fichiers à SUPPRIMER du projet boutique-8 (remplacés dans boutique-9) :
+src/components/shop/TestimonialsPin.tsx
+src/lib/shop/testimonial-wall.ts
 
-Tous les autres fichiers de ce zip remplacent (ou ajoutent) le fichier du même chemin dans boutique-7 + patch.
+Tous les autres fichiers de boutique-9 remplacent (ou ajoutent) le fichier du même chemin dans boutique-8.

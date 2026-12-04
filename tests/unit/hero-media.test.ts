@@ -132,6 +132,6 @@ describe('héro : écran et page publique', () => {
   it('migration : deux colonnes de vidéo, le type et la table du héro', () => {
     const sql = read('prisma/migrations/20261201000000_usage_video_and_hero_media/migration.sql');
     for (const expected of ['"usageVideoUrl"', '"usageVideoPublicId"', 'CREATE TYPE "HeroMediaKind"', 'CREATE TABLE "HeroMedia"', 'HeroMedia_publicId_key']) expect(sql, expected).toContain(expected);
-    expect(sql).not.toMatch(/DROP|DELETE|UPDATE/i);
+    expect(sql).not.toMatch(/\b(DROP|DELETE|UPDATE)\b/i);
   });
 });

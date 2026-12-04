@@ -1,7 +1,6 @@
-livraison: boutique-complet-merge.zip — projet complet du 26 novembre 2026
-fusion de: boutique-landing-maj.zip, boutique-landing-maj3.zip, boutique-retouches-25nov.zip, boutique-5-update.zip
-          + catalogue Meëra Kinks (dossier produit v1.1) : boutique en trois groupes, fiches avec prix, seed
-base: boutique-complet.zip
+livraison: boutique-9-complet.zip — projet complet du 4 décembre 2026
+base: boutique-8.zip (fusion à trois voies, aucun conflit)
+modifs: onglet Infrastructure (anneaux Recharts), témoignages sans épinglage sur ordinateur, chiffres sans fond, globe ASCII, banc de démo à jour
 
 [contenu]
 Projet complet, prêt à remplacer le dossier du projet. Exclus par sécurité : node_modules, .next, .git, .env et tout fichier .env.* (sauf .env.example).
@@ -9,5 +8,5 @@ Projet complet, prêt à remplacer le dossier du projet. Exclus par sécurité :
 [after_unzip]
 npm ci
 npm run typecheck && npm test && npm run build
-Lire docs/CATALOGUE-PRODUITS.md (prix, règles d'affichage, seed, passage à la base) et RAPPORT_MODIFICATIONS.md §25 (fusions).
-Résultat attendu aujourd'hui : typecheck propre ; 38 tests en échec déjà présents avant (orders.service 34, cookie-ui 2, customer-data.service 1, orders-admin.service 1).
+Lire RAPPORT_MODIFICATIONS.md (premier chapitre), docs/MONITORING.md (« Lecture de la page ») et docs/TEMOIGNAGES.md.
+Résultat attendu avec les assets complets (public/ du projet réel) : aucun échec nouveau ; avec le zip tel quel, 32 fichiers de tests échouent déjà dans boutique-8 (assets public/ manquants, client Prisma non généré).

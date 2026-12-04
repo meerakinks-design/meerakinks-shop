@@ -1,0 +1,21 @@
+/* Vidéos de plateformes (YouTube, TikTok, Facebook, Instagram, Vimeo) lues dans un cadre : fiche produit, héro de l'accueil, aperçus de l'admin. */
+
+.embed-frame { position: relative; width: 100%; margin-inline: auto; overflow: hidden; border-radius: var(--radius-lg, 1rem); background: #1c1410; }
+.embed-frame.embed-landscape { max-width: 44rem; aspect-ratio: 16 / 9; }
+.embed-frame.embed-portrait { max-width: 22rem; aspect-ratio: 9 / 16; }
+.embed-frame iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; }
+
+/* Héro : le cadre est celui de l'affiche (3 / 4) ; la vidéo le remplit en étant recadrée, l'affiche reste dessous jusqu'à son démarrage. */
+.hero-poster-embed { position: relative; aspect-ratio: 3 / 4; overflow: hidden; background: #1c1410; pointer-events: none; }
+.hero-embed-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero-embed-frame { position: absolute; border: 0; opacity: 0; transition: opacity 0.5s ease; }
+.hero-embed-frame[data-ready='true'] { opacity: 1; }
+.hero-embed-landscape { top: 0; left: 50%; height: 100%; aspect-ratio: 16 / 9; transform: translateX(-50%); }
+.hero-embed-portrait { top: 50%; left: 0; width: 100%; aspect-ratio: 9 / 16; transform: translateY(-50%); }
+@media (prefers-reduced-motion: reduce) { .hero-embed-frame { transition: none; } }
+
+/* Back-office : aperçus plus petits. */
+.admin-root .embed-frame { margin-inline: 0; border-radius: 0.8rem; }
+.admin-root .embed-frame.embed-landscape { max-width: 20rem; }
+.admin-root .embed-frame.embed-portrait { max-width: 11rem; }
+.admin-root .hero-row-media .embed-frame { max-width: 9rem; }

@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 
 const PRODUCT_STATUS = { DRAFT: 'Brouillon', PUBLISHED: 'Publié', ARCHIVED: 'Archivé' } as const;
 
-/** Recherche partout : commandes (CMD-…, client, produit, montant), clients (nom, téléphone, e-mail) et produits (nom, prix). */
+/** Recherche partout : commandes (CMD-…, client, adresse, produit, montant), clients (nom, téléphone, e-mail) et produits (nom, prix, couleur). */
 export default async function AdminSearchPage({ searchParams }: { searchParams: { q?: string | string[] } }) {
   await requireAdminPage();
   const q = cleanAdminQuery(searchParams.q);
@@ -35,13 +35,13 @@ export default async function AdminSearchPage({ searchParams }: { searchParams: 
         <label className="visually-hidden" htmlFor="admin-recherche-q">
           Rechercher dans le back-office
         </label>
-        <input id="admin-recherche-q" name="q" type="search" defaultValue={q} placeholder="CMD-…, nom, téléphone, e-mail, produit, montant" maxLength={80} />
+        <input id="admin-recherche-q" name="q" type="search" defaultValue={q} placeholder="CMD-…, nom, téléphone, e-mail, ville, produit, montant" maxLength={80} />
         <button className="btn btn-quiet" type="submit">
           Chercher
         </button>
       </form>
 
-      {!q && <EmptyState title="Que cherches-tu ?" description="Une référence (CMD-…), un nom, un numéro, une adresse e-mail, un produit ou un montant (12 500)." />}
+      {!q && <EmptyState title="Que cherches-tu ?" description="Une référence (CMD-…), un nom, un numéro, une adresse e-mail, une ville ou un quartier, un produit ou un montant (12 500)." />}
       {q && none && <EmptyState title="Aucun résultat" description="Essaie une autre orthographe, quelques chiffres du numéro, ou un montant sans l’unité." />}
 
       {orders.total > 0 && (

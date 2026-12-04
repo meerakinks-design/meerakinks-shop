@@ -1,6 +1,8 @@
 'use client';
 
-import { countAt, easeInOutCubic, quadraticPoint, ringFill, type Point } from '@/lib/shop/count-up';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { GLOBE_REST_LON, globeToHtml, renderGlobe } from '@/lib/shop/ascii-globe';
+import { countAt, easeInOutCubic, ringFill } from '@/lib/shop/count-up';
 import { useInViewProgress } from './useInViewProgress';
 
 interface CounterCopy {
@@ -19,10 +21,14 @@ export interface TrustStatsCopy {
 const COUNT_MS = 1800;
 const RING_MS = 2300;
 const ROUTE_MS = 2600;
+/** Globe : une image toutes les 70 ms (≈ 14 par seconde, assez pour du texte), un tour complet en 40 s. */
+const GLOBE_FRAME_MS = 70;
+const GLOBE_DEG_PER_SECOND = 9;
+const PULSE_MS = 450;
 
 /**
  * Chiffres clés de la section guide : « 50+ clientes livrées » (compteur au défilement), « 99 % de satisfaction » (compteur progressif
- * dans un anneau qui se remplit) et la livraison en Côte d'Ivoire et à l'international (globe, itinéraires qui se tracent).
+ * dans un anneau qui se remplit) et la livraison en Côte d'Ivoire et à l'international (globe terrestre en ASCII qui tourne, itinéraires qui se tracent).
  * Le HTML du serveur contient déjà les chiffres FINAUX : l'animation ne se joue que dans le navigateur, une fois, à l'arrivée à l'écran,
  * et pas du tout si « mouvement réduit » est demandé. Les lecteurs d'écran lisent toujours le chiffre final, jamais le défilement des nombres.
  */
@@ -92,44 +98,76 @@ function SatisfactionRing({ value, suffix, label }: CounterCopy) {
   );
 }
 
-/** Abidjan (point de départ) et deux destinations : un globe stylisé, pas une carte exacte. */
-const ORIGIN: Point = { x: 50, y: 78 };
-const ROUTES: readonly { control: Point; to: Point }[] = [
-  { control: { x: 56, y: 20 }, to: { x: 96, y: 38 } },
-  { control: { x: 14, y: 44 }, to: { x: 28, y: 24 } },
-];
-
-const routePath = (control: Point, to: Point) => `M${ORIGIN.x} ${ORIGIN.y} Q${control.x} ${control.y} ${to.x} ${to.y}`;
-
+/**
+ * Globe terrestre en ASCII (vrais continents, voir lib/shop/ascii-globe.ts) : il tourne doucement, Abidjan pulse, deux itinéraires
+ * (Paris, New York) se tracent à l'arrivée à l'écran. Le HTML du serveur contient déjà une image fixe du globe (itinéraires finis).
+ * La rotation ne tourne que lorsque la carte est à l'écran, jamais en « mouvement réduit », et s'arrête quand l'onglet est caché.
+ * Le dessin est décoratif : masqué aux lecteurs d'écran, le libellé dessous dit l'essentiel.
+ */
 function DeliveryGlobe({ label }: { label: string }) {
   const { ref, t } = useInViewProgress<HTMLDivElement>(ROUTE_MS, 300);
+  const preRef = useRef<HTMLPreElement>(null);
+  const { lon, pulse } = useGlobeSpin(ref);
   const drawn = easeInOutCubic(t);
+  const html = useMemo(() => globeToHtml(renderGlobe({ lon, routeProgress: drawn }), pulse), [lon, drawn, pulse]);
+  useGlyphAdvance(preRef);
   return (
     <div ref={ref} className="trust-body">
-      <svg className="trust-globe" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-        <circle className="trust-globe-sea" cx="60" cy="60" r="52" />
-        <g className="trust-globe-grid">
-          <ellipse className="trust-meridian" cx="60" cy="60" rx="24" ry="52" />
-          <ellipse className="trust-meridian trust-meridian-b" cx="60" cy="60" rx="24" ry="52" />
-          <ellipse cx="60" cy="60" rx="52" ry="18" />
-          <line x1="8" y1="60" x2="112" y2="60" />
-          <line x1="60" y1="8" x2="60" y2="112" />
-        </g>
-        <circle className="trust-globe-edge" cx="60" cy="60" r="52" />
-        {ROUTES.map((route) => {
-          const dot = quadraticPoint(ORIGIN, route.control, route.to, drawn);
-          return (
-            <g key={`${route.to.x}-${route.to.y}`}>
-              <path className="trust-route" d={routePath(route.control, route.to)} pathLength={1} strokeDasharray="1" strokeDashoffset={1 - drawn} />
-              <circle className="trust-end" cx={route.to.x} cy={route.to.y} r="3.5" opacity={drawn >= 0.98 ? 1 : 0} />
-              <circle className="trust-plane" cx={dot.x} cy={dot.y} r="3" opacity={drawn >= 0.98 ? 0 : 1} />
-            </g>
-          );
-        })}
-        <circle className="trust-origin-pulse" cx={ORIGIN.x} cy={ORIGIN.y} r="5" />
-        <circle className="trust-origin" cx={ORIGIN.x} cy={ORIGIN.y} r="4.5" />
-      </svg>
+      <pre ref={preRef} className="trust-globe" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />
       <p className="trust-label">{label}</p>
     </div>
   );
+}
+
+/** Méridien central et phase de pulsation, mis à jour ~14 fois par seconde tant que l'élément est à l'écran. */
+function useGlobeSpin(ref: RefObject<HTMLElement>) {
+  const [state, setState] = useState({ lon: GLOBE_REST_LON, pulse: 0 });
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof IntersectionObserver === 'undefined') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    let lon = GLOBE_REST_LON; // on repart de l'image fixe du serveur : aucun saut
+    let frame = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      if (last === 0) last = now;
+      const elapsed = now - last;
+      if (elapsed < GLOBE_FRAME_MS) return;
+      last = now;
+      lon = ((((lon + (elapsed / 1000) * GLOBE_DEG_PER_SECOND + 180) % 360) + 360) % 360) - 180;
+      setState({ lon, pulse: Math.floor(now / PULSE_MS) % 3 });
+    };
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.some((entry) => entry.isIntersecting);
+      cancelAnimationFrame(frame);
+      last = 0;
+      if (visible) frame = requestAnimationFrame(tick);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [ref]);
+
+  return state;
+}
+
+/**
+ * Largeur réelle d'un caractère de la police à chasse fixe du navigateur (Consolas, Menlo, DejaVu… n'ont pas la même, 0,55 à 0,6 em) :
+ * le CSS en tire la taille de police et la hauteur de ligne qui gardent la sphère ronde (une case = 2 fois plus haute que large).
+ */
+function useGlyphAdvance(ref: RefObject<HTMLElement>) {
+  useEffect(() => {
+    const element = ref.current;
+    const context = element ? document.createElement('canvas').getContext('2d') : null;
+    if (!element || !context) return;
+    const style = getComputedStyle(element);
+    context.font = `${style.fontWeight} 100px ${style.fontFamily}`;
+    const advance = context.measureText('M').width / 100;
+    if (advance > 0.4 && advance < 0.8) element.style.setProperty('--g-adv', advance.toFixed(4));
+  }, [ref]);
 }

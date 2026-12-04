@@ -9,7 +9,7 @@ import { getCategoryPage } from '@/server/services/catalog.queries';
 import { resolveCategorySlug } from '@/server/services/slug-redirects.service';
 
 // Générée à la première visite puis mise en cache ; rafraîchie après chaque modification du back-office.
-export const revalidate = 3600;
+export const revalidate = 300; // 5 minutes : la fin d'une promotion se voit sans attendre la tâche planifiée (la facturation, elle, est toujours exacte)
 export const dynamicParams = true;
 export function generateStaticParams() {
   return [];

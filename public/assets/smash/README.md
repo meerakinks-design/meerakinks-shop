@@ -47,4 +47,6 @@ Pour Velvet, l'outil lit `meera_kinks_velvet_250ml_optimise` (compression meshop
 
 Pour ajouter un produit : générer le couple `<nom>.glb` / `<nom>-cut.glb` avec l'outil, ajouter le nom dans `POT_KINDS` (`engine.ts`), `POT_MODEL_FILES` et `TINT_CONFIG` (`gl3d.ts`), `POT_MATERIAL` et un dessin 2D de secours (`pots.ts`).
 
+Sens des faces et face de coupe : les moitiés des fichiers `*-cut.glb` sont des coques creuses (aucune face de coupe), et les pots ronds produits avec `--round` sortent de l'outil avec leurs faces tournées vers l'intérieur (volume signé négatif). Le chargeur (`gl3d.ts`) s'en charge à l'exécution, sans toucher aux fichiers : il remet à l'endroit tout groupe retourné (`signedVolume`, `reverseWinding`), et le shader peint ce qu'on voit de l'intérieur d'une moitié en crème plate (la face de coupe, teinte du disque de crème). Un nouveau modèle n'a donc rien à prévoir, à une condition : l'entier et ses moitiés doivent avoir le même sens (le test `smash-3d` le vérifie).
+
 Origine et licence des modèles : à documenter par l'équipe (les six modèles des produits et les trois contenants génériques viennent de générateurs 3D, Tripo pour Velvet, Fluffy Kinks 120 g et SLIK d'après le nom de leurs matériaux : vérifier leurs conditions d'utilisation commerciale ; les modèles tube, spray et pompe n'ont pas été passés dans `tools/optimize-product-glb.py`).

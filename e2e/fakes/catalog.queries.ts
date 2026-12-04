@@ -163,3 +163,8 @@ export async function getProductsBySlugs(slugs: readonly string[]): Promise<Fich
 export async function getPublishedTestimonials(): Promise<PublicTestimonial[]> {
   return FIXTURE_TESTIMONIALS;
 }
+
+/** Média du héro : aucun média personnalisé dans les données de démonstration (la page affiche alors son visuel par défaut). */
+export async function getHeroMedia(): Promise<{ kind: 'IMAGE' | 'VIDEO'; url: string; alt: string } | null> {
+  return null;
+}

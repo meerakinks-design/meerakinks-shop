@@ -17,6 +17,14 @@ export const AUDIT_ACTIONS = [
   'CANCELLED_ORDERS_DELETED', // corbeille : commandes annulées supprimées pour de bon (details : nombre supprimé, nombre gardé car encore de l'argent encaissé)
   'CUSTOMERS_DELETED', // corbeille : clients sans aucune commande supprimés (details : nombre)
   'DAILY_JOB_RUN', // passage de la tâche planifiée quotidienne (details : état de chaque étape)
+  'PROMOTION_CREATED', // promotion lancée ou programmée (details : identifiant, nom, pourcentage, portée, début, fin)
+  'PROMOTION_UPDATED', // nom, texte du bandeau ou date de fin d'une promotion modifiés (details : identifiant, champs changés)
+  'PROMOTION_STOPPED', // promotion arrêtée à la main (details : identifiant, nom)
+  'SUBSCRIBER_DELETED', // abonnée à la newsletter supprimée définitivement (details : identifiant, jamais l'adresse)
+  'SUBSCRIBERS_EXPORTED', // export CSV des abonnées (details : nombre de lignes)
+  'CAMPAIGN_CANCELLED', // campagne d'annonce annulée (details : identifiant de la campagne)
+  'SMASH_PLAYER_HIDDEN', // classement du mini-jeu : joueur masqué ou ré-affiché (details : identifiant du joueur, masqué ou non ; jamais le pseudo)
+  'SMASH_PLAYER_DELETED', // classement du mini-jeu : joueur et parties supprimés par la modération (details : identifiant du joueur)
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

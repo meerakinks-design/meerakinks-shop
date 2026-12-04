@@ -30,8 +30,18 @@ describe('Content-Security-Policy (production)', () => {
     expect(csp['connect-src']).not.toContain('https://res.cloudinary.com');
   });
 
-  it('autorise la lecture des vidéos et des sons hébergés chez Cloudinary (media-src), et lui seul', () => {
-    expect(csp['media-src']).toEqual(["'self'", 'https://res.cloudinary.com']);
+  it('autorise la lecture des vidéos chez Cloudinary et des fichiers vidéo en https (media-src)', () => {
+    expect(csp['media-src']).toEqual(["'self'", 'https://res.cloudinary.com', 'https:']);
+  });
+
+  it('autorise les vidéos collées par lien dans un cadre : cinq plateformes nommées, rien d’autre', () => {
+    expect(csp['frame-src']).toEqual([
+      'https://www.youtube-nocookie.com',
+      'https://www.tiktok.com',
+      'https://www.facebook.com',
+      'https://www.instagram.com',
+      'https://player.vimeo.com',
+    ]);
   });
 
   it('autorise l’aperçu du ticket de commande (Blob) et les images en ligne', () => {
@@ -57,9 +67,8 @@ describe('Content-Security-Policy (production)', () => {
     expect(buildCsp()).not.toContain('openstreetmap');
   });
 
-  it('verrouille objets, cadres, <base> et formulaires', () => {
+  it('verrouille objets, être cadré, <base> et formulaires', () => {
     expect(csp['object-src']).toEqual(["'none'"]);
-    expect(csp['frame-src']).toEqual(["'none'"]);
     expect(csp['frame-ancestors']).toEqual(["'none'"]);
     expect(csp['base-uri']).toEqual(["'self'"]);
     expect(csp['form-action']).toEqual(["'self'"]);

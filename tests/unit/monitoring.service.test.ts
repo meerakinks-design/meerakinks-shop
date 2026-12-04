@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildSeries, collectMonitoring, createAlerts, getMonitoringOverview, isStaleSnapshot, purgeOldMonitoring, recordManualUsage, type MonitoringClient } from '@/server/services/monitoring.service';
+import { buildSeries, collectMonitoring, createAlerts, createCollectorDb, getMonitoringOverview, isStaleSnapshot, purgeOldMonitoring, recordManualUsage, type MonitoringClient } from '@/server/services/monitoring.service';
 import type { Collector, CollectorEnv, MetricReading, ServiceReport } from '@/server/services/monitoring/types';
 
 const NOW = new Date('2026-12-01T10:00:00Z');
@@ -363,5 +363,27 @@ describe('getMonitoringOverview', () => {
     mocks.$queryRaw.mockRejectedValue(new Error('down'));
     const overview = await getMonitoringOverview({ now: NOW, db, env: NO_ENV });
     expect(overview.health.dbLatencyMs).toBeNull();
+  });
+});
+
+describe('createCollectorDb — le quota d’e-mails de Resend est UN SEUL compteur (commandes + newsletter)', () => {
+  const since = new Date('2026-12-05T00:00:00Z');
+  const makeDb = () => {
+    const emailNotification = { count: vi.fn(async (args: { where: { status: string } }) => (args.where.status === 'SENT' ? 12 : 1)) };
+    const newsletterDelivery = { count: vi.fn(async (args: { where: { status: string } }) => (args.where.status === 'SENT' ? 30 : 4)) };
+    return { db: { $queryRaw: vi.fn(), emailNotification, newsletterDelivery } as never, emailNotification, newsletterDelivery };
+  };
+
+  it('additionne les e-mails de la boîte d’envoi et les envois de la newsletter depuis le début du jour', async () => {
+    const { db, emailNotification, newsletterDelivery } = makeDb();
+    expect(await createCollectorDb(db).countSentEmails(since)).toBe(42);
+    expect(emailNotification.count).toHaveBeenCalledWith({ where: { status: 'SENT', sentAt: { gte: since } } });
+    expect(newsletterDelivery.count).toHaveBeenCalledWith({ where: { status: 'SENT', sentAt: { gte: since } } });
+  });
+
+  it('les échecs comptent aussi les envois de newsletter abandonnés (leur dernière tentative tient lieu de date)', async () => {
+    const { db, newsletterDelivery } = makeDb();
+    expect(await createCollectorDb(db).countFailedEmails(since)).toBe(5);
+    expect(newsletterDelivery.count).toHaveBeenCalledWith({ where: { status: 'FAILED', nextAttemptAt: { gte: since } } });
   });
 });

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import '@/styles/gooey.css';
+import '@/styles/embed.css';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { requireAdminPage } from '@/server/auth/guards';
 import { AdminAccount } from './AdminAccount';

@@ -63,27 +63,11 @@
 /* Sous-titre des captures d'écran quand les retours écrits sont aussi affichés. */
 .testi-subtitle { margin: var(--space-8) 0 var(--space-2); padding-inline: var(--space-4); text-align: center; font-size: clamp(1.125rem, 4vw, 1.5rem); font-weight: 700; }
 
-/* ---------- Ordinateur : le mur de témoignages épinglé (TestimonialsPin.tsx, lib/shop/testimonial-wall.ts) ----------
-   Un écran entier reste collé (sticky) pendant que trois colonnes de retours (écrits d'abord, puis captures d'écran) montent au rythme du défilement.
-   Le JavaScript ne règle que `--tp` (avancement de 0 à 1), `--travel` (course de chaque colonne) et `--tpin-extra` (durée de l'épinglage) ;
-   le reste est calculé ici. Le haut et le bas du mur s'effacent (masque), et chaque élément s'incline à peine, comme des messages posés en vrac. */
-.testimonials:has(.tpin) { padding-block: 0; }
-.tpin { --tp: 0; --tpin-extra: 60vh; position: relative; height: calc(100vh + var(--tpin-extra)); }
-.tpin-stage { position: sticky; top: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; padding-top: 5.5rem; overflow: hidden; background: var(--color-bg); }
-/* Titre et description du mur : EXACTEMENT ceux des autres sections. Ni taille ni police propres ici : la taille vient de `.section h2` / `.section .lead` (ui.css, --text-title et --text-content),
-   la police de titles.css (Modak, qui cible aussi ce titre). Seul ce qui dépendait de `.section > .container` (centrage, largeur de lecture, équilibre des lignes) est reposé ici,
-   car dans le mur épinglé le conteneur est un cran plus bas (dans .tpin-stage) ; les marges sont resserrées pour laisser sa place au mur dans l'écran. */
-.tpin-stage > .container > :is(h2, .lead) { text-align: center; margin-inline: auto; }
-.tpin-stage > .container > h2 { max-width: 20ch; margin-bottom: var(--space-2); text-wrap: balance; }
-.tpin-stage > .container > .lead { max-width: 52rem; margin-bottom: var(--space-3); text-wrap: balance; }
-.tpin-field { position: relative; min-height: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 91%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 91%, transparent 100%); }
-.tpin-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: var(--space-4); max-width: 80rem; height: 100%; margin-inline: auto; padding-inline: clamp(1rem, 6vw, 5rem); }
-.tpin-col { list-style: none; margin: 0; padding: 2rem 0 6.5rem; display: flex; flex-direction: column; gap: var(--space-4); transform: translate3d(0, calc(var(--tp) * var(--travel, 0px) * -1), 0); will-change: transform; }
-.tpin-col:nth-child(2) { padding-top: 5.5rem; }
-.tpin-col:nth-child(3) { padding-top: 3.25rem; }
-.tpin-item { display: block; }
-.tpin-item[data-tilt='left'] { rotate: -1deg; }
-.tpin-item[data-tilt='right'] { rotate: 1deg; }
-.tpin-shot { width: min(100%, 15rem); margin-inline: auto; }
-.tpin-progress { height: 0.25rem; margin: var(--space-3) auto var(--space-4); width: min(16rem, 40vw); border-radius: 999px; background: color-mix(in srgb, var(--color-brown) 18%, transparent); overflow: hidden; }
-.tpin-progress span { display: block; height: 100%; border-radius: inherit; background: var(--color-brown); transform: scaleX(var(--tp)); transform-origin: left; }
+/* ---------- Ordinateur : titre et texte plus près des retours ----------
+   Plus d'épinglage : la section défile comme les autres. Le titre (Modak, grand) et le texte prennent moins de place au-dessus des cartes,
+   pour que les premiers retours soient déjà visibles à l'écran quand on arrive sur la section. */
+@media (min-width: 900px) {
+  .testimonials { padding-top: clamp(3rem, 6vw, 5rem); }
+  .testimonials > .container > h2 { margin-bottom: var(--space-2); }
+  .testimonials > .container > .lead { margin-bottom: clamp(1.25rem, 2.5vw, 2rem); }
+}

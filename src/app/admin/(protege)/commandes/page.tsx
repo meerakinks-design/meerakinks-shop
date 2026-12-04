@@ -93,7 +93,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
           <label className="visually-hidden" htmlFor="q">
             Rechercher une commande
           </label>
-          <input id="q" name="q" type="search" defaultValue={query.q} placeholder="Référence, nom, téléphone" maxLength={80} />
+          <input id="q" name="q" type="search" defaultValue={query.q} placeholder="Référence, nom, téléphone, e-mail, ville, produit" maxLength={80} />
           <button className="btn btn-quiet" type="submit">
             Chercher
           </button>

@@ -95,7 +95,7 @@ describe('robots.txt', () => {
   it('bloque le back-office, l’API et la confirmation ; annonce le sitemap', () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://boutique.ci');
     const result = robots();
-    expect(result.rules).toEqual([{ userAgent: '*', allow: '/', disallow: ['/admin', '/api/', '/commande/'] }]);
+    expect(result.rules).toEqual([{ userAgent: '*', allow: '/', disallow: ['/admin', '/api/', '/commande/', '/newsletter/'] }]);
     expect(result.sitemap).toBe('https://boutique.ci/sitemap.xml');
   });
 

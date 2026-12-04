@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cartQuoteSchema } from '@/lib/validation/cart.schema';
 import { computeSubtotal, computeTotal, lineTotal } from '@/server/services/pricing';
 
-const db = { product: { findMany: vi.fn() } };
+const db = { product: { findMany: vi.fn() }, promotion: { findMany: vi.fn().mockResolvedValue([]) } };
 vi.mock('@/server/db', () => ({ prisma: db }));
 const { quoteCart } = await import('@/server/services/quote.service');
 
@@ -62,6 +62,63 @@ describe('quoteCart', () => {
   it('un panier vide ne touche pas la base', async () => {
     expect(await quoteCart([])).toEqual({ lines: [], subtotal: 0 });
     expect(db.product.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('quoteCart — promotions', () => {
+  const NOW = new Date('2026-12-05T12:00:00Z');
+  const promo = (overrides: Record<string, unknown> = {}) => ({
+    id: 'promo1', percent: 20, scope: 'ALL', startsAt: new Date('2026-12-01T00:00:00Z'), endsAt: new Date('2026-12-10T00:00:00Z'), stoppedAt: null,
+    categories: [], ...overrides,
+  });
+  const useFakeNow = () => vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+
+  it('facture le prix promotionnel et renvoie l’ancien prix pour le barrer', async () => {
+    useFakeNow();
+    try {
+      db.promotion.findMany.mockResolvedValue([promo()]);
+      db.product.findMany.mockResolvedValue([row({ price: 6000 })]);
+      const quote = await quoteCart([{ productId: 'p1', quantity: 2 }]);
+      expect(quote.lines[0]).toMatchObject({ unitPrice: 4800, regularPrice: 6000, lineTotal: 9600 });
+      expect(quote.subtotal).toBe(9600);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('promotion terminée : le prix normal revient, sans cumul avec le prix permanent d’une offre', async () => {
+    useFakeNow();
+    try {
+      // fin dépassée : même si la base la renvoyait par erreur, le calcul la refuse
+      db.promotion.findMany.mockResolvedValue([promo({ endsAt: new Date('2026-12-05T11:59:59Z') })]);
+      db.product.findMany.mockResolvedValue([row({ price: 6000 })]);
+      expect((await quoteCart([{ productId: 'p1', quantity: 1 }])).lines[0]).toMatchObject({ unitPrice: 6000, regularPrice: null });
+
+      // un duo à 10 000 (normal 10 500) : −20 % donne 8 400, plus bas que 10 000 ; −5 % donne 10 000, pas plus bas : inchangé
+      db.promotion.findMany.mockResolvedValue([promo()]);
+      db.product.findMany.mockResolvedValue([row({ price: 10500, salePrice: 10000 })]);
+      expect((await quoteCart([{ productId: 'p1', quantity: 1 }])).lines[0]).toMatchObject({ unitPrice: 8400, regularPrice: 10500 });
+      db.promotion.findMany.mockResolvedValue([promo({ percent: 5 })]);
+      expect((await quoteCart([{ productId: 'p1', quantity: 1 }])).lines[0]).toMatchObject({ unitPrice: 10000, regularPrice: 10500 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('respecte la portée : seule la catégorie cochée est réduite, variantes comprises', async () => {
+    useFakeNow();
+    try {
+      db.promotion.findMany.mockResolvedValue([promo({ scope: 'CATEGORIES', categories: [{ categoryId: 'soins' }] })]);
+      db.product.findMany.mockResolvedValue([
+        row({ id: 'p1', price: 6000, categoryId: 'soins' }),
+        row({ id: 'p2', price: 6000, categoryId: 'duos' }),
+        row({ id: 'p3', price: 6000, categoryId: 'soins', variants: [{ id: 'v1', label: 'Grand', price: 9000, salePrice: null, stock: null }] }),
+      ]);
+      const quote = await quoteCart([{ productId: 'p1', quantity: 1 }, { productId: 'p2', quantity: 1 }, { productId: 'p3', variantId: 'v1', quantity: 1 }]);
+      expect(quote.lines.map((line) => line.unitPrice)).toEqual([4800, 6000, 7200]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

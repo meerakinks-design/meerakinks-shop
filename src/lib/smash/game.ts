@@ -9,7 +9,8 @@ import { SlashTrail } from './trail';
 
 // Chef d'orchestre du mini-jeu : relie le moteur (logique), le rendu (dessin) et les gestes du visiteur.
 // C'est CE fichier que la page importe à la demande, quand le footer approche (aucun poids avant).
-// Il ne bloque jamais le défilement de la page : aucun `preventDefault` sur les gestes, `touch-action: pan-y` côté CSS.
+// Il ne bloque le défilement que sous le doigt, sur le plateau, pendant la partie (`touch-action: none` côté CSS, voir smash.css) : aucun
+// `preventDefault` sur les gestes, aucun verrou sur la page ; hors du plateau, ou à l'arrêt, la page défile comme partout ailleurs.
 
 export interface SmashHud {
   status: EngineStatus;
@@ -32,6 +33,19 @@ export interface SmashHud {
   env: EnvironmentId;
   /** Dernier palier de série franchi (5 pots, COMBO) : `id` change à chaque palier, pour l'annonce aux lecteurs d'écran. */
   milestone: { id: number; kind: StreakMilestone; streak: number } | null;
+}
+
+/** Ce que le jeu sait de la partie qui vient de finir : ce que le classement envoie au serveur (qui le contrôle avant de l'enregistrer). */
+export interface SmashResult {
+  /** Durée de la partie, en millisecondes de jeu (hors pauses), arrondie. */
+  durationMs: number;
+  score: number;
+  /** Pots (hors piège) tranchés. */
+  smashed: number;
+  /** Fois où le bocal piège a été tranché. */
+  trapsHit: number;
+  /** Plus longue série de la partie. */
+  bestStreak: number;
 }
 
 /** Textes dessinés DANS le plateau. */
@@ -58,6 +72,10 @@ export interface SmashOptions {
   accents: readonly (string | null | undefined)[];
   /** Appelé quand le score, la seconde affichée ou l'état changent (pas à chaque image). */
   onChange: (hud: SmashHud) => void;
+  /** Appelé au départ de CHAQUE partie (« Jouer », « Recommencer », « Rejouer ») : le classement y annonce la partie au serveur. */
+  onStart?: () => void;
+  /** Appelé UNE fois à la fin de chaque partie, que la fin vienne du chronomètre ou du bocal piège (jamais pour une partie recommencée en cours de route). */
+  onGameOver?: (result: SmashResult) => void;
   random?: () => number;
   /** Textes affichés DANS le plateau (annonce de niveau : « Niveau 3 », paliers de série, noms des décors). */
   labels?: Partial<SmashLabels>;
@@ -87,7 +105,7 @@ const QUALITY_CHECK_FRAMES = 40;
 const QUALITY_DOWN = 0.15;
 const QUALITY_UP = 0.05;
 
-export function createSmash({ canvas, accents, onChange, random = Math.random, modelsUrl = MODELS_URL, labels: customLabels }: SmashOptions): SmashController {
+export function createSmash({ canvas, accents, onChange, onStart, onGameOver, random = Math.random, modelsUrl = MODELS_URL, labels: customLabels }: SmashOptions): SmashController {
   const labels: SmashLabels = { ...DEFAULT_LABELS, ...customLabels, modes: { ...DEFAULT_LABELS.modes, ...customLabels?.modes } };
   const ctx = canvas.getContext('2d');
   if (!ctx) {
@@ -160,11 +178,12 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
     onChange(hud);
   };
 
-  /** Le jingle de fin ne joue qu'une fois par partie, que la fin vienne du chronomètre ou d'un pot piège. */
+  /** Le jingle de fin ne joue qu'une fois par partie, que la fin vienne du chronomètre ou d'un pot piège ; le résultat est annoncé en même temps. */
   const checkEnd = () => {
     if (engine.status === 'over' && !endPlayed) {
       endPlayed = true;
       audio.end();
+      onGameOver?.({ durationMs: Math.round(engine.elapsedMs), score: engine.score, smashed: engine.smashed, trapsHit: engine.trapsHit, bestStreak: engine.bestStreak });
     }
   };
 
@@ -379,6 +398,7 @@ export function createSmash({ canvas, accents, onChange, random = Math.random, m
       frameMs = 0;
       framesSinceCheck = 0;
       engine.start();
+      onStart?.();
       emit();
       ensureLoop();
     },

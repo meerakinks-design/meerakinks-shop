@@ -15,7 +15,7 @@ const FAKE_DATA = process.env.E2E_FAKE_DATA === '1';
 if (FAKE_DATA && process.env.NODE_ENV === 'production') {
   throw new Error('E2E_FAKE_DATA=1 est réservé au développement : jamais pour un build de production.');
 }
-const FAKED_SERVICES = ['catalog.queries', 'slug-redirects.service', 'quote.service', 'rate-limit', 'orders.service'];
+const FAKED_SERVICES = ['catalog.queries', 'slug-redirects.service', 'quote.service', 'rate-limit', 'orders.service', 'promotions.service'];
 const root = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig = {

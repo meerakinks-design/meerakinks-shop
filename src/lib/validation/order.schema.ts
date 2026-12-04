@@ -89,6 +89,9 @@ const baseOrderSchema = z.object({
   /** Case « J'ai vérifié les informations de ma commande » : obligatoire, contrôlée aussi par le serveur. */
   infoConfirmed: z.boolean({ required_error: CONFIRM_MESSAGE, invalid_type_error: CONFIRM_MESSAGE }).refine((value) => value === true, CONFIRM_MESSAGE),
 
+  /** Case « Je veux recevoir les offres par e-mail » : non précochée, facultative. N'a d'effet qu'avec une adresse e-mail. */
+  newsletterOptIn: z.boolean().optional(),
+
   /** Champ piège (honeypot) : invisible pour un humain, rempli par les robots. */
   companyFax: z.string().max(200).optional(),
 });

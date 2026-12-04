@@ -2,9 +2,10 @@ import { limitFor } from '@/lib/monitoring/metrics';
 import type { Collector } from '@/server/services/monitoring/types';
 
 // Resend n'offre pas d'API de consommation : on COMPTE dans notre base les e-mails que la boîte d'envoi a réellement envoyés
-// (commandes, alertes de visite, alertes de surveillance), puis on compare à la limite configurée. Le jour et le mois sont des jours
+// (commandes, alertes de visite, alertes de surveillance) et les envois de la newsletter, puis on compare à la limite configurée. Le jour et le mois sont des jours
 // et mois UTC, comme le compteur de Resend (remise à zéro à minuit UTC ; Abidjan est en UTC toute l'année).
-// Limite connue : les messages du formulaire de contact partent directement chez Resend, sans ligne en base : ils ne sont pas comptés.
+// Limite connue : les messages du formulaire de contact et les e-mails de confirmation d'inscription partent directement chez Resend, sans
+// ligne en base : ils ne sont pas comptés (la réserve de la newsletter, dans service-limits.ts, laisse de la place pour eux).
 
 export const startOfUtcDay = (date: Date): Date => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 export const startOfUtcMonth = (date: Date): Date => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));

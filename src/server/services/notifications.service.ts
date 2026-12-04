@@ -12,6 +12,8 @@ import { renderReceiptPdf } from '@/server/integrations/pdf';
 import { logError, logInfo } from '@/server/logger';
 import { buildCustomerReceivedEmail, buildMonitorAlertEmail, buildNewVisitorEmail, buildSellerNewOrderEmail, buildStatusChangedEmail, type EmailContent } from '@/server/services/email-templates';
 import { sessionIdFromDedupeKey } from '@/server/services/analytics.service';
+import { confirmationUrl } from '@/lib/shop/newsletter-links';
+import { findOrderConfirmationToken, getSiteUrl } from '@/server/services/newsletter.service';
 import { loadOrderDocument } from '@/server/services/receipt-pdf.service';
 import { parseReceiptData } from '@/server/services/receipt.service';
 
@@ -162,8 +164,16 @@ async function composeEmail(row: DueRow): Promise<ComposedEmail> {
         attachments: [{ filename: `${order.receipt.number}.pdf`, content: Buffer.from(pdf).toString('base64') }],
       };
     }
-    case 'ORDER_RECEIVED_CUSTOMER':
-      return { ...buildCustomerReceivedEmail({ reference: order.reference, receipt, storeName }), ...(settings?.contactEmail ? { replyTo: settings.contactEmail } : {}) };
+    case 'ORDER_RECEIVED_CUSTOMER': {
+      // Case « recevoir les offres » cochée à la commande : le bouton de confirmation est ajouté à CET accusé de réception (aucun e-mail en
+      // plus). Meilleur effort : un souci de lecture de l'inscription ne doit jamais bloquer l'accusé de réception.
+      const token = await findOrderConfirmationToken(receipt.customer.email).catch(() => null);
+      const site = getSiteUrl();
+      return {
+        ...buildCustomerReceivedEmail({ reference: order.reference, receipt, storeName, newsletterConfirmUrl: token && site ? confirmationUrl(site, token) : null }),
+        ...(settings?.contactEmail ? { replyTo: settings.contactEmail } : {}),
+      };
+    }
     case 'STATUS_CHANGED_CUSTOMER':
       return { ...buildStatusChangedEmail({ reference: order.reference, receipt, storeName, deliveryStatus: order.deliveryStatus }), ...(settings?.contactEmail ? { replyTo: settings.contactEmail } : {}) };
   }

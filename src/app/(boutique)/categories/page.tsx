@@ -6,7 +6,7 @@ import { categoryPath, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { FALLBACK_ACCENTS } from '@/lib/shop/sections';
 import { listActiveCategories } from '@/server/services/catalog.queries';
 
-export const revalidate = 3600;
+export const revalidate = 300; // 5 minutes : la fin d'une promotion se voit sans attendre la tâche planifiée (la facturation, elle, est toujours exacte)
 export const metadata: Metadata = { title: { absolute: SEO.categories.title }, description: SEO.categories.description, alternates: { canonical: '/categories' } };
 
 export default async function CategoriesPage() {

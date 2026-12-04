@@ -1,3 +1,239 @@
+# Rapport des modifications : boutique-9 (4 décembre 2026)
+
+Base : **boutique-8** (le zip du 4 décembre, repris tel quel). Quatre demandes : l'onglet Infrastructure en diagrammes circulaires, les témoignages sur ordinateur (plus d'épinglage), les chiffres de confiance sans fond, et un vrai globe en ASCII. Fusion à trois voies (ancienne base, boutique-8, mes modifs) : 22 fichiers (dont 2 suppressions) repris tels quels, 2 fusionnés automatiquement (`LandingSections.tsx`, `admin.css`), **aucun conflit**. Aucune migration, aucune dépendance ajoutée (Recharts servait déjà à la courbe d'historique).
+
+## Onglet Infrastructure : diagrammes circulaires (Recharts), bien sur ordinateur et téléphone
+- **Consommation actuelle** (nouveau, en haut) : un anneau par mesure qui a une limite (six aujourd'hui), pourcentage au centre, couleur selon le niveau (Normal, Attention, Avertissement, Critique, Limite atteinte) **et** niveau, valeur sur limite écrits en toutes lettres. 2 colonnes sur téléphone, 3 puis 6 sur ordinateur selon la largeur de la carte. Légende des seuils (sous 70 %, dès 70, 85, 95, 100 %).
+- **Bandeau « Tout va bien »** quand aucune alerte n'est active et qu'une mesure récente existe ; **pastilles vert / rouge** dans « Santé du site ».
+- **Répartitions en anneau** dans les cartes : Cloudinary « Ce qui consomme les crédits » (stockage / bande passante / transformations, **estimation** à 1 crédit = 1 Go = 1 Go = 1 000 transformations) et Resend « Fiabilité des envois ce mois-ci » (envoyés / abandonnés, taux arrondi vers le bas : jamais 100 % tant qu'un e-mail est abandonné). Absentes si une mesure manque, est ancienne ou si le total est nul. Info-bulle au survol ou au toucher.
+- Cas limites traités : 99,9 % s'affiche 99 % ; plus de 100 % = anneau plein, vrai pourcentage écrit ; consommation minime = au moins 1 % d'anneau visible ; mesure ancienne = anneau gris non qualifié ; mesure absente = anneau vide, « — ».
+- Les barres horizontales des cartes sont remplacées par ces anneaux (le détail texte, la source et la date restent dans chaque carte).
+- **Accessibilité** : `role="meter"` (valeur et texte) sur chaque jauge, `role="img"` avec phrase sur chaque répartition ; la couleur ne porte jamais seule l'information ; les anneaux ne prennent pas le focus clavier.
+- **Hydratation** : le HTML serveur contient un anneau statique (cercles et tirets, sans trigonométrie) que Recharts remplace après chargement. Sans cela, Node et le navigateur arrondissent différemment le dernier chiffre des arcs et React 18 signale une différence en développement. Mesuré dans Chromium : l'anneau statique et celui de Recharts diffèrent de moins de 0,3 % des pixels (bords lissés). Console propre.
+- Fichiers : `lib/monitoring/donut.ts` (modèles purs : jauge, répartitions, anneau statique), `components/admin/infrastructure/{UsageOverview,UsageDonut,SplitBlock}.tsx` (nouveaux), `ServiceCard`, `UsageBar` (ne garde que `LevelBadge`), page `infrastructure/page.tsx`, `styles/admin.css`. Doc : `docs/MONITORING.md` (« Lecture de la page »).
+
+## Témoignages : plus d'épinglage sur ordinateur
+- Le titre et la description ne restent plus collés en haut de l'écran (ils cachaient les retours) : ils défilent avec la page, puis le mur de retours en trois colonnes, entièrement lisible. Marges resserrées au-dessus de 900 px pour rapprocher le texte des retours.
+- **Supprimés** : `components/shop/TestimonialsPin.tsx` et `lib/shop/testimonial-wall.ts` (plus aucune référence). `LandingSections.tsx` (`Testimonials`), `SmoothScroll.tsx` et `ClientFeedback.tsx` (commentaires), `titles.css` et `testimonials.css` (bloc `.tpin*` retiré) mis à jour. Téléphone inchangé.
+
+## Chiffres de confiance : fonds retirés
+- Les trois cartes (50+, 98 %, globe) n'ont plus de fond (transparentes) ; texte et anneau en brun de la charte. **Le contour brun des cartes est conservé** : dis-moi si tu veux aussi le retirer.
+
+## Vrai globe en ASCII (à la place du globe SVG)
+- `lib/shop/ascii-globe.ts` (fonction pure, testée) : sphère 44 × 22 caractères avec les **vrais continents** (masque Natural Earth 110 m, grille de 2°), relief par la lumière (mer `. : -`, terre `+ = # %`), routes Abidjan vers Paris et New York en `*`, destinations `O`, Abidjan `@`. Elle tourne doucement (environ 14 images par seconde, 9° par seconde) ; arrêt quand la carte n'est pas à l'écran, **image fixe** avec « réduire les animations ». Le HTML du serveur contient une image fixe (aucune différence d'hydratation).
+- La sphère reste **ronde** quelle que soit la police : la largeur d'un caractère est mesurée dans le navigateur (`--g-adv`). Décoratif (`aria-hidden`), la légende « Livraison en Côte d'Ivoire et à l'international » reste lue.
+- `TrustStats.tsx` (globe, rotation, mesure de la police), `styles/stage.css` (cartes transparentes, tailles de l'anneau et du globe). `count-up.ts` inchangé (la courbe `quadraticPoint` reste testée).
+
+## Banc de démonstration (`E2E_FAKE_DATA=1`)
+- L'accueil ne démarrait plus avec les fausses données (`getHeroMedia` et le service des promotions n'étaient pas simulés) : ajout de `getHeroMedia` dans `e2e/fakes/catalog.queries.ts`, de `e2e/fakes/promotions.service.ts` (aucune promotion) et de `'promotions.service'` dans `FAKED_SERVICES` de `next.config.mjs`. Sans effet hors de ce mode (qui reste interdit en production).
+
+## Vérifications (exécutées)
+- **Tests nouveaux ou mis à jour : 92 passent** (`ascii-globe` 17, `donut` 24, `infrastructure-render` 27, `testimonial-wall` 9, `trust-and-smash-layout` 15) + `count-up` 6. Suite complète : 2 031 réussis (1 978 avec boutique-8 seul), **93 en échec, exactement les mêmes 32 fichiers qu'avec boutique-8 tel que reçu** (assets `public/` manquants dans le zip, ex. `smash/jar.glb`, favicons, polices ; client Prisma non généré) : aucune régression.
+- `tsc --noEmit` : 240 erreurs, **les mêmes qu'avec boutique-8 seul** (types du client Prisma absents) ; aucune dans les fichiers modifiés.
+- Chromium à 1 440 et 390 px : onglet Infrastructure (calme et chargé : critique, limite, ancienne, absente), accueil (chiffres, globe qui tourne, témoignages), aucun défilement horizontal, aucun avertissement d'hydratation ni erreur console (hors polices `/fonts/poppins-*.ttf`, absentes du zip). L'aperçu temporaire utilisé pour la page Infrastructure (données fictives) n'est pas dans le zip.
+- **Pas exécuté** : `npx next build`, `prisma generate/validate` (pas de réseau ni de base ici) ; à lancer chez toi.
+
+## À savoir
+- Copie par-dessus boutique-8 : **supprime** `src/components/shop/TestimonialsPin.tsx` et `src/lib/shop/testimonial-wall.ts` (liste dans `A_LIRE_fichiers-a-supprimer.txt`).
+- Le zip complet ne contient ni `node_modules`, ni `.next`, ni `.env` (seulement `.env.example`).
+
+---
+
+# Rapport des modifications : boutique-8 (4 décembre 2026)
+
+Base : boutique-7. Quatre chantiers : la recherche, les vidéos collées par lien, la fusion des lots 1 (promotions) et 2 (newsletter) venant de `boutique-6-lots1-2.zip`, et celle du classement du jeu et de la suite des pots 3D venant de `boutique-6-fusion-pots-classement-maj.zip`.
+
+## Recherche de la boutique et du back-office
+- La loupe du site lit les produits **publiés** dans la base à chaque frappe (dès une lettre), sans tenir compte des accents ni de la casse ; elle cherche dans le nom, la description, les caractéristiques, le conseil d'utilisation et la catégorie, donc « jaune », « marron » ou « orange » trouvent la gamme. Un clic ouvre la fiche (`/produit/<slug>`). Rien trouvé : « Aucun produit ne correspond ». Pendant une promotion, les résultats montrent le **prix promotionnel** (même calcul que la vitrine).
+- La loupe de l'admin cherche commandes, clients, produits : référence (avec ou sans tiret), reçu, nom, e-mail, numéro (chiffres), ville, adresse, notes, produit commandé, références de paiement, montants. Plusieurs mots : chacun doit se retrouver quelque part.
+
+## Vidéos du héro et « mode d'utilisation » : dépôt d'un fichier OU lien collé
+- **Admin > Héro** et **fiche produit > Vidéo d'utilisation** : une zone « glisse la vidéo ici » (ou appuie pour choisir) et un champ « colle le lien ». Un lien glissé depuis la barre d'adresse sur la zone est aussi reconnu.
+- Liens acceptés : YouTube (vidéos, Shorts), TikTok (y compris liens courts `vm.tiktok.com`, suivis côté serveur vers tiktok.com uniquement), Facebook, Instagram (fiche produit seulement : il ne démarre pas seul sur l'accueil), Vimeo, ou un fichier direct `.mp4` / `.webm` / `.mov` en https. La vidéo doit être **publique**. Le lien est nettoyé (suivi publicitaire retiré) avant d'être enregistré.
+- **Site** : la fiche produit lit la vidéo dans un cadre au format de la vidéo (large ou vertical). L'accueil la lit en lecture automatique, sans son, en boucle, sans commandes, par-dessus l'affiche d'origine (visible tant que la vidéo n'a pas démarré, et en permanence si le visiteur a demandé de réduire les animations).
+- **Aucune migration** : le lien est stocké dans les colonnes existantes (`Product.usageVideoUrl` avec `usageVideoPublicId` vide ; `HeroMedia.url` avec un identifiant `link:<plateforme>:<id>`). Supprimer un lien ne touche pas Cloudinary.
+- **Sécurité** : nouvelle route `POST /api/v1/admin/video-link` (même origine + session admin). Le navigateur ne peut pas fournir lui-même un identifiant `link:`. La politique de sécurité (`config/security-headers.mjs`) nomme les cinq plateformes dans `frame-src` et accepte `https:` dans `media-src` pour les fichiers directs ; le test `csp.test.ts` est adapté.
+- Fichiers : `lib/video-link.ts`, `server/integrations/video-link.ts`, route `admin/video-link`, `EmbedFrame`, `HeroEmbed`, `VideoDropZone`, `VideoLinkField`, `VideoPreview`, `embed.css`, tests `video-link.test.ts` ; modifiés : schémas produit et héro, services produit et héro, `VideoUploader`, `HeroManager`, `ProductForm`, `FicheSections`, `LandingSections`, `admin-api.ts`, `admin.css`.
+- À savoir : Facebook affiche son propre lecteur (il peut montrer ses commandes) ; une vidéo privée ou supprimée chez la plateforme ne se lit pas (le visiteur voit le message de la plateforme, l'affiche d'origine reste derrière sur l'accueil).
+
+## Fusion des lots 1 et 2 (promotions, newsletter)
+Fusion à trois voies (boutique-6 d'origine, boutique-8, ton zip) : 100 fichiers repris tels quels, 6 fichiers fusionnés (`LandingSections`, `layout` boutique, `catalog.queries`, `admin-api`, `admin.css`, test du catalogue), tous en **gardant les deux côtés**. Le héros reçoit `media` (héro modifiable, y compris les liens vidéo) et `promo` (bandeau). Migrations : `20261201000000_promotions` et `20261201010000_newsletter` s'ajoutent aux précédentes. Détail des lots ci-dessous.
+
+## Fusion du classement du jeu et de la suite des pots 3D
+Fusion à trois voies : 56 fichiers repris, 5 déjà identiques (les pots 3D de la version précédente étaient déjà là), 8 fusionnés automatiquement, 5 conflits résolus à la main en **gardant les deux côtés** : textes de confidentialité (`privacy.ts` : inscription aux offres ET pseudo du jeu, dans les trois listes), `audit.ts` (actions des promotions, de la newsletter et du classement), `admin.css`, test de la tâche quotidienne (étapes newsletter ET purge du jeu), `api-client.ts` (version la plus complète : options de requête). Les 7 modèles 3D mis à jour sont dans `public/assets/smash/`. Migration en plus : `20261203000000_smash_leaderboard`. Détail ci-dessous (rapport d'origine, repris plus bas).
+
+## Pas exécuté dans mon environnement
+`npx prisma validate`, `npx prisma generate`, `npm run typecheck`, `npm test`, `npx next build` : à lancer chez toi (ni `node_modules` ni réseau ici). J'ai fait passer à part, par un petit lanceur compatible vitest, les tests purs (liens vidéo, prix des promotions, schémas, liens de newsletter, formulaire de commande) et vérifié l'interface dans un vrai navigateur.
+
+---
+
+## Lots 1 et 2 (reprise du rapport de `boutique-6-lots1-2.zip`)
+Base fournie : `boutique-6.zip` (rapports « boutique-21 » du 3 décembre, surveillance des services du lot 4, héro modifiable, frais fixes par zone, e-mail ou WhatsApp). Fusion à trois voies entre boutique-14 (ma base d'origine), ta version et mes lots 1 et 2 : 12 fichiers en conflit, tous résolus en **gardant les deux côtés**, plus les points d'intégration ci-dessous.
+
+### Fusion : ce qui a été décidé
+1. **Tâche quotidienne** (`/api/cron/daily`) : nouvelle étape « newsletter » entre « emails » et « retention », à l'emplacement que tu avais réservé. Les e-mails de commande passent toujours avant ; la newsletter a un budget de 10 s dans ce passage ; une panne de la newsletter n'empêche ni la rétention ni le reste.
+2. **Surveillance Resend** : le compteur « e-mails envoyés aujourd'hui » additionne maintenant la boîte d'envoi **et** les envois de la newsletter (sinon les seuils d'alerte seraient faux pendant une campagne) ; les échecs aussi.
+3. **`service-limits.ts`** (le tien, conservé) : j'ai seulement ajouté `ORDER_EMAIL_DAILY_RESERVE` (40) et `NEWSLETTER_DAILY_CAP`, **dérivé de `RESEND_LIMITS.emails_day`** : changer la limite Resend change le plafond de la newsletter.
+4. **`resend.ts`** : repris de ta version (classification des échecs) ; les en-têtes personnalisés et l'envoi par lot sont ajoutés par-dessus, et les échecs d'un lot sont classés comme les autres.
+5. **E-mail OU WhatsApp** : la case « recevoir les offres » n'existe que pour le canal e-mail (formulaire de commande, schéma et route de commande ; contact déjà limité à la réponse par e-mail).
+6. **Accueil** : le héros reçoit à la fois `media` (ton héro modifiable) et `promo` (bandeau de promotion).
+7. **Migrations** : `20261201000000_promotions` et `20261201010000_newsletter` s'ajoutent à `usage_video_and_hero_media` et `monitoring` ; aucune dépendance entre elles et les tiennes. `prisma migrate deploy` applique celles qui manquent.
+8. **Tests adaptés à ta version** : `daily-job` (étape newsletter, ordre, panne isolée), `monitoring.service` (comptage additionné), `checkout-form` et `orders.route` (canal e-mail).
+
+Toujours **non exécuté** dans mon environnement : `npx prisma validate`, `npx prisma generate`, `npm run typecheck`, `npm test`, `npx next build` sont à lancer chez toi.
+
+
+### 1er décembre 2026 : Lot 2, Newsletter (base : `boutique-14.zip` + lot 1)
+**Ce que la vendeuse peut faire** : Admin > **Abonnées** (liste filtrée par statut, recherche, suppression définitive, export CSV réservé au compte propriétaire) et Admin > **Campagnes** (jauge d'envoi de chaque annonce). Dans « Nouvelle promotion », le bloc **« Prévenir les abonnées par e-mail »** : ne pas prévenir / tout de suite / au début de la promotion (promotion programmée). La fiche d'une promotion garde un bouton « Prévenir les abonnées » en rattrapage.
+
+**Ce que voit la visiteuse** : formulaire « Recevoir nos offres » dans le pied de page ; case **non précochée** « Je veux recevoir les offres de Meëra Kinks par e-mail » dans le formulaire de contact et dans celui de commande (visible quand on répond ou on est joint par e-mail). **Double opt-in partout** : l'adresse est « en attente » tant que la personne n'a pas cliqué sur « Confirmer mon inscription » ; rien n'est envoyé avant. L'e-mail de confirmation est envoyé au plus **une fois par adresse et par 24 h**. Depuis une commande, **aucun e-mail en plus** : le bouton de confirmation est ajouté à l'accusé de réception déjà prévu.
+
+**Désinscription** : lien en bas de chaque annonce + en-têtes `List-Unsubscribe` / `List-Unsubscribe-Post` (RFC 8058) : un clic dans Gmail ou Apple Mail suffit. Une adresse désinscrite n'est **jamais** réactivée par un ancien lien ; une ré-inscription demande un nouveau consentement et reçoit un **nouveau jeton**.
+
+**Annonce d'une promotion** : « Tout de suite » prépare la campagne à la création de la promotion (une ligne d'envoi par abonnée **active**) et ouvre la page de la campagne, où la jauge **envoie par lots** tant que la page est ouverte (50 e-mails par lot via l'API de lot de Resend, ~25 s par appel). « Au début de la promotion » est lancée par la tâche planifiée. **Une seule annonce par promotion** (`NewsletterCampaign.promotionId` unique + `Promotion.notifiedAt` posé une fois) : prolonger ou relancer une promotion n'en renvoie jamais une deuxième. Une promotion arrêtée **annule** son annonce non terminée ; une promotion terminée n'est plus annoncée.
+
+**Garanties d'envoi**
+- **File séparée** (`NewsletterDelivery`) : une campagne ne retarde jamais une alerte de commande. La tâche planifiée traite d'abord les e-mails de commande, puis la newsletter dans son propre `try`.
+- **Plafond du jour** = limite Resend du jour − réserve pour les commandes (`src/lib/constants/service-limits.ts` : 100 − 40 = **60 e-mails de newsletter par jour**). Une campagne plus grosse continue le lendemain (tâche quotidienne). À ajuster si l'offre Resend change.
+- **Jamais deux fois le même e-mail** : clé unique (campagne, abonnée) ; chaque envoi est **réservé** par une mise à jour conditionnelle avant de partir (l'écran et la tâche planifiée ne peuvent pas envoyer le même e-mail en même temps) ; clé d'idempotence du lot tirée des identifiants des envois.
+- **Reprises** avec attente croissante (5 min, 30 min, 2 h, 6 h), abandon après 5 tentatives ; un lot refusé pour une raison définitive (adresse invalide) bascule sur des envois un à un pour isoler la mauvaise adresse.
+- Une abonnée **désinscrite entre-temps** est ignorée au moment d'envoyer.
+
+**Protection du formulaire du pied de page** : contrôle d'origine, limite par visiteur (5 par heure, IP pseudonymisée), limite globale (300 par heure), limite par adresse (3 par jour), champ piège (faux succès), validation, et **réponse identique** que l'adresse soit nouvelle, en attente ou déjà inscrite. Journaux sans adresse ni jeton.
+
+**Données et RGPD** : chaque inscription garde la date et la **version du texte** accepté (`NEWSLETTER_CONSENT_VERSION = '2026-12-01'` : la changer dès qu'une phrase de la case ou de la politique change). Inscription **jamais confirmée supprimée après 7 jours** (tâche de rétention, aussi dans la tâche e-mails). **Droit à l'oubli** : l'anonymisation d'un client supprime l'inscription de son adresse (et ses envois, en cascade) ; suppression à la demande dans Abonnées. Les désinscrites sont gardées marquées « désinscrite » (liste d'opposition) jusqu'à suppression sur demande. Journal d'audit : `SUBSCRIBER_DELETED`, `SUBSCRIBERS_EXPORTED`, `CAMPAIGN_CANCELLED` (jamais l'adresse). Textes mis à jour : politique de confidentialité (`src/content/privacy.ts`) et `docs/CONSERVATION-DONNEES.md`. **Textes proposés : à faire valider.**
+
+**Migration** : `20261201010000_newsletter` (tables `NewsletterSubscriber`, `NewsletterCampaign`, `NewsletterDelivery`). Elle s'applique toute seule au déploiement.
+
+**À faire avant le premier envoi réel** : (1) vérifier `meerakinks.com` dans Resend (SPF + DKIM) et mettre `EMAIL_FROM="Meëra Kinks <commandes@meerakinks.com>"` dans Vercel ; (2) renseigner `NEXT_PUBLIC_SITE_URL=https://meerakinks.com` (les liens d'e-mail sont toujours absolus ; sans elle, rien n'est envoyé) ; (3) faire un premier essai avec **deux adresses à toi** (inscription, confirmation, annonce, désinscription en un clic depuis Gmail) ; (4) vérifier dans la documentation de Resend le point suivant, que je n'ai pas pu consulter hors ligne : l'envoi par lot (`POST /emails/batch`, réponse `{ data: [{ id }] }`, en-têtes personnalisés acceptés). Si Resend le refuse, l'envoi bascule tout seul sur des envois un à un (plus lent, même résultat).
+
+**Écarts par rapport au plan (à valider)**
+1. **Confirmation par bouton** : le lien de l'e-mail mène à une page « Confirmer mon inscription » avec un bouton, au lieu de confirmer dès l'ouverture du lien (les scanners de liens des messageries ouvrent les adresses et confirmeraient à la place de la personne). Un clic de plus, mais le double opt-in est réel.
+2. **Champ piège** : `companyFax` (comme les autres formulaires) au lieu de `hp_trap`.
+3. **Annonce « au début de la promotion »** : la tâche planifiée est quotidienne (offre Vercel actuelle) : l'annonce part au premier passage après le début, donc jusqu'à 24 h de retard ; bouton « Prévenir les abonnées » sur la fiche de la promotion pour l'envoyer tout de suite.
+4. **Quota** : `src/lib/constants/service-limits.ts` n'existait pas ; je l'ai créé (limite 100 par jour, réserve 40). Les e-mails de confirmation d'inscription et de commande puisent dans la réserve.
+5. L'envoi d'une annonce « tout de suite » demande de **garder la page de la campagne ouverte** (ou de laisser la tâche quotidienne finir). Elle s'arrête seule en cas de plafond atteint ou de panne et reprend sans risque.
+6. Le choix « recevoir les offres » n'apparaît que lorsque la réponse ou le contact se fait **par e-mail** (sans adresse, il n'a pas de sens). Une adresse déjà inscrite par le pied de page qui coche la case à la commande ne reçoit pas de second e-mail de confirmation.
+7. Une personne qui confirme son inscription **après** la création d'une campagne ne reçoit pas cette annonce (la liste est figée à la création) ; elle recevra les suivantes.
+8. Pas de route « liste » pour l'administration (la page est rendue côté serveur) ; export CSV réservé au compte propriétaire, comme l'export des commandes.
+
+**Fichiers** : nouveaux : `newsletter.service.ts`, `newsletter-campaign.service.ts`, `newsletter-links.ts`, `constants/newsletter.ts`, `constants/service-limits.ts`, `validation/newsletter.schema.ts`, `content/newsletter.ts`, `NewsletterForm.tsx`, `NewsletterTokenAction.tsx`, `newsletter.css`, pages `newsletter/confirmation` et `newsletter/desabonnement`, routes `api/v1/newsletter` (+ `confirm`, `unsubscribe`), routes admin `newsletter/subscribers` (+ `export`, `[id]`), `newsletter/campaigns/[id]` (`send-batch`, `cancel`), `promotions/[id]/announce`, pages admin `abonnes`, `campagnes` (+ `[id]`), composants `SubscribersList.tsx`, `CampaignPump.tsx`. Modifiés : `schema.prisma`, `resend.ts` (en-têtes et `sendBatch`), `email-templates.ts` (confirmation, annonce, bouton dans l'accusé de réception), `notifications.service.ts`, `promotions.service.ts` et `PromotionForm` / `PromotionDetail` (annonce), `customer-data.service.ts` (oubli et rétention), tâche `send-emails`, `contact` et `orders` (routes, schémas, formulaires), `Footer.tsx`, `AdminNav.tsx`, `admin-api.ts`, `robots.ts` (`/newsletter/` non exploré), `privacy.ts`, `audit.ts`, `.env.example`.
+
+**Tests ajoutés ou adaptés** : `newsletter.service`, `newsletter-campaign.service`, `newsletter.route`, `newsletter.schema`, `newsletter-links`, `newsletter-render`, lot Resend (`sendBatch`, en-têtes), modèles d'e-mail (confirmation, annonce, échappement, bouton de l'accusé de réception), `promotions.service` (annonce), `customer-data.service` (oubli, rétention), `cron.route` (les commandes d'abord, panne de la newsletter sans effet), `orders.route` et `contact.route` (case de consentement), `contact.schema`, `checkout-form`, `seo-indexation`.
+
+**Non exécuté dans mon environnement** (ni `node_modules` ni réseau) : à lancer chez toi, dans cet ordre : `npx prisma validate`, `npx prisma generate`, `npm run typecheck`, `npm test`, `npx next build`. J'ai vérifié la syntaxe de tous les fichiers touchés et exécuté à part les tests purs du lot 1 et de `newsletter-links`.
+
+**Essai à la main (10 minutes, deux adresses à toi)** : s'inscrire depuis le pied de page, recevoir l'e-mail, cliquer « Confirmer » ; vérifier dans Abonnées le statut « Active » ; créer une promotion avec « Tout de suite » ; regarder la jauge de la campagne et l'e-mail reçu (objet, bouton, désinscription) ; cliquer « Se désinscrire » dans Gmail ; vérifier le statut « Désinscrite » ; passer une commande de test en cochant la case avec une adresse e-mail et vérifier le bouton dans l'accusé de réception.
+
+### 1er décembre 2026 : Lot 1, Promotions (base : `boutique-14.zip`)
+**Ce que la vendeuse peut faire** : Admin > **Promotions** > « Nouvelle promotion » : nom interne, pourcentage (boutons 10 / 15 / 20 / 25 / 30 / 50 ou saisie libre), « Tout le site » ou « Certaines catégories », début (maintenant ou programmé), fin obligatoire, texte du bandeau facultatif. Un **aperçu des prix** se calcule en direct. Sur la liste : « Arrêter maintenant », détail avec statistiques, changement de la date de fin, du nom ou du texte du bandeau.
+
+**Ce qui change sur le site**
+- Les anciens prix sont barrés et le prix promo s'affiche partout (cartes, fiches, catégories, panier, devis), avec le **bandeau** en haut du héros (« −20 % sur Nos soins, jusqu'au 15 décembre à 23 h 59 » + un seul bouton « Voir les offres »). Le bandeau est rendu côté serveur (aucun décalage de mise en page) ; un petit composant le masque dès que la fin est dépassée.
+- **Un seul calcul, côté serveur** : `src/lib/shop/promotion-pricing.ts` (fonction pure). Prix promo = prix normal × (1 − %) arrondi aux **50 FCFA**, jamais ≥ au prix normal, jamais < 50 FCFA. Pour un duo ou la gamme, on garde le **prix le plus bas** (pas de cumul). Les variantes sont calculées de la même façon.
+- **Facturation** : `quote.service.ts` et `orders.service.ts` lisent les promotions **sans cache**, avec un seul `now` par requête (la commande les lit dans sa transaction). Un prix venu du navigateur n'est jamais utilisé. La commande garde `unitPriceSnapshot` (prix payé), `regularUnitPriceSnapshot` (prix normal) et `promotionId` (seulement si la promotion a vraiment baissé le prix). Les anciennes commandes ne bougent pas.
+- **Fin de promotion** : aucune tâche planifiée. « Active » se calcule (non arrêtée, début inclus, fin exclue). Les pages publiques (accueil, fiches, catégories) se régénèrent toutes les **5 minutes** (`revalidate = 300`) et tout de suite au lancement, à l'arrêt et à la prolongation (`revalidatePromotions`). Décalage d'affichage au pire 5 minutes, facturation toujours exacte.
+- **Filtre « offres »** (`listShopProducts`) : appliqué après le calcul des prix, donc un produit en promotion en fait partie ; le tri par prix voit le prix promo.
+- **SEO** : le JSON-LD de la fiche affiche le prix promo et `priceValidUntil` (date de fin).
+
+**Règles de validation** (messages en français, par champ) : pourcentage entier de 1 à 70 ; nom 1 à 60 caractères ; « catégories » exige au moins une catégorie non archivée ; fin dans le futur, après le début, durée de 90 jours au plus ; **une seule promotion active ou programmée à la fois** (`MAX_ACTIVE_PROMOTIONS`), message « Une promotion est déjà prévue du … au … : arrête-la ou choisis d'autres dates ». Le pourcentage et la portée ne se modifient plus après la création : on arrête et on recrée.
+
+**Journal d'audit** : `PROMOTION_CREATED`, `PROMOTION_UPDATED`, `PROMOTION_STOPPED`. Chaque route : `assertSameOrigin` + `requireAdminApi`.
+
+**Migration** : `20261201000000_promotions` (tables `Promotion` et `PromotionCategory`, colonnes `OrderItem.promotionId` et `OrderItem.regularUnitPriceSnapshot`). Elle s'applique toute seule au déploiement de production (`build:vercel` lance `prisma migrate deploy`). **Aucune nouvelle variable d'environnement.**
+
+**Écarts par rapport au plan (à valider)**
+1. Le badge « Offre » des cartes et des fiches reste réservé aux duos et à la gamme : une promotion ajoute prix barrés et bandeau, sans transformer un soin en « offre » (`isOffer` inchangé). Le filtre « offres » inclut bien les produits en promotion.
+2. Le message « La promotion est terminée : les prix du panier ont été mis à jour » n'est **pas** livré : le serveur ne sait pas quel prix la visiteuse avait vu. Il faudrait que le panier retienne la promotion vue. La facturation, elle, est exacte. À faire dans un petit complément si tu le veux.
+3. Le choix « annonce aux abonnés » n'apparaît pas dans le formulaire (lot 2). Les colonnes `notify` et `notifiedAt` existent déjà (valeur `NONE`) pour éviter une seconde migration ; la relation avec les campagnes arrivera avec le lot 2.
+4. « Prolonger » est un champ « Changer la date de fin » (on peut aussi raccourcir) ; impossible sur une promotion terminée ou arrêtée.
+5. L'aperçu des prix affiche le **prix actuel** (celui que la cliente paie aujourd'hui), pas le prix normal.
+6. Tant que `SHOWCASE_ENABLED` vaut `true` (vitrine actuelle), le bouton « Voir les offres » mène à la section boutique mais ne filtre pas (la vitrine n'a pas de filtre) ; le filtre fonctionne en mode catalogue.
+
+**Fichiers** : nouveaux : `src/lib/shop/promotion-pricing.ts`, `src/lib/constants/promotions.ts`, `src/lib/validation/promotion.schema.ts`, `src/lib/promotion-dates.ts`, `src/content/promotions.ts`, `src/server/services/promotions.service.ts`, `src/components/shop/PromoBanner.tsx`, `PromoClock.tsx`, `src/styles/promo.css`, `src/components/admin/PromotionForm.tsx`, `PromotionsList.tsx`, `PromotionDetail.tsx`, routes `api/v1/admin/promotions` (+ `[id]`, `[id]/stop`), pages `admin/promotions` (+ `nouveau`, `[id]`). Modifiés : `schema.prisma`, `catalog.queries.ts`, `quote.service.ts`, `orders.service.ts`, `catalog-cache.ts`, `LandingSections.tsx`, pages d'accueil, fiche, catégorie et catégories, `layout.tsx` (CSS), `AdminNav.tsx`, `admin-api.ts`, `api-client.ts`, `audit.ts`, `admin.css`.
+
+**Tests ajoutés** : `promotion-pricing` (arrondi, bornes début inclus / fin exclue, plancher et plafond, duo sans cumul, portée, variantes), `promotion.schema`, `promotions.service` (dates, chevauchement, arrêt, prolongation, bandeau, statistiques), `promo-banner-render`, et des cas de promotion dans `quote.service`, `catalog.queries` et `orders.service` (adaptés).
+
+**Non exécuté dans mon environnement** (ni `node_modules` ni réseau) : à lancer chez toi, dans cet ordre : `npx prisma validate`, `npx prisma generate`, `npm run typecheck`, `npm test`, `npx next build`. J'ai seulement vérifié la syntaxe des 38 fichiers touchés et exécuté les tests purs du calcul (26) à part.
+
+**Essai à la main (5 minutes)** : créer une promotion −20 % « Nos soins » qui commence maintenant ; vérifier le bandeau, les prix barrés sur la landing et une fiche ; ajouter un soin au panier (prix promo) et passer une commande de test ; l'arrêter ; vérifier que le prix normal revient à la commande suivante (et sur le site au plus tard 5 minutes après) ; vérifier que la commande de test garde son prix promo.
+
+---
+
+# Rapport des modifications : 4 décembre 2026 (Cosmetic Smash : classement avec pseudo et podium)
+
+Base : `boutique-6` + `boutique-6-pots-glb-maj` (dernière version reçue le 3 décembre 2026). **Une migration Prisma à appliquer** (`20261203000000_smash_leaderboard`). Aucune dépendance ajoutée. Livré en archive de fichiers modifiés ou ajoutés : rien à supprimer.
+
+## Ce qui est fait
+- **Classement** : tri **durée tenue (secondes entières) → score → date** (à égalité complète, le premier à l'avoir fait passe devant, `RANK_DATE_ORDER = 'asc'`), un seul passage par joueur (sa meilleure partie), podium des 3 premiers puis liste, place du joueur toujours visible même hors du haut du tableau. Lecture publique mise en cache 30 s.
+- **Pseudo sans compte** : 3 à 16 caractères, lettres latines, chiffres, espace, `_` et `-`, au moins 2 lettres ; unicité insensible à la casse, aux accents et aux chiffres « déguisés » (0/o, 1/i, 3/e…) ; mots interdits et noms réservés (boutique, équipe, AKATech…) refusés sans bloquer les noms ordinaires (Nigeria, Cassandra…). Le pseudo est lié à l'appareil par un cookie HttpOnly (`meera_smash`, 365 jours, seul le hash est stocké). Changer de pseudo, supprimer son pseudo et ses parties, et **« Jouer sans classement »** sont possibles.
+- **Anti-triche côté serveur** : chaque partie est annoncée (`/session`) puis envoyée (`/score`) une seule fois ; le serveur vérifie la durée (≥ 4 s, ≤ 2 h, cohérente avec l'horloge), un budget de pots cohérent avec la durée, et le rapport score / pots coupés / série. Une partie refusée est conservée avec sa raison. Limites de débit par IP et par joueur.
+- **Base de données (PostgreSQL / Neon)** : tables `GamePlayer` et `GameSession` (+ enum `GameSessionStatus`), classement dénormalisé sur le joueur.
+- **Interface** : formulaire de pseudo avant la première partie, fin de partie avec la place, bouton « Classement », panneau podium + liste + profil (changer / supprimer). « Annuler » dans le changement de pseudo ramène au classement.
+- **Administration** : `/admin/classement` pour masquer, rétablir ou supprimer un joueur (journalisé), c'est le filet de sécurité si quelqu'un triche.
+- **Conformité** : pages Confidentialité, Cookies, CGU et Mentions mises à jour (cookie de jeu, pseudo public, conservation) ; purge quotidienne ajoutée à la tâche existante ; `docs/CONFORMITE-LEGALE.md` et `docs/CONSERVATION-DONNEES.md` à jour. Détails dans `docs/JEU-CLASSEMENT.md`.
+
+## Choix à confirmer (🟡 À VALIDER)
+- Tous les **nouveaux textes** (`LANDING.smash.board`, pages légales).
+- **Durées de conservation proposées** : joueurs inactifs 24 mois, historique des parties 180 jours, parties abandonnées 48 h (`SMASH_RETENTION`).
+- **Égalité parfaite** : le plus ancien passe devant (pour l'inverse : `RANK_DATE_ORDER = 'desc'`).
+- **Pseudo lié à l'appareil / navigateur** (pas de compte) : changer de navigateur ou vider les cookies = nouveau pseudo.
+- Les **listes de mots** de `src/lib/smash/pseudo-words.ts` sont à relire et compléter.
+
+## Limite connue (honnêteté)
+Le jeu tourne dans le navigateur : **aucun contrôle serveur ne peut prouver qu'une partie a été jouée à la main**. Un robot parfait ne perdrait jamais (la partie n'a pas de fin naturelle, plafond de 2 h). Les contrôles rendent la triche grossière impossible ; la modération admin traite le reste.
+
+## Tests et vérifications
+- **197 nouveaux tests** (pseudo, plausibilité, classement, cookie, routes API, service, modération, rendu de l'interface, et **8 tests SQL exécutés sur un vrai moteur PostgreSQL (PGlite)** qui rejouent la migration et les requêtes de classement) ; 238 tests verts sur les 12 fichiers touchés (avec les tests légaux et de tâche quotidienne mis à jour).
+- Sur la suite complète, **aucun nouvel échec par rapport à la base** : les échecs restants viennent de l'environnement de test (client Prisma non généré, variables d'environnement, dossier `public/` absent), identiques avant et après.
+- Interface vérifiée dans Chromium, téléphone (390 px) et ordinateur : pseudo refusé, pseudo pris, partie, fin de partie, classement avec podium, changement, suppression. Un défaut trouvé et corrigé (« Annuler » fermait tout le panneau) ; un retour à la ligne au milieu d'un pseudo long sur le podium corrigé en CSS.
+
+## Ce qui n'a PAS été vérifié
+- **`prisma validate` / `prisma generate` n'ont pas pu tourner** (moteurs Prisma non téléchargeables ici). Le SQL de la migration est validé sur PGlite, mais pas par Prisma lui-même. Le typage du service n'est pas vérifié sans client généré (quelques `TS7006` de même nature que ceux déjà présents dans la base).
+- **La migration n'est pas appliquée sur Neon**, rien n'est déployé.
+- Le jeu n'a pas été joué sur un vrai téléphone ni testé avec de vrais joueurs ; l'interface a été testée avec une API simulée.
+
+## À faire de ton côté
+1. Copier les fichiers, puis `npx prisma migrate deploy` et `npx prisma generate` (m'envoyer l'erreur éventuelle), `npm test`.
+2. Essayer sur téléphone : pseudo, partie, place, changer de pseudo, supprimer, puis `/admin/classement`.
+3. Valider les textes, les durées de conservation, le départage par la date et les listes de mots.
+
+---
+
+# Rapport des modifications : 3 décembre 2026 (suite : coupe des pots sans doublon, plateau épinglé pendant la partie)
+
+Base : `boutique-6.zip` + le lot « pots 3D » ci-dessous + le classement du 4 décembre (au-dessus), réunis dans la même archive. Aucune migration Prisma, aucune dépendance ajoutée, aucun `.glb` existant modifié.
+
+## 1. Un pot coupé ne se duplique plus
+**Cause** (reproduite image par image avec le vrai chargeur WebGL du jeu) :
+- Les moitiés des fichiers `*-cut.glb` sont des **coques creuses**, sans face de coupe. Pour « montrer la coupe », chaque moitié pivotait de presque 90° (1,42 rad) : on regardait alors l'intérieur de la coque, qui porte la même étiquette que l'extérieur et occupe toute la largeur du pot. Résultat : deux pots entiers côte à côte, d'où l'impression de duplication.
+- Deuxième défaut, qui masquait le premier : les **pots ronds** produits avec `--round` (Velvet, Fluffy Kinks 120 g, et le pot `jar` s'il vient du même outil) ont leurs faces tournées **vers l'intérieur** (volume signé -0,70 et -0,66 ; tous les autres modèles sont dans le bon sens). Le jeu compensait en retournant les normales, mais ne pouvait plus distinguer l'intérieur de l'extérieur.
+
+**Corrections** (aucun fichier `.glb` retouché : cela marche aussi pour les pots déjà livrés) :
+- `gl3d.ts` : au chargement, `signedVolume` détecte chaque groupe retourné (entier, moitiés, crème, séparément) ; `reverseWinding` et des normales inversées le remettent à l'endroit.
+- `gl3d.ts` (shader) : ce qu'on voit de l'intérieur d'une moitié est désormais la **face de coupe**, une surface plate de crème teintée comme le disque de crème (`capAlbedo`), éclairée selon la normale du plan de coupe. Le bocal piège est exclu : il a ses propres faces de coupe. `render.ts` fournit la crème de la catégorie.
+- `pose.ts` : `CUT.swingYaw` 1,42 → 0,85 rad et `CUT.spread` 0,16 → 0,28. Chaque moitié garde son étiquette visible sur la paroi extérieure, montre sa face de coupe en crème, et le disque de crème se voit entre les deux.
+
+## 2. Plateau épinglé pendant la partie, page libre en dehors
+- `smash.css` : tant que la partie tourne (`data-smash="running"`), le canvas passe en `touch-action: none` : un glissement dessus tranche sans faire bouger la page ni déclencher « tirer pour actualiser ». Accueil, pause et fin restent en `pan-y`. Rien d'autre n'est verrouillé : toucher en dehors du plateau (titre, compteurs, boutons, consigne, marges) fait défiler la page.
+- **Cela remplace la décision de P-63 / D-33** (« le défilement n'est jamais bloqué », option « aucun défilement sous le doigt pendant la partie » écartée). `README.md`, le commentaire de `game.ts` et `docs/cahier_des_charges_boutique_ecommerce_v3_0.md` sont mis à jour ; les versions v2_8 et v2_9 du cahier des charges ne le sont pas. Conséquence : pendant une partie, on ne fait plus défiler la page en glissant sur le plateau (toucher à côté, ou mettre en pause).
+
+## Tests
+- Ajoutés : `smash-3d` (+5 : sens des faces, retournement, face de coupe, angle de coupe) et `smash-touch` (4 : pan-y hors partie, `none` sur le plateau seul pendant la partie, rien d'autre verrouillé, aucun `preventDefault` sur les gestes). Ces derniers échouent bien si l'on retire la règle ou si l'on verrouille toute la carte.
+- **Exécutés ici** : 159 tests du jeu (`tests/unit/smash-*`) passent, `tsc` ne signale aucune erreur dans `src/lib/smash` ni dans ces tests.
+- **Vérifiés dans Chromium** : coupe rendue image par image avec le vrai `gl3d.ts` (Velvet, Fluffy Kinks 120 g, SLIK, pompe) ; gestes tactiles émulés sur une page reproduisant la règle CSS : accueil → la page défile de 323 px, partie en cours sur le plateau → 0 px, pause → elle défile, partie en cours en dehors du plateau → elle défile de 323 px.
+
+## Ce qui n'a PAS été vérifié
+- `jar`, `dropper` et `bottle` (`.glb`) ne sont pas dans l'archive : je n'ai pas vu leur coupe. Le correctif traite les deux cas (à l'endroit ou retourné), mais le test « entier et moitiés dans le même sens » tourne sur tes vrais fichiers : s'il échoue pour l'un d'eux, c'est que ce modèle est incohérent.
+- Le blocage du défilement n'a pas été essayé sur un vrai téléphone ni sur le site complet (Safari iOS compris), seulement sur une page de test avec la même règle CSS.
+
+## À faire de ton côté
+1. Copier les fichiers, `npm test`.
+2. Sur téléphone : lancer une partie, glisser sur le plateau (la page ne bouge pas), toucher à côté (elle défile), couper les neuf pots (jar, dropper, bottle surtout) et regarder les moitiés.
+3. Si l'angle ou l'écartement des moitiés ne te plaît pas, ce sont `CUT.swingYaw` et `CUT.spread` dans `pose.ts`.
+
+---
+
 # Rapport des modifications : 3 décembre 2026 (pots 3D du mini-jeu : Velvet, Fluffy Kinks 120 g, SLIK)
 
 Base : `boutique-6.zip` (dernière version du projet reçue le 3 décembre 2026, qui contient déjà le lot boutique-21 et la mise à jour du 2 décembre). Aucune migration Prisma, aucune dépendance ajoutée. Livré en archive de fichiers modifiés : rien à supprimer.

@@ -40,6 +40,17 @@ describe('buildOrderPayload', () => {
     for (const forbidden of ['unitPrice', 'price', 'total', 'subtotal', 'ne doit pas partir']) expect(serialized).not.toContain(forbidden);
   });
 
+  it('la case « recevoir les offres » : jamais cochée d’avance, transmise seulement avec une adresse e-mail', () => {
+    expect(emptyCheckoutValues().newsletterOptIn).toBe(false);
+    const byEmail = { ...values, contactChannel: 'EMAIL' as const, email: 'awa@example.com', phone: '' };
+    expect(buildOrderPayload({ ...byEmail, newsletterOptIn: true }, items, createIdempotencyKey()).newsletterOptIn).toBe(true);
+    expect(buildOrderPayload({ ...byEmail, email: '', newsletterOptIn: true }, items, createIdempotencyKey()).newsletterOptIn).toBe(false);
+    expect(buildOrderPayload({ ...byEmail, newsletterOptIn: false }, items, createIdempotencyKey()).newsletterOptIn).toBe(false);
+    // cochée puis canal changé en WhatsApp : le consentement n'est pas transmis
+    expect(buildOrderPayload({ ...values, email: 'awa@example.com', newsletterOptIn: true }, items, createIdempotencyKey()).newsletterOptIn).toBe(false);
+    expect(orderInputSchema.safeParse(buildOrderPayload({ ...byEmail, newsletterOptIn: true }, items, createIdempotencyKey())).success).toBe(true);
+  });
+
   it('produit une charge utile que le schéma accepte', () => {
     expect(orderInputSchema.safeParse(buildOrderPayload(values, items, createIdempotencyKey())).success).toBe(true);
   });

@@ -1,4 +1,5 @@
 import { ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, ORDER_THANKS, orderNoticeAbidjan } from '@/content/livraison';
+import { NEWSLETTER_TEXT } from '@/content/newsletter';
 import { DELIVERY_STATUS_LABELS, type DeliveryStatusValue } from '@/lib/constants/order-status';
 import { LEVEL_ADVICE, LEVEL_LABELS, type UsageLevel } from '@/lib/monitoring/levels';
 import { formatFcfa } from '@/lib/money';
@@ -134,6 +135,8 @@ interface LayoutInput {
   /** Lignes <tr> du corps (briques ci-dessus). */
   body: string;
   storeName: string;
+  /** Pied de page personnalisé (newsletter : motif de l'envoi + désinscription). Par défaut : « Email envoyé automatiquement par… ». */
+  footerHtml?: string;
 }
 
 function layout(input: LayoutInput): string {
@@ -148,7 +151,7 @@ function layout(input: LayoutInput): string {
     `<tr><td style="padding:20px 24px 4px;font-family:${FONT};font-size:15px;font-weight:800;letter-spacing:.14em;color:${BROWN}">${escapeHtml(input.storeName)}</td></tr>` +
     `<tr><td style="padding:14px 24px 16px;font-family:${FONT}"><h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;font-weight:800;color:${INK}">${escapeHtml(input.heading)}</h1>${input.badgeHtml ?? ''}</td></tr>` +
     `${input.body}` +
-    `<tr><td style="padding:10px 24px 22px;font-family:${FONT};font-size:12px;line-height:1.5;color:${MUTED};text-align:center">Email envoyé automatiquement par ${escapeHtml(input.storeName)}.</td></tr>` +
+    `<tr><td style="padding:10px 24px 22px;font-family:${FONT};font-size:12px;line-height:1.5;color:${MUTED};text-align:center">${input.footerHtml ?? `Email envoyé automatiquement par ${escapeHtml(input.storeName)}.`}</td></tr>` +
     `</table></td></tr></table></body></html>`
   );
 }
@@ -237,6 +240,8 @@ export interface CustomerEmailInput {
   reference: string;
   receipt: ReceiptData;
   storeName: string;
+  /** Lien de confirmation d'inscription aux offres (case cochée à la commande, adresse encore « en attente ») ; absent : aucun bloc. */
+  newsletterConfirmUrl?: string | null;
 }
 
 export function buildCustomerReceivedEmail(input: CustomerEmailInput): EmailContent {
@@ -252,6 +257,9 @@ export function buildCustomerReceivedEmail(input: CustomerEmailInput): EmailCont
     card('Livraison', `${paragraph(`<strong>${escapeHtml(placeOf(receipt))}</strong>`)}${paragraph(muted(escapeHtml(`${delayOf(receipt)} ${DELAY_DISCLAIMER}`)))}`),
     callout(`<strong>Paiement</strong><br>${escapeHtml(notice)}`),
     card('Et ensuite ?', `${paragraph('Après réception de la commande, l’équipe vous écrit par e-mail, à cette adresse, afin de :')}${stepList(steps)}`),
+    ...(input.newsletterConfirmUrl
+      ? [card(NEWSLETTER_TEXT.orderReceipt.title, `${paragraph(escapeHtml(NEWSLETTER_TEXT.orderReceipt.body))}${button(NEWSLETTER_TEXT.orderReceipt.button, input.newsletterConfirmUrl)}`)]
+      : []),
     ...(contact.length > 0 ? [intro(muted(`Une question ? ${escapeHtml(contact.join(' · '))}`))] : []),
   ].join('');
 
@@ -269,6 +277,7 @@ export function buildCustomerReceivedEmail(input: CustomerEmailInput): EmailCont
     notice,
     `${delayOf(receipt)} ${DELAY_DISCLAIMER}`,
     `Après réception de la commande, l’équipe vous écrit par e-mail, à cette adresse, afin de : ${steps.join(' ; ')}.`,
+    ...(input.newsletterConfirmUrl ? ['', `${NEWSLETTER_TEXT.orderReceipt.body} ${input.newsletterConfirmUrl}`] : []),
     ...(contact.length > 0 ? ['', `Une question ? ${contact.join(' · ')}`] : []),
   ].join('\n');
 
@@ -487,6 +496,84 @@ export function buildMonitorAlertEmail(input: MonitorAlertEmailInput): EmailCont
   return {
     subject: toSubject(subject),
     html: layout({ title: `${levelLabel} : ${input.serviceLabel}`, preheader: `${input.metricLabel} : ${consumption}`, heading: `${levelLabel} : ${input.serviceLabel}`, body, storeName: input.storeName }),
+    text,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Newsletter : confirmation d'inscription (double opt-in) et annonce de promotion. Mêmes garanties que les autres e-mails :
+// aucune image distante, aucun script, version texte, tout contenu variable ÉCHAPPÉ.
+// ---------------------------------------------------------------------------
+
+export interface NewsletterConfirmEmailInput {
+  storeName: string;
+  confirmUrl: string;
+}
+
+export function buildNewsletterConfirmEmail(input: NewsletterConfirmEmailInput): EmailContent {
+  const t = NEWSLETTER_TEXT.confirmEmail;
+  const body = [
+    intro(escapeHtml(t.greeting)),
+    intro(escapeHtml(t.body(input.storeName))),
+    `<tr><td style="padding:0 24px 14px">${button(t.button, input.confirmUrl)}</td></tr>`,
+    intro(muted(escapeHtml(t.ignore))),
+  ].join('');
+  const text = [t.greeting, '', t.body(input.storeName), '', `${t.button} : ${input.confirmUrl}`, '', t.ignore].join('\n');
+  return {
+    subject: toSubject(t.subject(input.storeName)),
+    html: layout({
+      title: t.heading,
+      preheader: t.preheader,
+      heading: t.heading,
+      body,
+      storeName: input.storeName,
+      footerHtml: escapeHtml(t.footer(input.storeName)),
+    }),
+    text,
+  };
+}
+
+export interface PromoAnnouncementEmailInput {
+  storeName: string;
+  percent: number;
+  /** « Nos soins », « Nos soins et Nos duos » ou « tout le site ». */
+  scopeLabel: string;
+  endsAt: Date;
+  /** Adresse de la boutique avec le filtre « offres ». */
+  shopUrl: string;
+  /** Lien de désinscription propre à l'abonnée (même jeton que l'en-tête List-Unsubscribe). */
+  unsubscribeUrl: string;
+}
+
+export function buildPromoAnnouncementEmail(input: PromoAnnouncementEmailInput): EmailContent {
+  const t = NEWSLETTER_TEXT.announceEmail;
+  const body = [
+    callout(`<strong>${escapeHtml(t.until(input.endsAt))}</strong><br>${escapeHtml(t.scope(input.scopeLabel))}`),
+    `<tr><td style="padding:4px 24px 14px">${button(t.button, input.shopUrl)}</td></tr>`,
+  ].join('');
+  const footerHtml = `${escapeHtml(t.footer(input.storeName))}<br><a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">${escapeHtml(t.unsubscribe)}</a>`;
+  const text = [
+    t.heading(input.percent, input.scopeLabel),
+    '',
+    t.until(input.endsAt),
+    t.scope(input.scopeLabel),
+    '',
+    `${t.button} : ${input.shopUrl}`,
+    '',
+    '--',
+    t.footer(input.storeName),
+    `${t.unsubscribe} : ${input.unsubscribeUrl}`,
+  ].join('\n');
+  return {
+    subject: toSubject(t.subject(input.percent, input.scopeLabel, input.endsAt)),
+    html: layout({
+      title: t.heading(input.percent, input.scopeLabel),
+      preheader: t.preheader(input.endsAt),
+      heading: t.heading(input.percent, input.scopeLabel),
+      body,
+      storeName: input.storeName,
+      footerHtml,
+    }),
     text,
   };
 }

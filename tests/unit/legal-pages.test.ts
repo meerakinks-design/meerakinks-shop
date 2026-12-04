@@ -127,7 +127,8 @@ describe('CGV, CGU et mentions légales', () => {
   it('les CGU décrivent le jeu sans rien promettre de ce que le code ne fait pas', () => {
     const text = flatten(cgu);
     expect(text).toContain('Cosmetic Smash');
-    expect(text).toContain('scores ne sont pas enregistrés');
+    expect(text).toContain('classement du jeu');
+    expect(text).not.toContain('scores ne sont pas enregistrés'); // faux depuis le classement : un pseudo enregistre la meilleure partie
     expect(text).not.toMatch(/exclu(t|ons) toute responsabilité|aucune responsabilité/i);
   });
 

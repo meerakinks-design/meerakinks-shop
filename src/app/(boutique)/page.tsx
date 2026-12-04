@@ -15,9 +15,11 @@ import { hasPromotion } from '@/lib/shop/product-display';
 import { buildShopLayout } from '@/lib/shop/sections';
 import { absoluteUrl, websiteJsonLd } from '@/lib/shop/seo';
 import { getHeroMedia, getPublicDelivery, getPublicSettings, getPublishedTestimonials, getShopData, getShowcaseRows } from '@/server/services/catalog.queries';
+import { getBannerPromotion } from '@/server/services/promotions.service';
 
-// Page statique régénérée toutes les heures, et immédiatement après chaque modification du back-office.
-export const revalidate = 3600;
+// Page statique régénérée toutes les 5 minutes (la fin d'une promotion se voit sans attendre la tâche planifiée), et immédiatement après
+// chaque modification du back-office. La valeur doit être écrite en toutes lettres : Next ne lit pas une constante importée ici.
+export const revalidate = 300;
 
 export const metadata: Metadata = { title: { absolute: SEO.home.title }, description: SEO.home.description, alternates: { canonical: '/' } };
 
@@ -25,12 +27,13 @@ export default async function HomePage() {
   const settings = await getPublicSettings();
   // Vitrine photo (étape 1) : la section Boutique vient de src/content/vitrine.ts ; le catalogue de la base n'est pas lu.
   const noShopData: Awaited<ReturnType<typeof getShopData>> = { categories: [], products: [] };
-  const [{ categories, products }, showcaseRows, delivery, testimonials, heroMedia] = await Promise.all([
+  const [{ categories, products }, showcaseRows, delivery, testimonials, heroMedia, promo] = await Promise.all([
     SHOWCASE_ENABLED ? noShopData : getShopData(),
     SHOWCASE_ENABLED ? getShowcaseRows() : [],
     getPublicDelivery(),
     getPublishedTestimonials(),
     getHeroMedia(),
+    getBannerPromotion(),
   ]);
   const layout = buildShopLayout(categories, products);
   const siteUrl = absoluteUrl('/');
@@ -46,7 +49,7 @@ export default async function HomePage() {
           (l'ancienne page /boutique, déplacée ici : vitrine photo tant que SHOWCASE_ENABLED, sinon catalogue avec recherche, catégories,
           offres, tri) → collections par besoin → produits par catégorie → témoignages (slide automatique) → FAQ (la brume prend le relais) → contact (titre fixe à gauche,
           formulaire à droite) → CTA (la brume glisse sous sa carte). Pas d'avis chiffrés ni de notes : seulement les captures déposées par la vendeuse. */}
-      <Hero showCollections={layout.mode === 'categories'} iconSrc={cld('/brand/favicon-icon.png')} media={heroMedia} />
+      <Hero showCollections={layout.mode === 'categories'} iconSrc={cld('/brand/favicon-icon.png')} media={heroMedia} promo={promo} />
       <Marquee />
       <Why storeName={settings.storeName} />
 

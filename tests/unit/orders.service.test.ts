@@ -10,6 +10,7 @@ const { tx, prismaMock } = vi.hoisted(() => {
   const tx = {
     storeSettings: { findUnique: vi.fn() },
     product: { findMany: vi.fn(), updateMany: vi.fn() },
+    promotion: { findMany: vi.fn() },
     deliveryZone: { findFirst: vi.fn(), count: vi.fn() },
     customer: { upsert: vi.fn() },
     order: { create: vi.fn() },
@@ -84,6 +85,7 @@ beforeEach(() => {
   tx.storeSettings.findUnique.mockResolvedValue(SETTINGS);
   tx.product.findMany.mockResolvedValue([PRODUCTS.a, PRODUCTS.b]);
   tx.product.updateMany.mockResolvedValue({ count: 1 });
+  tx.promotion.findMany.mockResolvedValue([]); // aucune promotion en cours, sauf test contraire
   tx.deliveryZone.count.mockResolvedValue(0);
   tx.deliveryZone.findFirst.mockResolvedValue(null);
   tx.customer.upsert.mockResolvedValue({ id: 'cust_1' });
@@ -136,8 +138,8 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
     expect(data.total).toBe(25000);
     expect(data.upfrontAmount).toBe(2000);
     expect(data.items.create).toEqual([
-      { productId: 'prod_a', productNameSnapshot: 'Sérum éclat', unitPriceSnapshot: 10000, quantity: 2, lineTotal: 20000 },
-      { productId: 'prod_b', productNameSnapshot: 'Savon noir', unitPriceSnapshot: 4000, quantity: 1, lineTotal: 4000 },
+      { productId: 'prod_a', productNameSnapshot: 'Sérum éclat', unitPriceSnapshot: 10000, regularUnitPriceSnapshot: 10000, quantity: 2, lineTotal: 20000 },
+      { productId: 'prod_b', productNameSnapshot: 'Savon noir', unitPriceSnapshot: 4000, regularUnitPriceSnapshot: 5000, quantity: 1, lineTotal: 4000 },
     ]);
 
     expect(order.reference).toBe(data.reference);
@@ -514,5 +516,67 @@ describe('stock : duos et gamme complète', () => {
     shelf([mousse(null), elixir(null)]);
     await createOrder(input({ items: [{ productId: 'prod_duo', quantity: 2 }] }));
     expect(tx.product.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('createOrder — promotions (le prix payé est décidé par le serveur, à l’instant de la commande)', () => {
+  const promo = (overrides: Record<string, unknown> = {}) => ({
+    id: 'promo1', percent: 20, scope: 'ALL',
+    startsAt: new Date('2020-01-01T00:00:00Z'), endsAt: new Date('2100-01-01T00:00:00Z'), stoppedAt: null, categories: [],
+    ...overrides,
+  });
+
+  it('facture le prix promotionnel, garde le prix normal et la promotion appliquée dans la ligne', async () => {
+    tx.promotion.findMany.mockResolvedValue([promo()]);
+    await createOrder(input({ items: [{ productId: 'prod_a', quantity: 2 }] }));
+    const { data } = createdArgs();
+    expect(data.subtotal).toBe(16000); // 2 × 8 000 (10 000 − 20 %)
+    expect(data.items.create).toEqual([
+      { productId: 'prod_a', productNameSnapshot: 'Sérum éclat', unitPriceSnapshot: 8000, regularUnitPriceSnapshot: 10000, promotionId: 'promo1', quantity: 2, lineTotal: 16000 },
+    ]);
+    // la promotion est lue DANS la transaction, avec la même horloge que la commande
+    expect(tx.promotion.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('prix envoyé par le navigateur ignoré, même pendant une promotion', async () => {
+    tx.promotion.findMany.mockResolvedValue([promo()]);
+    await createOrder(input({ items: [{ productId: 'prod_a', quantity: 1, price: 1, unitPrice: 1 }], total: 1 }));
+    expect(createdArgs().data.subtotal).toBe(8000);
+  });
+
+  it('promotion terminée, arrêtée ou pas encore commencée : prix normal, aucune promotion enregistrée', async () => {
+    for (const expired of [
+      promo({ endsAt: new Date('2020-06-01T00:00:00Z') }),
+      promo({ stoppedAt: new Date('2020-02-01T00:00:00Z') }),
+      promo({ startsAt: new Date('2099-01-01T00:00:00Z') }),
+    ]) {
+      tx.order.create.mockClear();
+      tx.promotion.findMany.mockResolvedValue([expired]);
+      await createOrder(input({ items: [{ productId: 'prod_a', quantity: 1 }], idempotencyKey: crypto.randomUUID() }));
+      const line = createdArgs().data.items.create[0];
+      expect(line.unitPriceSnapshot).toBe(10000);
+      expect(line).not.toHaveProperty('promotionId');
+    }
+  });
+
+  it('une promotion par catégories ne touche que les produits de ces catégories', async () => {
+    tx.product.findMany.mockResolvedValue([{ ...PRODUCTS.a, categoryId: 'soins' }, { ...PRODUCTS.b, categoryId: 'duos', salePrice: null }]);
+    tx.promotion.findMany.mockResolvedValue([promo({ scope: 'CATEGORIES', categories: [{ categoryId: 'soins' }] })]);
+    await createOrder(input({ items: [{ productId: 'prod_a', quantity: 1 }, { productId: 'prod_b', quantity: 1 }] }));
+    expect(createdArgs().data.items.create.map((line: { unitPriceSnapshot: number }) => line.unitPriceSnapshot)).toEqual([8000, 5000]);
+  });
+
+  it('une offre permanente reste au prix le plus bas : pas de cumul avec la promotion', async () => {
+    // Savon noir : 5 000 normal, 4 000 permanent. −20 % donne 4 000 (pas plus bas) : prix inchangé, aucune promotion attribuée.
+    tx.promotion.findMany.mockResolvedValue([promo()]);
+    await createOrder(input({ items: [{ productId: 'prod_b', quantity: 1 }] }));
+    const line = createdArgs().data.items.create[0];
+    expect(line).toMatchObject({ unitPriceSnapshot: 4000, regularUnitPriceSnapshot: 5000 });
+    expect(line).not.toHaveProperty('promotionId');
+    // −30 % donne 3 500, plus bas que 4 000 : la promotion fixe le prix.
+    tx.order.create.mockClear();
+    tx.promotion.findMany.mockResolvedValue([promo({ percent: 30 })]);
+    await createOrder(input({ items: [{ productId: 'prod_b', quantity: 1 }], idempotencyKey: crypto.randomUUID() }));
+    expect(createdArgs().data.items.create[0]).toMatchObject({ unitPriceSnapshot: 3500, promotionId: 'promo1' });
   });
 });

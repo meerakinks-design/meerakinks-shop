@@ -19,7 +19,7 @@ import type { Collector, CollectorDb, CollectorEnv, ReportState, ServiceReport }
 //  - getMonitoringOverview : ce que l'écran /admin/infrastructure affiche (lit la base, jamais un fournisseur).
 // Tout accepte un client de base et un `now` : les tests n'ont besoin ni de réseau ni de base.
 
-export type MonitoringClient = Pick<PrismaClient, 'serviceUsageSnapshot' | 'serviceAlert' | 'emailNotification' | 'storeSettings' | 'adminAuditLog' | '$transaction' | '$queryRaw'>;
+export type MonitoringClient = Pick<PrismaClient, 'serviceUsageSnapshot' | 'serviceAlert' | 'emailNotification' | 'newsletterDelivery' | 'storeSettings' | 'adminAuditLog' | '$transaction' | '$queryRaw'>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -32,7 +32,7 @@ const isUniqueViolation = (error: unknown): boolean => typeof error === 'object'
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Ce que les collecteurs lisent dans notre base, branché sur Prisma. */
-export function createCollectorDb(db: Pick<MonitoringClient, '$queryRaw' | 'emailNotification'>): CollectorDb {
+export function createCollectorDb(db: Pick<MonitoringClient, '$queryRaw' | 'emailNotification' | 'newsletterDelivery'>): CollectorDb {
   return {
     async databaseSizeBytes() {
       const rows = await db.$queryRaw<{ size: bigint | number | string }[]>`SELECT pg_database_size(current_database())::bigint AS size`;
@@ -40,8 +40,12 @@ export function createCollectorDb(db: Pick<MonitoringClient, '$queryRaw' | 'emai
       if (!Number.isFinite(size)) throw new Error('taille illisible');
       return size;
     },
-    countSentEmails: (since) => db.emailNotification.count({ where: { status: 'SENT', sentAt: { gte: since } } }),
-    countFailedEmails: (since) => db.emailNotification.count({ where: { status: 'FAILED', createdAt: { gte: since } } }),
+    // Le quota de Resend est UN SEUL compteur : e-mails de commande (boîte d'envoi) ET envois de la newsletter (lot 2).
+    countSentEmails: async (since) =>
+      (await db.emailNotification.count({ where: { status: 'SENT', sentAt: { gte: since } } })) + (await db.newsletterDelivery.count({ where: { status: 'SENT', sentAt: { gte: since } } })),
+    // Un envoi de newsletter abandonné n'a pas de date de création : sa dernière tentative (nextAttemptAt, posée à l'abandon) en tient lieu.
+    countFailedEmails: async (since) =>
+      (await db.emailNotification.count({ where: { status: 'FAILED', createdAt: { gte: since } } })) + (await db.newsletterDelivery.count({ where: { status: 'FAILED', nextAttemptAt: { gte: since } } })),
   };
 }
 

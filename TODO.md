@@ -77,7 +77,9 @@ _État au 25 novembre 2026 (boutique-4 relue dans le code + mise à jour du 25 n
 - [x] (présent dans le code, à essayer sur appareil) Afficher une traînée de coupe; tout pot croisé est séparé en deux moitiés avec tranche crème, chute et éclaboussure.
 - [ ] **À valider** (1er déc. 2026) : les textes de séries et décors (`LANDING.smash` : `streakRules`, « Série », « COMBO ! », noms des modes), les seuils 5 / 8 / +4 (`STREAK`) et les niveaux 6 / 10 / 15 (`ENVIRONMENTS`).
 - [ ] **À essayer sur téléphone** : lisibilité du pot piège sur les trois décors, fluidité de l'explosion et du COMBO sur un Android d'entrée de gamme (la qualité baisse seule sous ~38 images/s), poids du premier « Jouer » (+730 Ko de modèles).
-- [ ] Classement (podium + pseudo) : pas commencé. Voir `evolution_cosmetic_smash_meera_kinks.md` ; ordre conseillé : durée tenue, puis score, puis date ; session et jeton côté serveur ; mettre à jour cookies et confidentialité.
+- [x] Classement (podium + pseudo), 3 déc. 2026 : durée tenue, puis score, puis date ; pseudo lié à l'appareil (cookie HttpOnly, hash côté serveur) ; contrôle de plausibilité ; modération `/admin/classement` ; textes légaux et purge quotidienne à jour. Voir `docs/JEU-CLASSEMENT.md`.
+- [ ] **À faire** (classement) : appliquer la migration `20261203000000_smash_leaderboard` (`prisma migrate deploy` puis `prisma generate`), essayer sur appareil (pseudo, partie, place, changement, suppression), puis `/admin/classement`.
+- [ ] **À valider** (classement) : les textes `LANDING.smash.board`, les ajouts des pages Confidentialité / Cookies / CGU / Mentions, les durées de conservation `SMASH_RETENTION` (24 mois, 180 jours, 48 h), le départage « le plus ancien devant » (`RANK_DATE_ORDER`), l'option « Jouer sans classement » et les listes de mots de `src/lib/smash/pseudo-words.ts`.
 - [x] (présent dans le code, à essayer sur appareil) Ajouter son de coupe et assets GLB de pots génériques documentés dans `public/assets/smash/`.
 - [x] (présent dans le code, à essayer sur appareil) Afficher effets, score 10/20/30 et état de fin/rejouer.
 

@@ -10,7 +10,7 @@ const NETWORK_FAILURE = {
   },
 } as const;
 
-type JsonMethod = 'POST' | 'PUT' | 'DELETE';
+type JsonMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface RequestOptions {
   /** Abandonne la requête au bout de ce délai : sur une mauvaise 4G, mieux vaut proposer « Réessayer » qu'attendre sans fin. */
@@ -38,7 +38,9 @@ async function requestJson<TData>(method: JsonMethod, url: string, body?: unknow
 
 export const postJson = <TData>(url: string, body: unknown = {}, options?: RequestOptions) => requestJson<TData>('POST', url, body, options);
 export const putJson = <TData>(url: string, body: unknown) => requestJson<TData>('PUT', url, body);
-export const deleteJson = <TData>(url: string) => requestJson<TData>('DELETE', url);
+export const patchJson = <TData>(url: string, body: unknown, options?: RequestOptions) => requestJson<TData>('PATCH', url, body, options);
+export const getJson = <TData>(url: string, options?: RequestOptions) => requestJson<TData>('GET', url, undefined, options);
+export const deleteJson = <TData>(url: string, options?: RequestOptions) => requestJson<TData>('DELETE', url, undefined, options);
 export { NETWORK_FAILURE };
 
 

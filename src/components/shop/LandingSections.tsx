@@ -2,29 +2,30 @@ import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { INSTAGRAM_POSTS, MAX_INSTAGRAM_POSTS, MIN_INSTAGRAM_POSTS } from '@/content/instagram';
 import { faqItems } from '@/content/faq';
-import { TestimonialsPin } from '@/components/shop/TestimonialsPin';
 import { TestimonialsSlider, type TestimonialSlide } from '@/components/shop/TestimonialsSlider';
 import type { DelaySummary, DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { LANDING } from '@/content/landing';
 import { REVIEWS } from '@/content/avis';
 import { CLIENT_FEEDBACK, type ClientFeedback } from '@/content/retours';
 import { ClientFeedbackWall } from './ClientFeedback';
-import { sortFeedback } from '@/lib/shop/feedback';
-import { buildWallItems } from '@/lib/shop/testimonial-wall';
 import { categoryPath, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { fill } from '@/lib/shop/template';
 import { hasContactChannels, hasContactSection } from '@/lib/shop/contact';
 import { whatsappLink } from '@/lib/shop/whatsapp';
 import { cloudinaryResponsive, cloudinaryTransform, cloudinaryVideoPoster, cloudinaryVideoSrc } from '@/lib/cloudinary-url';
 import { DEFAULT_HERO_POSTER, type HeroMediaKindValue } from '@/lib/shop/hero-media';
+import { embeddedVideo } from '@/lib/video-link';
+import { HeroEmbed } from './HeroEmbed';
 import { HeroVideo } from './HeroVideo';
 import type { CategorySection, ShopProduct } from '@/lib/shop/sections';
 import type { FocusProduct, PublicSettings } from '@/server/services/catalog.queries';
+import type { BannerPromotion } from '@/server/services/promotions.service';
 import { JsonLd } from './JsonLd';
 import { ContactForm } from './ContactForm';
 import { ProductCard } from './ProductCard';
 import { ProductImage } from './ProductImage';
 import { ProductPurchase } from './ProductPurchase';
+import { PromoBanner } from './PromoBanner';
 import Spaghetti from './Spaghetti';
 import { TrustStats } from './TrustStats';
 import { effectivePrice } from '@/lib/shop/product-display';
@@ -43,10 +44,13 @@ export interface HeroMediaView {
   alt: string;
 }
 
-export function Hero({ showCollections, iconSrc, media = null }: { showCollections: boolean; products?: readonly ShopProduct[]; iconSrc: string; media?: HeroMediaView | null }) {
+export function Hero({ showCollections, iconSrc, media = null, promo = null }: { showCollections: boolean; products?: readonly ShopProduct[]; iconSrc: string; media?: HeroMediaView | null; promo?: BannerPromotion | null }) {
   const hero = LANDING.hero;
+  const heroLink = media?.kind === 'VIDEO' ? embeddedVideo(media.url, 'hero') : null;
   return (
     <section className="hero" aria-labelledby="hero-title">
+      {/* Promotion en cours : bandeau tout en haut du héros (rendu côté serveur, dans le HTML initial). */}
+      {promo && <PromoBanner promo={promo} />}
       <div className="container hero-inner">
         <h1 id="hero-title" className="hero-title" aria-label={hero.title}>
           <Spaghetti as="span" mode="chars" trigger="mount" className="hero-title-main">{hero.titleMain}</Spaghetti>{' '}
@@ -67,8 +71,14 @@ export function Hero({ showCollections, iconSrc, media = null }: { showCollectio
 
         <div className="hero-stage">
           <div className="hero-poster">
-            {media?.kind === 'VIDEO' ? (
-              <HeroVideo src={cloudinaryVideoSrc(media.url, 1080)} poster={cloudinaryVideoPoster(media.url, 1080)} alt={media.alt} />
+            {media?.kind === 'VIDEO' && heroLink ? (
+              <HeroEmbed link={heroLink} poster={DEFAULT_HERO_POSTER.src} alt={media.alt} />
+            ) : media?.kind === 'VIDEO' ? (
+              <HeroVideo
+                src={cloudinaryVideoSrc(media.url, 1080)}
+                poster={media.url.includes('/video/upload/') ? cloudinaryVideoPoster(media.url, 1080) : DEFAULT_HERO_POSTER.src}
+                alt={media.alt}
+              />
             ) : media ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img className="hero-poster-img" {...cloudinaryResponsive(media.url, [640, 1080])} sizes="(min-width: 900px) 40vw, 90vw" alt={media.alt} />
@@ -324,8 +334,9 @@ export function Instagram({ settings }: { settings: PublicSettings }) {
 
 /**
  * Retours de clientes, juste avant la FAQ : leurs messages écrits, puis leurs captures d'écran.
- * Ordinateur : un écran entier épinglé pendant que les messages, puis les captures, montent au rythme du défilement (TestimonialsPin).
- * Téléphone (ou animations réduites) : la version à plat, inchangée : cartes balayées au doigt et slide des captures, qui avancent seuls toutes les 4 s.
+ * Même mise en page sur ordinateur et sur téléphone, sans épinglage : le titre et le texte prennent leur place normale en haut de la
+ * section et les retours suivent tout de suite en dessous, visibles au fil du défilement. Ordinateur : les cartes en trois colonnes ;
+ * téléphone : cartes balayées au doigt, qui avancent seules toutes les 4 s (VoicesRegion) ; les captures sont dans un slide (TestimonialsSlider).
  * Rien n'est affiché sans retour écrit ni capture publiée (onglet Témoignages du back-office).
  */
 export function Testimonials({ items, feedback = CLIENT_FEEDBACK }: { items: readonly TestimonialSlide[]; feedback?: readonly ClientFeedback[] }) {
@@ -333,23 +344,19 @@ export function Testimonials({ items, feedback = CLIENT_FEEDBACK }: { items: rea
   const hasFeedback = feedback.length > 0;
   if (!hasCaptures && !hasFeedback) return null;
   const copy = LANDING.testimonials;
-  const head = (
-    <div className="container">
-      <Spaghetti as="h2" id="temoignages-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
-      <p className="lead">{hasFeedback ? copy.textWritten : copy.text}</p>
-    </div>
-  );
   return (
     <section id="temoignages" className="section testimonials" aria-labelledby="temoignages-title">
-      <TestimonialsPin head={head} items={buildWallItems(sortFeedback(feedback), items)} region={copy.feedbackRegion} slide={copy.slide}>
-        {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} />}
-        {hasCaptures && (
-          <>
-            {hasFeedback && <h3 className="testi-subtitle">{copy.capturesTitle}</h3>}
-            <TestimonialsSlider items={items} labels={{ region: copy.region, previous: copy.previous, next: copy.next, pause: copy.pause, play: copy.play, slide: copy.slide }} />
-          </>
-        )}
-      </TestimonialsPin>
+      <div className="container">
+        <Spaghetti as="h2" id="temoignages-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
+        <p className="lead">{hasFeedback ? copy.textWritten : copy.text}</p>
+      </div>
+      {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} />}
+      {hasCaptures && (
+        <>
+          {hasFeedback && <h3 className="testi-subtitle">{copy.capturesTitle}</h3>}
+          <TestimonialsSlider items={items} labels={{ region: copy.region, previous: copy.previous, next: copy.next, pause: copy.pause, play: copy.play, slide: copy.slide }} />
+        </>
+      )}
     </section>
   );
 }

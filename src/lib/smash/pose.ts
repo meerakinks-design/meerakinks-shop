@@ -42,12 +42,16 @@ export function potPose(pot: PotLike): PotPose {
 export const CUT = {
   /** Durée totale de l'animation (moitiés, disque de crème). */
   totalMs: 780,
-  /** Les moitiés pivotent jusqu'à présenter leur face de coupe à l'observateur. */
+  /** Les moitiés pivotent pour ouvrir leur face de coupe vers l'observateur. */
   swingMs: 430,
-  /** Angle final de chaque moitié (radians) : un peu en deçà de 90°, la face de coupe est alors presque de face. */
-  swingYaw: 1.42,
-  /** Écartement final de chaque moitié, en hauteurs de pot. */
-  spread: 0.16,
+  /**
+   * Angle final de chaque moitié (radians). À 1,42 (presque 90°) la face de coupe était de face : chaque moitié montrait alors toute la
+   * largeur du pot, et l'on voyait deux pots entiers côte à côte. À ~50° on voit encore l'étiquette sur la paroi extérieure, plus la face
+   * de coupe en crème : deux moitiés, pas deux copies.
+   */
+  swingYaw: 0.85,
+  /** Écartement final de chaque moitié, en hauteurs de pot (assez pour laisser voir le disque de crème entre elles). */
+  spread: 0.28,
   /** Le disque de crème apparaît (0 → 1), reste, puis disparaît. */
   coreInMs: 130,
   coreHoldMs: 330,

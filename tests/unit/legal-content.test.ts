@@ -4,6 +4,7 @@ import { PRIVACY_TEXTS_VALIDATED } from '@/content/legal-status';
 import { privacyIntro, privacySections } from '@/content/privacy';
 import { CONSENT_COOKIE_DAYS, CONSENT_COOKIE_NAME } from '@/lib/consent';
 import { ANALYTICS_DETAIL_RETENTION_DAYS, CUSTOMER_RETENTION_MONTHS } from '@/lib/constants/retention';
+import { SMASH_COOKIE, SMASH_PSEUDO, SMASH_RETENTION, SMASH_STORAGE_KEY } from '@/lib/constants/smash-board';
 import { CART_STORAGE_KEY } from '@/lib/shop/cart';
 
 const flatten = (sections: LegalSection[]) =>
@@ -73,5 +74,28 @@ describe('textes de confidentialité', () => {
       expect(new Set(ids).size).toBe(ids.length);
       for (const section of sections) expect(section.title.length).toBeGreaterThan(3);
     }
+  });
+  describe('classement du mini-jeu', () => {
+    it('la politique de confidentialité annonce le pseudo, les parties, les durées de conservation et la suppression depuis le jeu, avec les vraies valeurs du code', () => {
+      for (const { privacy } of variants) {
+        expect(privacy).toContain('classement');
+        expect(privacy).toContain(`${SMASH_PSEUDO.minLength} à ${SMASH_PSEUDO.maxLength} caractères`);
+        expect(privacy).toContain(`${SMASH_RETENTION.playerInactiveMonths} mois après votre dernière partie`);
+        expect(privacy).toContain(`${SMASH_RETENTION.historyDays} jours`);
+        expect(privacy).toContain(`${SMASH_RETENTION.abandonedSessionHours} heures`);
+        expect(privacy).toMatch(/changer ou le supprimer à tout moment depuis le classement du jeu/);
+        expect(privacy).toMatch(/Ne mettez pas votre vrai nom ni votre téléphone dans un pseudo/);
+        expect(privacy).toMatch(/visible par tous/);
+      }
+    });
+
+    it('la page cookies annonce le repère de jeu (durée réelle, nécessaire, indépendant du choix de mesure d’audience) sans nom technique', () => {
+      for (const { cookies } of variants) {
+        expect(cookies).toContain(`gardé ${SMASH_COOKIE.days} jours`);
+        expect(cookies).toMatch(/nécessaire au classement que vous avez demandé et ne dépend pas de votre choix sur la mesure d’audience/);
+        expect(cookies).not.toContain(SMASH_COOKIE.name);
+        expect(cookies).not.toContain(SMASH_STORAGE_KEY);
+      }
+    });
   });
 });

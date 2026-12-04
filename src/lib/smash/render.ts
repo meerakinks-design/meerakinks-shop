@@ -195,7 +195,7 @@ export class SmashRenderer {
       three.drawHalf(
         half.kind,
         side,
-        { x: half.x, y: half.y, size: half.radius * POT_SPAN, roll: half.angle, yaw: cutHalfYaw(half.side, half.yaw0, half.life), pitch: PITCH, opacity: cutHalfOpacity(half.life, half.maxLife), tint: this.tint(half.paletteIndex) },
+        { x: half.x, y: half.y, size: half.radius * POT_SPAN, roll: half.angle, yaw: cutHalfYaw(half.side, half.yaw0, half.life), pitch: PITCH, opacity: cutHalfOpacity(half.life, half.maxLife), tint: this.tint(half.paletteIndex), cream: this.creamTint(half.paletteIndex) },
         cutHalfSpread(half.life),
       );
     }

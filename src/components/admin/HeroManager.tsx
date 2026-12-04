@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect, useId, useState, type ChangeEvent } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/admin-api';
 import { uploadMediaWithProgress } from '@/lib/cloudinary-client';
-import { cloudinaryResponsive, cloudinaryVideoPoster, cloudinaryVideoSrc } from '@/lib/cloudinary-url';
+import { cloudinaryResponsive } from '@/lib/cloudinary-url';
 import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MAX_HERO_MEDIA, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from '@/lib/constants/images';
+import { VideoDropZone } from './VideoDropZone';
+import { VideoLinkField, type CheckedVideoLink } from './VideoLinkField';
+import { VideoPreview, videoSourceLabel } from './VideoPreview';
 import { DEFAULT_HERO_POSTER, HERO_STATUS_LABELS, heroMediaStatus, type HeroMediaKindValue, type HeroMediaStatus } from '@/lib/shop/hero-media';
 
 export interface HeroMediaItem {
@@ -35,17 +38,29 @@ type UploadState = { kind: 'idle' } | { kind: 'uploading'; percent: number; name
  */
 export function HeroManager({ items }: { items: HeroMediaItem[] }) {
   const router = useRouter();
-  const inputId = useId();
   const labelId = useId();
   const [eventName, setEventName] = useState('');
   const [state, setState] = useState<UploadState>({ kind: 'idle' });
   const uploading = state.kind === 'uploading';
   const full = items.length >= MAX_HERO_MEDIA;
 
-  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  const [incoming, setIncoming] = useState<{ text: string; nonce: number } | null>(null);
+
+  async function handleLink(link: CheckedVideoLink) {
+    const label = eventName.trim() || `Vidéo ${link.providerLabel}`;
+    setState({ kind: 'uploading', percent: 100, name: link.providerLabel });
+    const saved = await adminApi.hero.create({ kind: 'VIDEO', url: link.url, label });
+    if (!saved.ok) {
+      const fields = saved.error.fields ? Object.values(saved.error.fields).flat().join(' ') : '';
+      setState({ kind: 'error', text: fields || saved.error.message });
+      return;
+    }
+    setEventName('');
+    setState({ kind: 'success', text: `✓ Le lien ${link.providerLabel} est ajouté (« ${label} »). Règle ses dates puis coche « Afficher » pour le lire sur l’accueil.` });
+    router.refresh();
+  }
+
+  async function handleFile(file: File) {
     const video = isVideo(file.type);
     if (!video && !isImage(file.type)) {
       setState({ kind: 'error', text: `« ${file.name} » : format refusé (image JPG, PNG, WebP, GIF, AVIF ; vidéo MP4, WebM, MOV).` });
@@ -93,13 +108,25 @@ export function HeroManager({ items }: { items: HeroMediaItem[] }) {
         {full ? (
           <p className="help-text">{MAX_HERO_MEDIA} médias au maximum : supprime-en un pour en ajouter.</p>
         ) : (
-          <div>
-            <label className={`btn file-button${uploading ? ' is-busy' : ''}`} htmlFor={inputId}>
-              {uploading ? 'Envoi en cours…' : 'Ajouter une image, un GIF ou une vidéo'}
-            </label>
-            <input id={inputId} className="visually-hidden" type="file" accept={ACCEPT} disabled={uploading} onChange={handleFile} />
-            <p className="help-text">Image ou GIF : 8 Mo maximum. Vidéo MP4, WebM ou MOV : 100 Mo maximum, une dizaine de secondes suffisent. Format portrait (3 × 4) conseillé, comme l’affiche actuelle.</p>
-          </div>
+          <>
+            <VideoDropZone
+              accept={ACCEPT}
+              disabled={uploading}
+              onFile={(file) => void handleFile(file)}
+              onText={(text) => setIncoming({ text, nonce: Date.now() })}
+              title={uploading ? 'Envoi en cours…' : 'Déposer une image, un GIF ou une vidéo'}
+              hint="Image ou GIF : 8 Mo max · Vidéo MP4, WebM ou MOV : 100 Mo max"
+            />
+            <VideoLinkField
+              context="hero"
+              disabled={uploading}
+              onLink={handleLink}
+              incoming={incoming}
+              label="Ou colle le lien d’une vidéo (TikTok, YouTube, Facebook, Vimeo…)"
+              buttonLabel="Ajouter ce lien"
+            />
+            <p className="help-text">Une vidéo collée par lien démarre toute seule, sans son, en boucle, comme un fichier. Format portrait (3 × 4) conseillé, comme l’affiche actuelle.</p>
+          </>
         )}
         <div aria-live="polite">
           {state.kind === 'uploading' && (
@@ -194,8 +221,7 @@ function HeroRow({ item }: { item: HeroMediaItem }) {
     <>
       <div className="hero-row-media">
         {item.kind === 'VIDEO' ? (
-          // eslint-disable-next-line jsx-a11y/media-has-caption
-          <video controls playsInline preload="metadata" muted poster={cloudinaryVideoPoster(item.url, 240)} src={cloudinaryVideoSrc(item.url, 240)} />
+          <VideoPreview url={item.url} width={240} muted title={`Aperçu : ${item.label}`} />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img {...cloudinaryResponsive(item.url, [240, 480])} sizes="120px" alt={item.alt} width={120} loading="lazy" />
@@ -204,7 +230,7 @@ function HeroRow({ item }: { item: HeroMediaItem }) {
       <div className="hero-row-body">
         <div className="badge-row">
           <span className={`badge ${BADGE[status]}`}>{HERO_STATUS_LABELS[status]}</span>
-          <span className="badge badge-muted">{item.kind === 'VIDEO' ? 'Vidéo' : /\.gif($|\?)/i.test(item.url) ? 'GIF' : 'Image'}</span>
+          <span className="badge badge-muted">{item.kind === 'VIDEO' ? `Vidéo · ${videoSourceLabel(item.url, 'hero')}` : /\.gif($|\?)/i.test(item.url) ? 'GIF' : 'Image'}</span>
         </div>
         <div className="field">
           <label htmlFor={`${item.id}-label`}>Nom de l’événement</label>
@@ -231,7 +257,7 @@ function HeroRow({ item }: { item: HeroMediaItem }) {
 
         {confirmingDelete ? (
           <div className="confirm-box">
-            <p style={{ margin: 0 }}>Supprimer « {item.label} » ? Le fichier est effacé ; l’affiche d’origine n’est pas touchée.</p>
+            <p style={{ margin: 0 }}>Supprimer « {item.label} » ? {/^https:\/\/res\.cloudinary\.com\//.test(item.url) ? 'Le fichier est effacé' : 'Le lien est retiré'} ; l’affiche d’origine n’est pas touchée.</p>
             <div className="form-actions">
               <button type="button" className="btn" disabled={busy} onClick={() => void remove()}>
                 {busy ? 'Suppression…' : 'Oui, supprimer'}

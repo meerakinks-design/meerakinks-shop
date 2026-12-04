@@ -17,6 +17,7 @@ Une commande figée garde ses montants, ses articles et ses dates : la comptabil
 | Commande : message du client, note interne | vides |
 | Reçu (contenu figé) : client et adresse | remplacés ; montants, lignes et dates conservés |
 | Emails adressés au client (confirmation, changement de statut) | supprimés |
+| Inscription à la newsletter de la même adresse e-mail (et ses envois) | **supprimée** (suppression définitive) |
 | Paiements et historique de statut : notes libres | vides (le motif d'annulation d'un paiement reste) |
 | **Conservé** : commune/ville/pays, zone, montants, articles, dates, statuts, références de commande | oui |
 
@@ -45,6 +46,14 @@ La réponse indique le nombre de clients anonymisés, ignorés, en échec et res
 
 Vercel (offre Hobby) : la tâche s'exécute une fois par jour, avec une précision d'environ ±59 minutes.
 
+### Newsletter (lot 2)
+
+- **Inscription en attente** (jamais confirmée) : supprimée par la tâche quotidienne au bout de `PENDING_PURGE_DAYS` (7) jours, sans condition (`src/lib/constants/newsletter.ts`). La tâche des e-mails (`/api/cron/send-emails`) fait aussi ce nettoyage.
+- **Inscription active** : gardée tant que la personne reste inscrite. **Désinscrite** : seule l'adresse est gardée, marquée « désinscrite », pour ne plus jamais lui écrire (liste d'opposition).
+- **Suppression sur demande** : Back-office → **Abonnées** → « Supprimer définitivement » (l'adresse et ses envois disparaissent ; le journal garde l'identifiant, jamais l'adresse). L'anonymisation d'un client supprime aussi l'inscription de son adresse e-mail.
+- **Preuve du consentement** : chaque inscription garde la date et la **version du texte** acceptée (`NEWSLETTER_CONSENT_VERSION`). Changer la phrase de la case ou les engagements : changer cette version.
+- **Export CSV** des abonnées : réservé au compte propriétaire, journalisé (`SUBSCRIBERS_EXPORTED`).
+
 ## 3. Ce que cette procédure ne couvre pas
 
 - **Sauvegardes** : une copie antérieure contient encore les données effacées. Voir `docs/SAUVEGARDES-NEON.md` (durée de conservation des copies, effacements à refaire après une restauration).
@@ -52,6 +61,10 @@ Vercel (offre Hobby) : la tâche s'exécute une fois par jour, avec une précisi
 - **Resend** : le prestataire d'emails garde ses propres journaux d'envoi, selon son offre. À vérifier dans son tableau de bord.
 - **Hébergeur** : les journaux techniques de Vercel suivent sa propre politique.
 - **Reçus déjà téléchargés** par le client : copies sur son appareil.
+
+## 3 bis. Mini-jeu : pseudo et classement
+
+Données **sans lien avec les clients ni les commandes** (aucune clé commune). Le pseudo et le meilleur résultat sont gardés **24 mois après la dernière partie** ; le détail des parties **180 jours** ; une partie annoncée mais jamais terminée **48 heures** (`SMASH_RETENTION`). La tâche quotidienne s'en charge (`purgeSmashData`, dans l'étape « conservation » : son compte rendu figure dans le détail de l'étape). Le joueur peut tout supprimer à tout moment depuis le jeu ; la propriétaire peut supprimer un joueur depuis `/admin/classement` (journalisé). Voir `docs/JEU-CLASSEMENT.md`.
 
 ## 4. À faire valider (professionnel)
 

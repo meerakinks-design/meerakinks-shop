@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { RefreshButton } from '@/components/admin/infrastructure/RefreshButton';
 import { ServiceCard } from '@/components/admin/infrastructure/ServiceCard';
 import { LevelBadge } from '@/components/admin/infrastructure/UsageBar';
+import { gaugeEntries, UsageOverview } from '@/components/admin/infrastructure/UsageOverview';
 import { UsageHistory } from '@/components/admin/infrastructure/UsageHistory';
 import { formatAbidjanDateTime } from '@/lib/analytics/classify';
 import { ADMIN_HOME_PATH } from '@/lib/constants/auth';
-import { LIMITS_VERIFIED_ON, MONITORING_HISTORY_DAYS } from '@/lib/constants/service-limits';
+import { LIMITS_VERIFIED_ON, MONITORING_HISTORY_DAYS, USAGE_THRESHOLDS } from '@/lib/constants/service-limits';
 import { displayPercent } from '@/lib/monitoring/levels';
 import { requireAdminPage } from '@/server/auth/guards';
 import { getMonitoringOverview } from '@/server/services/monitoring.service';
@@ -39,6 +40,19 @@ export default async function InfrastructurePage() {
   const overview = await getMonitoringOverview();
   const { health } = overview;
   const dailyJobLate = health.lastDailyJobAt === null || overview.generatedAt.getTime() - health.lastDailyJobAt.getTime() > DAILY_JOB_LATE_AFTER_HOURS * HOUR_MS;
+  // Vercel n'est plus affiché : son API d'usage est refusée sur ce compte (403) et la saisie manuelle n'est pas utilisée.
+  const services = overview.services.filter((service) => service.service !== 'VERCEL');
+  // « Tout va bien » seulement s'il y a au moins une vraie mesure qualifiée : sans mesure, on ne rassure pas.
+  const allClear = overview.alerts.length === 0 && gaugeEntries(services).some((entry) => entry.model.state === 'measured');
+  const healthItems = [
+    { label: 'Base de données', ok: health.dbLatencyMs !== null, text: health.dbLatencyMs === null ? 'ne répond pas' : `répond en ${health.dbLatencyMs} ms` },
+    {
+      label: 'Dernière collecte',
+      ok: health.lastCollectionAt !== null,
+      text: health.lastCollectionAt ? `${formatAbidjanDateTime(health.lastCollectionAt)}${health.lastCollectionTrigger ? ` (${TRIGGER_LABEL[health.lastCollectionTrigger] ?? health.lastCollectionTrigger})` : ''}` : 'jamais',
+    },
+    { label: 'Tâche quotidienne', ok: !dailyJobLate, text: health.lastDailyJobAt ? `dernier passage le ${formatAbidjanDateTime(health.lastDailyJobAt)}` : 'jamais passée' },
+  ];
 
   return (
     <main>
@@ -61,22 +75,26 @@ export default async function InfrastructurePage() {
             ))}
           </ul>
         </section>
+      ) : allClear ? (
+        <section className="infra-allclear" aria-label="Aucun seuil atteint">
+          <strong>Tout va bien.</strong> <span>Aucune consommation n’approche de sa limite (alerte dès {USAGE_THRESHOLDS.ATTENTION} %).</span>
+        </section>
       ) : null}
+
+      <UsageOverview services={services} />
 
       <section className="card infra-health" aria-label="Santé du site">
         <dl className="infra-health-list">
-          <div>
-            <dt>Base de données</dt>
-            <dd>{health.dbLatencyMs === null ? 'ne répond pas' : `répond en ${health.dbLatencyMs} ms`}</dd>
-          </div>
-          <div>
-            <dt>Dernière collecte</dt>
-            <dd>{health.lastCollectionAt ? `${formatAbidjanDateTime(health.lastCollectionAt)}${health.lastCollectionTrigger ? ` (${TRIGGER_LABEL[health.lastCollectionTrigger] ?? health.lastCollectionTrigger})` : ''}` : 'jamais'}</dd>
-          </div>
-          <div>
-            <dt>Tâche quotidienne</dt>
-            <dd>{health.lastDailyJobAt ? `dernier passage le ${formatAbidjanDateTime(health.lastDailyJobAt)}` : 'jamais passée'}</dd>
-          </div>
+          {healthItems.map((item) => (
+            <div key={item.label} className="infra-health-item" data-status={item.ok ? 'ok' : 'bad'}>
+              <dt>{item.label}</dt>
+              <dd>
+                <span className="health-dot" aria-hidden="true" />
+                <span>{item.text}</span>
+                <span className="sr-only"> ({item.ok ? 'en ordre' : 'à vérifier'})</span>
+              </dd>
+            </div>
+          ))}
         </dl>
         {dailyJobLate ? (
           <p className="alert-note" role="note">
@@ -86,12 +104,9 @@ export default async function InfrastructurePage() {
       </section>
 
       <div className="infra-grid">
-        {/* Vercel n'est plus affiché : son API d'usage est refusée sur ce compte (403) et la saisie manuelle n'est pas utilisée. */}
-        {overview.services
-          .filter((service) => service.service !== 'VERCEL')
-          .map((service) => (
-            <ServiceCard key={service.service} service={service} />
-          ))}
+        {services.map((service) => (
+          <ServiceCard key={service.service} service={service} />
+        ))}
       </div>
 
       <section className="card stack" aria-labelledby="infra-history-title">

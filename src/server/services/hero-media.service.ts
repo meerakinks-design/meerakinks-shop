@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { CLOUDINARY_HERO_FOLDER, MAX_HERO_MEDIA } from '@/lib/constants/images';
 import { pickHeroMedia } from '@/lib/shop/hero-media';
+import { isLinkPublicId } from '@/lib/video-link';
 import type { HeroMediaCreateData, HeroMediaUpdateData } from '@/lib/validation/hero-media.schema';
 import { prisma } from '@/server/db';
 import { HttpError } from '@/server/http';
@@ -33,7 +34,8 @@ function assertMediaIsOurs(media: { kind: 'IMAGE' | 'VIDEO'; url: string; public
 }
 
 export async function createHeroMedia(data: HeroMediaCreateData): Promise<{ id: string }> {
-  assertMediaIsOurs(data);
+  // Un lien vidéo (YouTube, TikTok…) a été vérifié par le schéma et n'est pas chez Cloudinary ; un fichier doit venir de NOTRE compte.
+  if (!isLinkPublicId(data.publicId)) assertMediaIsOurs(data);
   if ((await prisma.heroMedia.count()) >= MAX_HERO_MEDIA) {
     throw new HttpError(409, 'CONFLICT', `${MAX_HERO_MEDIA} médias au maximum : supprime-en un avant d’en ajouter.`);
   }
@@ -61,11 +63,12 @@ export async function updateHeroMedia(id: string, data: HeroMediaUpdateData): Pr
   return { id };
 }
 
-/** Supprime la ligne, puis le fichier chez Cloudinary (au mieux). L'affiche d'origine n'est jamais touchée. */
+/** Supprime la ligne, puis le fichier chez Cloudinary (au mieux ; un lien n'a pas de fichier). L'affiche d'origine n'est jamais touchée. */
 export async function deleteHeroMedia(id: string): Promise<void> {
   const row = await prisma.heroMedia.findUnique({ where: { id }, select: { publicId: true, kind: true } });
   if (!row) throw notFound();
   await prisma.heroMedia.delete({ where: { id } });
   refreshLanding();
-  await deleteCloudinaryAssets([row.publicId], row.kind === 'VIDEO' ? 'video' : 'image');
+  // Un lien n'a pas de fichier chez nous : il n'y a rien à effacer.
+  if (!isLinkPublicId(row.publicId)) await deleteCloudinaryAssets([row.publicId], row.kind === 'VIDEO' ? 'video' : 'image');
 }

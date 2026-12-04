@@ -1,5 +1,5 @@
 // Contrat des routes /api/v1/admin côté navigateur : un composant appelle `adminApi.*`, jamais une URL.
-import { deleteJson, postJson, putJson } from '@/lib/api-client';
+import { deleteJson, patchJson, postJson, putJson } from '@/lib/api-client';
 import { ADMIN_ORDERS_API_PATH } from '@/lib/constants/admin-orders';
 import type { CloudinaryResourceType, UploadKind } from '@/lib/constants/images';
 import { MONITORING_REFRESH_API_PATH, MONITORING_USAGE_API_PATH } from '@/lib/constants/service-limits';
@@ -10,8 +10,11 @@ import type { StockSignal } from '@/lib/shop/stock';
 import type { CategoryFormInput } from '@/lib/validation/category.schema';
 import type { DeliveryNotesFormInput, DeliveryZoneFormInput } from '@/lib/validation/delivery-zone.schema';
 import type { ProductFormInput } from '@/lib/validation/product.schema';
+import type { PromotionCreateInput, PromotionUpdateInput } from '@/lib/validation/promotion.schema';
+import type { BatchSummary } from '@/server/services/newsletter-campaign.service';
 import type { StoreSettingsFormInput } from '@/lib/validation/settings.schema';
 import type { HeroMediaCreateInput, HeroMediaUpdateInput } from '@/lib/validation/hero-media.schema';
+import type { VideoOrientation, VideoProvider } from '@/lib/video-link';
 import type { TestimonialCreateInput, TestimonialUpdateInput } from '@/lib/validation/testimonial.schema';
 import type { DeliveryChangeResult, PaymentResult } from '@/server/services/orders-admin.service';
 
@@ -22,6 +25,14 @@ export interface PaymentFormInput {
   amount: number;
   receivedAt?: string;
   note?: string;
+}
+
+/** Lien vidéo vérifié par le serveur. */
+export interface VideoLinkInfo {
+  url: string;
+  provider: VideoProvider;
+  providerLabel: string;
+  orientation: VideoOrientation;
 }
 
 export interface UploadSignature {
@@ -91,11 +102,35 @@ export const adminApi = {
     remove: (id: string) => deleteJson<Record<string, never>>(`${BASE}/testimonials/${encodeURIComponent(id)}`),
     reorder: (ids: string[]) => putJson<Record<string, never>>(`${BASE}/testimonials/order`, { ids }),
   },
+  // Classement du mini-jeu (écran /admin/classement) : masquer un joueur (triche, pseudo déplacé) ou le supprimer (demande d'effacement).
+  smash: {
+    setHidden: (id: string, hidden: boolean) => patchJson<Record<string, never>>(`${BASE}/smash/players/${encodeURIComponent(id)}`, { hidden }),
+    remove: (id: string) => deleteJson<Record<string, never>>(`${BASE}/smash/players/${encodeURIComponent(id)}`),
+  },
   // Médias du héro de la landing (écran /admin/hero) : image, GIF ou courte vidéo pour les événements.
   hero: {
     create: (input: HeroMediaCreateInput) => postJson<{ id: string }>(`${BASE}/hero`, input),
     update: (id: string, input: HeroMediaUpdateInput) => putJson<{ id: string }>(`${BASE}/hero/${encodeURIComponent(id)}`, input),
     remove: (id: string) => deleteJson<Record<string, never>>(`${BASE}/hero/${encodeURIComponent(id)}`),
+  },
+  /** Vérifie un lien vidéo collé (YouTube, TikTok, Facebook…) et rend son adresse définitive : de quoi l'aperçu avant d'enregistrer. */
+  videoLinks: {
+    check: (url: string, context: 'usage' | 'hero') => postJson<VideoLinkInfo>(`${BASE}/video-link`, { url, context }),
+  },
+  // Promotions (écran /admin/promotions) : pourcentage, portée, dates. Le pourcentage et la portée ne changent plus après la création.
+  promotions: {
+    create: (input: PromotionCreateInput) => postJson<{ id: string; campaignId: string | null }>(`${BASE}/promotions`, input),
+    /** Prévient les abonnées (une seule annonce par promotion). */
+    announce: (id: string) => postJson<{ campaignId: string; created: boolean }>(`${BASE}/promotions/${encodeURIComponent(id)}/announce`),
+    update: (id: string, input: PromotionUpdateInput) => patchJson<{ id: string }>(`${BASE}/promotions/${encodeURIComponent(id)}`, input),
+    stop: (id: string) => postJson<{ id: string }>(`${BASE}/promotions/${encodeURIComponent(id)}/stop`),
+  },
+  // Newsletter : abonnées et annonces de promotion (écrans /admin/abonnes et /admin/campagnes).
+  newsletter: {
+    deleteSubscriber: (id: string) => deleteJson<{ id: string }>(`${BASE}/newsletter/subscribers/${encodeURIComponent(id)}`),
+    /** Un lot d'une campagne ; l'écran rappelle tant qu'il reste des envois. */
+    sendBatch: (campaignId: string) => postJson<BatchSummary>(`${BASE}/newsletter/campaigns/${encodeURIComponent(campaignId)}/send-batch`),
+    cancelCampaign: (campaignId: string) => postJson<{ id: string }>(`${BASE}/newsletter/campaigns/${encodeURIComponent(campaignId)}/cancel`),
   },
   uploads: {
     sign: (kind: UploadKind = 'image') => postJson<UploadSignature>(`${BASE}/uploads/sign`, { kind }),

@@ -1,0 +1,35 @@
+/* Bandeau de promotion (haut du héros). Orange de la charte avec le texte marron profond (contraste ≥ 5:1) ; bouton beige.
+   Animations sur transform / opacity seulement, et désactivées avec « réduire les animations ». */
+.promo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 2rem;
+  background: var(--color-primary);
+  color: var(--color-brown-deep);
+  text-align: center;
+}
+.promo-banner-text { margin: 0; font-weight: 700; line-height: 1.3; }
+.promo-banner-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px; /* zone tactile ≥ 44 px */
+  padding: 0 var(--space-4);
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-brown-deep);
+  font-weight: 700;
+  text-decoration: none;
+}
+.promo-banner-cta:hover { background: var(--color-surface); }
+.promo-banner-cta:focus-visible { outline: 3px solid var(--color-brown-deep); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .promo-banner { animation: promo-banner-in 420ms ease-out both; }
+  @keyframes promo-banner-in { from { opacity: 0; transform: translateY(-0.5rem); } to { opacity: 1; transform: none; } }
+}

@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { formatAbidjanDateTime } from '@/lib/analytics/classify';
-import { formatUsage, formatUsageOfLimit } from '@/lib/monitoring/format';
+import { creditSplit, emailSplit, type SplitInput, type SplitModel } from '@/lib/monitoring/donut';
+import { formatUsage } from '@/lib/monitoring/format';
 import { displayPercent } from '@/lib/monitoring/levels';
 import { dashboardUrlFor, SERVICE_LABELS, SERVICE_SHORT_LABELS, SOURCE_DESCRIPTIONS, SOURCE_LABELS } from '@/lib/monitoring/metrics';
 import type { MetricView, ServiceView, ServiceViewState } from '@/server/services/monitoring.service';
-import { LevelBadge, UsageBar } from '@/components/admin/infrastructure/UsageBar';
+import { SplitBlock } from '@/components/admin/infrastructure/SplitBlock';
+import { LevelBadge } from '@/components/admin/infrastructure/UsageBar';
 
 const STATE_LABEL: Record<ServiceViewState, string> = {
   ok: 'À jour',
@@ -40,7 +42,6 @@ function MetricRow({ entry }: { entry: MetricEntry }) {
 }
 
 function MeasuredRow({ metric }: { metric: MetricView }) {
-  const hasBar = metric.percent !== null && !metric.stale;
   return (
     <li className="usage-row">
       <div className="usage-row-head">
@@ -51,7 +52,6 @@ function MeasuredRow({ metric }: { metric: MetricView }) {
         <strong>{formatUsage(metric.used, metric.unit)}</strong>
         {metric.limit !== null ? <span className="help-text"> sur {formatUsage(metric.limit, metric.unit)}{metric.percent !== null ? ` · ${displayPercent(metric.percent)} %` : ''}</span> : null}
       </p>
-      {hasBar && metric.percent !== null ? <UsageBar percent={metric.percent} level={metric.level} label={`${metric.label} : ${formatUsageOfLimit(metric.used, metric.limit, metric.unit)}`} /> : null}
       <p className="usage-meta help-text">
         <span className="usage-chip" title={SOURCE_DESCRIPTIONS[metric.source]}>{SOURCE_LABELS[metric.source]}</span>
         <span>{formatAbidjanDateTime(metric.takenAt)}</span>
@@ -62,9 +62,23 @@ function MeasuredRow({ metric }: { metric: MetricView }) {
   );
 }
 
-/** Carte d'un service : état, une ligne par mesure (valeur, limite, barre, niveau, source et date), lien vers le tableau de bord du fournisseur. */
+const splitInputs = (service: ServiceView): SplitInput[] =>
+  service.metrics.map((entry) => (isMissing(entry) ? { metric: entry.metric, unit: entry.unit, missing: true } : { metric: entry.metric, unit: entry.unit, used: entry.used, stale: entry.stale }));
+
+/** La répartition qui a un sens pour ce service : ce qui consomme les crédits Cloudinary, la fiabilité des envois Resend. */
+export function splitFor(service: ServiceView): SplitModel | null {
+  if (service.service === 'CLOUDINARY') return creditSplit(splitInputs(service));
+  if (service.service === 'RESEND') return emailSplit(splitInputs(service));
+  return null;
+}
+
+/**
+ * Carte d'un service : état, une ligne par mesure (valeur, limite, pourcentage, niveau, source et date), la répartition en anneau quand elle existe,
+ * lien vers le tableau de bord du fournisseur. L'anneau de chaque mesure avec limite est dans « Consommation actuelle », en haut de la page.
+ */
 export function ServiceCard({ service, children }: { service: ServiceView; children?: ReactNode }) {
   const titleId = `infra-${service.service.toLowerCase()}`;
+  const split = splitFor(service);
   return (
     <section className="card infra-card" aria-labelledby={titleId}>
       <header className="infra-card-head">
@@ -81,6 +95,7 @@ export function ServiceCard({ service, children }: { service: ServiceView; child
           ))}
         </ul>
       )}
+      {split ? <SplitBlock model={split} /> : null}
       {children}
       <p className="infra-foot">
         <a href={dashboardUrlFor(service.service)} target="_blank" rel="noopener noreferrer">

@@ -23,6 +23,8 @@ const m = vi.hoisted(() => {
     recordAudit: vi.fn(async () => undefined),
     purgeExpiredRateLimits: vi.fn(async () => undefined),
     purgeExpiredAnalytics: vi.fn(async () => 7),
+    deleteSubscriptionByEmail: vi.fn(async () => 1),
+    purgePendingSubscribers: vi.fn(async () => 3),
     logInfo: vi.fn(),
     logError: vi.fn(),
   };
@@ -31,6 +33,7 @@ vi.mock('@/server/db', () => ({ prisma: m.prisma }));
 vi.mock('@/server/services/audit.service', () => ({ auditEntry: m.auditEntry, recordAudit: m.recordAudit }));
 vi.mock('@/server/services/rate-limit', () => ({ purgeExpiredRateLimits: m.purgeExpiredRateLimits }));
 vi.mock('@/server/services/analytics.service', () => ({ purgeExpiredAnalytics: m.purgeExpiredAnalytics }));
+vi.mock('@/server/services/newsletter.service', () => ({ deleteSubscriptionByEmail: m.deleteSubscriptionByEmail, purgePendingSubscribers: m.purgePendingSubscribers }));
 vi.mock('@/server/logger', () => ({ logInfo: m.logInfo, logError: m.logError }));
 
 const { anonymizeCustomerByPhone, purgeExpiredCustomers, runRetentionJob } = await import('@/server/services/customer-data.service');
@@ -46,6 +49,7 @@ const RECEIPT = {
 const customerRow = (overrides: Record<string, unknown> = {}) => ({
   id: 'cus_1',
   anonymizedAt: null,
+  email: 'awa@example.com',
   orders: [
     { id: 'ord_1', deliveryStatus: 'DELIVERED' },
     { id: 'ord_2', deliveryStatus: 'CANCELLED' },
@@ -251,12 +255,27 @@ describe('purgeExpiredCustomers — fin de conservation', () => {
   });
 });
 
+describe('anonymizeCustomerByPhone — newsletter (droit à l’oubli)', () => {
+  it('supprime l’inscription à la newsletter de l’adresse du client, dans la MÊME transaction', async () => {
+    await run();
+    expect(m.deleteSubscriptionByEmail).toHaveBeenCalledWith(m.tx, 'awa@example.com');
+  });
+
+  it('un client sans adresse e-mail : rien à supprimer côté newsletter, l’effacement continue', async () => {
+    m.tx.customer.findUnique.mockResolvedValue(customerRow({ email: null }));
+    await run();
+    expect(m.deleteSubscriptionByEmail).toHaveBeenCalledWith(m.tx, null);
+    expect(m.tx.customer.update).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('runRetentionJob', () => {
   it('supprime toujours les empreintes anti-abus expirées, même quand la purge des clients est fermée', async () => {
     const result = await runRetentionJob({ purgeCustomers: false });
     expect(m.purgeExpiredRateLimits).toHaveBeenCalledTimes(1);
     expect(m.purgeExpiredAnalytics).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ rateLimitsPurged: true, analyticsPurged: 7, customers: { enabled: false } });
+    expect(m.purgePendingSubscribers).toHaveBeenCalledTimes(1); // inscription jamais confirmée : supprimée, sans condition
+    expect(result).toEqual({ rateLimitsPurged: true, analyticsPurged: 7, pendingSubscribersPurged: 3, customers: { enabled: false } });
     expect(m.prisma.customer.findMany).not.toHaveBeenCalled();
   });
 

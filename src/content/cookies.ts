@@ -3,6 +3,7 @@ import { CONSENT_COOKIE_DAYS, type ConsentState } from '@/lib/consent';
 import { CURRENCY_COOKIE_DAYS } from '@/lib/currency';
 import { ANALYTICS_DETAIL_RETENTION_DAYS, ANALYTICS_VISITOR_COOKIE_DAYS } from '@/lib/constants/retention';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
+import { SMASH_COOKIE } from '@/lib/constants/smash-board';
 
 // Textes de la bannière et de la page /cookies (landing §27, v1.3). 🟡 PROPOSÉS : à valider par notre équipe et par un
 // professionnel — ceci n'est pas un avis juridique. Page réécrite le 28 novembre 2026 en langage simple (plus de noms techniques
@@ -87,6 +88,8 @@ export function cookiesSections(options: { homeAnalytics: boolean }): LegalSecti
       'Un repère temporaire, effacé quand vous fermez l’onglet, qui permet de télécharger votre reçu juste après la commande.',
       `Votre devise d’affichage des prix (FCFA, euro, dollar…), seulement si vous la choisissez : gardée ${CURRENCY_COOKIE_DAYS} jours. Elle ne dépend pas de votre choix sur la mesure d’audience. Les paiements restent toujours en FCFA.`,
       'Un repère temporaire, effacé quand vous fermez l’onglet, qui évite de vous reproposer une devise à chaque page.',
+      `Si vous choisissez un pseudo pour le classement du mini-jeu : un repère de jeu, gardé ${SMASH_COOKIE.days} jours, qui permet de vous retrouver et d’inscrire vos scores. Il n’est envoyé qu’aux pages du jeu, il est nécessaire au classement que vous avez demandé et ne dépend pas de votre choix sur la mesure d’audience. Supprimer votre pseudo l’efface.`,
+      'Toujours pour le mini-jeu : votre pseudo, gardé dans votre navigateur pour ne pas vous le redemander, jusqu’à ce que vous le supprimiez ou que vous vidiez les données du site.',
       'Votre langue, seulement si vous choisissez une autre langue que le français dans le menu : un repère nommé « googtrans », lu par Google Traduction et effacé quand vous fermez le navigateur. Tant que vous restez en français, le site ne contacte pas Google.',
       ...(homeAnalytics
         ? [
@@ -103,6 +106,7 @@ export function cookiesSections(options: { homeAnalytics: boolean }): LegalSecti
     title: 'Combien de temps ?',
     paragraphs: [
       'Vercel Web Analytics ne garde pas de numéro de visiteur au-delà de 24 heures ; les statistiques regroupées sont conservées par Vercel.',
+      'Le pseudo et les scores du mini-jeu ont leurs propres durées, indiquées dans la politique de confidentialité.',
       ...(homeAnalytics
         ? [`Le détail des visites que nous enregistrons (visites, pages vues, boutons touchés) est supprimé au bout de ${ANALYTICS_DETAIL_RETENTION_DAYS} jours.`]
         : []),

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { formatFcfa } from '@/lib/money';
-import { buildCustomerReceivedEmail, buildNewVisitorEmail, buildSellerNewOrderEmail, buildStatusChangedEmail, escapeHtml, toSubject } from '@/server/services/email-templates';
+import {
+  buildCustomerReceivedEmail,
+  buildNewVisitorEmail,
+  buildNewsletterConfirmEmail,
+  buildPromoAnnouncementEmail,
+  buildSellerNewOrderEmail,
+  buildStatusChangedEmail,
+  escapeHtml,
+  toSubject,
+} from '@/server/services/email-templates';
 import { buildReceiptData, type ReceiptData } from '@/server/services/receipt.service';
 
 const receipt = (overrides: Partial<Parameters<typeof buildReceiptData>[0]> = {}): ReceiptData =>
@@ -229,5 +238,85 @@ describe('alerte « Nouvelle visite » (P-45)', () => {
   it('échappe le contenu venu du navigateur (page d’arrivée)', () => {
     const email = buildNewVisitorEmail({ ...input, landingPath: '/<script>alert(1)</script>' });
     expect(email.html).not.toContain('<script>');
+  });
+});
+
+describe('newsletter : confirmation d’inscription', () => {
+  const CONFIRM = 'https://meerakinks.com/newsletter/confirmation?token=' + 'N'.repeat(43);
+  const email = buildNewsletterConfirmEmail({ storeName: 'Meëra Kinks', confirmUrl: CONFIRM });
+
+  it('a un sujet clair, un bouton unique vers la page de confirmation et une version texte', () => {
+    expect(email.subject).toBe('Confirmez votre inscription aux offres Meëra Kinks');
+    expect(email.html).toContain(`href="${CONFIRM}"`);
+    expect((email.html.match(/<a /g) ?? []).length).toBe(1);
+    expect(email.text).toContain(CONFIRM);
+    expect(email.text).toContain('ignorez simplement cet e-mail');
+  });
+
+  it('dit que, sans confirmation, rien n’est envoyé ; aucune image distante, aucun script', () => {
+    expect(email.html).toContain('sans votre confirmation, vous ne recevrez rien');
+    expect(email.html).not.toMatch(/<img|<script|https?:\/\/[^"' ]+\.(png|jpg|gif|svg)/i);
+  });
+
+  it('échappe le nom de la boutique (aucune balise injectée)', () => {
+    const hostile = buildNewsletterConfirmEmail({ storeName: '<script>alert(1)</script>', confirmUrl: CONFIRM });
+    expect(hostile.html).not.toContain('<script>');
+    expect(hostile.html).toContain('&lt;script&gt;');
+  });
+});
+
+describe('newsletter : annonce de promotion', () => {
+  const input = {
+    storeName: 'Meëra Kinks',
+    percent: 20,
+    scopeLabel: 'Nos soins et Nos duos',
+    endsAt: new Date('2026-12-15T23:59:00Z'),
+    shopUrl: 'https://meerakinks.com/?filtre=offres#boutique',
+    unsubscribeUrl: 'https://meerakinks.com/newsletter/desabonnement?token=' + 'U'.repeat(43),
+  };
+  const email = buildPromoAnnouncementEmail(input);
+
+  it('l’objet annonce la réduction, le périmètre et la fin', () => {
+    expect(email.subject).toBe('−20 % sur Nos soins et Nos duos jusqu’au 15 déc.');
+  });
+
+  it('contient la date de fin, le périmètre, UN bouton « Voir les offres » et le lien de désinscription (HTML et texte)', () => {
+    for (const content of [email.html, email.text]) {
+      expect(content).toContain('Jusqu’au 15 décembre à 23 h 59');
+      expect(content).toContain('Nos soins et Nos duos');
+      expect(content).toContain('Voir les offres');
+      expect(content).toContain(input.unsubscribeUrl);
+      expect(content).toContain('Se désinscrire');
+    }
+    expect(email.html).toContain('href="https://meerakinks.com/?filtre=offres#boutique"');
+    expect(email.html).toContain('vous vous êtes inscrite aux offres de Meëra Kinks');
+  });
+
+  it('n’a plus la mention « envoyé automatiquement » des e-mails de commande, mais le motif d’envoi', () => {
+    expect(email.html).not.toContain('Email envoyé automatiquement');
+  });
+
+  it('aucune image distante, aucun script ; tout contenu variable est échappé', () => {
+    expect(email.html).not.toMatch(/<img|<script/i);
+    const hostile = buildPromoAnnouncementEmail({ ...input, scopeLabel: '<b onmouseover=x>soins</b>', unsubscribeUrl: 'https://meerakinks.com/x?a=1&b="2"' });
+    expect(hostile.html).not.toContain('<b onmouseover');
+    expect(hostile.html).toContain('&lt;b onmouseover=x&gt;');
+    expect(hostile.html).toContain('a=1&amp;b=&quot;2&quot;');
+  });
+});
+
+describe('accusé de réception : bouton de confirmation d’inscription aux offres', () => {
+  const URL_CONFIRM = 'https://meerakinks.com/newsletter/confirmation?token=' + 'N'.repeat(43);
+  it('absent par défaut (aucun changement pour les clientes qui n’ont pas coché la case)', () => {
+    const email = customer();
+    expect(email.html).not.toContain('/newsletter/confirmation');
+    expect(email.text).not.toContain('/newsletter/confirmation');
+  });
+  it('présent seulement quand un lien est fourni : un bouton dans l’e-mail déjà prévu, aucun e-mail en plus', () => {
+    const email = buildCustomerReceivedEmail({ reference: 'CMD-7K3M9QXP', receipt: receipt(), storeName: 'Awa Beauty', newsletterConfirmUrl: URL_CONFIRM });
+    expect(email.html).toContain(`href="${URL_CONFIRM}"`);
+    expect(email.html).toContain('Recevoir nos offres ?');
+    expect(email.text).toContain(URL_CONFIRM);
+    expect(customer().subject).toBe(email.subject);
   });
 });

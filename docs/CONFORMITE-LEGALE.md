@@ -71,6 +71,7 @@ garantie de délai, retour ou remboursement inventés.
 - Données de commande conservées 24 mois après la dernière commande, puis anonymisées (`CUSTOMER_RETENTION_MONTHS`).
 - Empreinte (pas la valeur) de l'IP et du téléphone pour limiter les abus, supprimée au plus tard après `RATE_LIMIT_FINGERPRINT_MAX_DAYS`.
 - Mesure d'audience maison (active par défaut ; coupée seulement si `NEXT_PUBLIC_HOME_ANALYTICS_ENABLED=0`) : seulement après « Accepter » ; cookie `boutique_vid` 90 jours ; repère d'onglet `boutique_arrival` ; détail supprimé après 90 jours ; refus = effacement dans le navigateur **et** sur le serveur ; jamais lié à une commande ni à un client ; aucune IP ni user-agent conservés.
+- **Mini-jeu : pseudo et classement** (seulement si le joueur choisit un pseudo ; « Jouer sans classement » n'enregistre rien) : pseudo public, parties et meilleur résultat conservés 24 mois après la dernière partie (historique 180 jours, parties inachevées 48 h), repère de jeu en cookie `HttpOnly` de 365 jours (hash seul côté serveur, **nécessaire au service demandé** donc indépendant du choix sur la mesure d'audience), suppression immédiate depuis le jeu ou par la modération ; jamais lié à une commande ni à un client. Constantes : `src/lib/constants/smash-board.ts` ; détail : `docs/JEU-CLASSEMENT.md`.
 - Alerte email « Nouvelle visite » : une par navigateur, plafonnée à 40 par jour, sans IP ni identité.
 - Vercel Web Analytics reste actif avec le même consentement.
 

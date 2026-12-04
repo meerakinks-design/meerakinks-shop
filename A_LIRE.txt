@@ -1,2 +1,2 @@
-boutique-18 : fichiers modifiés depuis boutique-17 (mur de témoignages épinglé sur ordinateur, défilement automatique toutes les 4 s sur téléphone).
-Copiez-les sur votre projet en gardant les mêmes dossiers. Rien à installer, rien à supprimer, aucune migration.
+boutique-9 : projet complet du 4 décembre 2026 (base : boutique-8). Onglet Infrastructure en anneaux Recharts, témoignages sans épinglage sur ordinateur, chiffres de confiance sans fond, globe en ASCII.
+Si vous copiez par-dessus boutique-8 : supprimez d'abord les deux fichiers listés dans A_LIRE_fichiers-a-supprimer.txt. Aucune migration, rien à installer. Détail : RAPPORT_MODIFICATIONS.md (premier chapitre).

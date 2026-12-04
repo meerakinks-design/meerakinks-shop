@@ -277,21 +277,32 @@ describe('setInternalNote', () => {
 });
 
 describe('listes et filtres', () => {
-  it('buildOrderListWhere : statut de livraison, de paiement et recherche (référence, nom, téléphone en chiffres)', () => {
+  it('buildOrderListWhere : statut de livraison, de paiement et recherche (référence, client, téléphone, e-mail, livraison, produit)', () => {
     expect(service.buildOrderListWhere({ q: '' })).toEqual({});
     expect(service.buildOrderListWhere({ delivery: 'PENDING', payment: ['TO_CONFIRM', 'DEPOSIT_DUE'], q: '' })).toEqual({
       AND: [{ deliveryStatus: 'PENDING' }, { paymentStatus: { in: ['TO_CONFIRM', 'DEPOSIT_DUE'] } }],
     });
     const search = service.buildOrderListWhere({ q: '07 00 00' }) as { AND: { OR: unknown[] }[] };
-    expect(search.AND[0]?.OR).toContainEqual({ customer: { phone: { contains: '070000' } } });
-    // Un mot sans chiffres ne cherche pas dans les téléphones.
-    const byName = service.buildOrderListWhere({ q: 'Awa' }) as { AND: { OR: unknown[] }[] };
-    expect(byName.AND[0]?.OR).toHaveLength(3);
+    expect(search.AND[0]?.OR).toContainEqual({ customer: { is: { OR: expect.arrayContaining([{ phone: { contains: '070000' } }]) } } });
+    // Un mot sans chiffres ne cherche pas dans les téléphones, mais trouve par e-mail, ville, adresse et produit commandé.
+    const byName = JSON.stringify(service.buildOrderListWhere({ q: 'Awa' }));
+    expect(byName).not.toContain('"phone"');
+    for (const field of ['"reference"', '"fullName"', '"email"', '"shippingCity"', '"shippingAddress"', '"productNameSnapshot"']) expect(byName).toContain(field);
   });
 
-  it('buildCustomerListWhere : nom, email, téléphone', () => {
+  it('buildOrderListWhere : les commandes trouvées sans tenir compte des accents s’ajoutent aux conditions', () => {
+    const where = service.buildOrderListWhere({ q: 'kone' }, { customerIds: ['c1'], orderIds: ['o9'] }) as { AND: { OR: unknown[] }[] };
+    expect(where.AND[0]?.OR).toContainEqual({ id: { in: ['o9'] } });
+    expect(where.AND[0]?.OR).toContainEqual({ customerId: { in: ['c1'] } });
+  });
+
+  it('buildCustomerListWhere : nom, email, téléphone, tous les mots, et les clients trouvés sans accent', () => {
     expect(service.buildCustomerListWhere('')).toEqual({});
     expect((service.buildCustomerListWhere('0700') as { OR: unknown[] }).OR).toContainEqual({ phone: { contains: '0700' } });
+    expect((service.buildCustomerListWhere('awa@x.ci') as { OR: unknown[] }).OR).toContainEqual({ email: { contains: 'awa@x.ci', mode: 'insensitive' } });
+    const twoWords = (service.buildCustomerListWhere('kone awa') as { OR: { AND?: unknown[] }[] }).OR;
+    expect(twoWords.find((condition) => condition.AND)?.AND).toHaveLength(2);
+    expect((service.buildCustomerListWhere('kone', { customerIds: ['c1'], orderIds: [] }) as { OR: unknown[] }).OR).toContainEqual({ id: { in: ['c1'] } });
   });
 });
 

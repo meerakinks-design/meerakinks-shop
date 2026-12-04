@@ -79,6 +79,15 @@ describe('formulaire de contact : champs exigés selon les choix', () => {
     expect(errors(base({ idempotencyKey: 'court' }))?.idempotencyKey).toBeDefined();
   });
 
+  it('la case « recevoir les offres » n’a d’effet que pour une réponse par e-mail avec une adresse ; sinon la clé n’existe pas', () => {
+    const emailChannel = { replyChannel: 'EMAIL', email: 'awa@example.com', phone: '' };
+    expect(contactInputSchema.parse(base({ ...emailChannel, newsletterOptIn: true }))).toMatchObject({ newsletterOptIn: true, email: 'awa@example.com' });
+    expect(contactInputSchema.parse(base({ ...emailChannel, newsletterOptIn: false }))).not.toHaveProperty('newsletterOptIn');
+    expect(contactInputSchema.parse(base(emailChannel))).not.toHaveProperty('newsletterOptIn'); // jamais cochée d'avance
+    // cochée puis canal changé en WhatsApp : le consentement n'est pas transmis
+    expect(contactInputSchema.parse(base({ newsletterOptIn: true, email: 'awa@example.com' }))).not.toHaveProperty('newsletterOptIn');
+  });
+
   it('ne laisse passer que les champs connus (aucun champ inconnu ni piège dans le résultat)', () => {
     const parsed = contactInputSchema.parse(base({ role: 'admin', companyFax: '' })) as Record<string, unknown>;
     expect(Object.keys(parsed).sort()).toEqual(['email', 'idempotencyKey', 'message', 'name', 'orderReference', 'phoneE164', 'replyChannel', 'topic']);

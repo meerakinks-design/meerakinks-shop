@@ -12,6 +12,7 @@ import { HttpError } from '@/server/http';
 import { logError, logInfo } from '@/server/logger';
 import { purgeExpiredAnalytics } from '@/server/services/analytics.service';
 import { auditEntry, recordAudit } from '@/server/services/audit.service';
+import { deleteSubscriptionByEmail, purgePendingSubscribers } from '@/server/services/newsletter.service';
 import { purgeExpiredRateLimits } from '@/server/services/rate-limit';
 
 // Conservation des données clients (cahier §10.2) : on ANONYMISE, on ne supprime pas. Une commande figée garde ses
@@ -36,7 +37,7 @@ export interface AnonymizeResult {
 async function anonymizeCustomerInTransaction(tx: Prisma.TransactionClient, customerId: string, now: Date): Promise<AnonymizeResult> {
   const customer = await tx.customer.findUnique({
     where: { id: customerId },
-    select: { id: true, anonymizedAt: true, orders: { select: { id: true, deliveryStatus: true } } },
+    select: { id: true, anonymizedAt: true, email: true, orders: { select: { id: true, deliveryStatus: true } } },
   });
   if (!customer) throw new HttpError(404, 'NOT_FOUND', 'Client introuvable.');
 
@@ -75,6 +76,9 @@ async function anonymizeCustomerInTransaction(tx: Prisma.TransactionClient, cust
   // l'opération, pas la personne.
   await tx.payment.updateMany({ where: { orderId: { in: orderIds } }, data: { note: null } });
   await tx.orderStatusHistory.updateMany({ where: { orderId: { in: orderIds } }, data: { note: null } });
+
+  // Droit à l'oubli : l'abonnement à la newsletter de cette adresse disparaît avec le reste (ses envois partent avec, en cascade).
+  await deleteSubscriptionByEmail(tx, customer.email);
 
   await tx.customer.update({ where: { id: customerId }, data: anonymizedCustomerFields(customerId, now) });
   return { customerId, alreadyAnonymized: false, orders: orderIds.length, unreadableReceipts };
@@ -169,10 +173,12 @@ export async function purgeExpiredCustomers(options: { now?: Date; months?: numb
 /** Tâche planifiée quotidienne : empreintes anti-abus expirées (toujours) et fin de conservation des clients (si activée). */
 export async function runRetentionJob(
   options: { purgeCustomers: boolean; now?: Date },
-): Promise<{ rateLimitsPurged: true; analyticsPurged: number; customers: PurgeSummary | { enabled: false } }> {
+): Promise<{ rateLimitsPurged: true; analyticsPurged: number; pendingSubscribersPurged: number; customers: PurgeSummary | { enabled: false } }> {
   await purgeExpiredRateLimits();
   // Le détail des visites (analytique maison) est supprimé au bout de ANALYTICS_DETAIL_RETENTION_DAYS, sans condition.
   const analyticsPurged = await purgeExpiredAnalytics(options.now ? { now: options.now } : {});
-  if (!options.purgeCustomers) return { rateLimitsPurged: true, analyticsPurged, customers: { enabled: false } };
-  return { rateLimitsPurged: true, analyticsPurged, customers: await purgeExpiredCustomers(options.now ? { now: options.now } : {}) };
+  // Une inscription à la newsletter jamais confirmée est supprimée au bout de PENDING_PURGE_DAYS, sans condition.
+  const pendingSubscribersPurged = await purgePendingSubscribers(options.now);
+  if (!options.purgeCustomers) return { rateLimitsPurged: true, analyticsPurged, pendingSubscribersPurged, customers: { enabled: false } };
+  return { rateLimitsPurged: true, analyticsPurged, pendingSubscribersPurged, customers: await purgeExpiredCustomers(options.now ? { now: options.now } : {}) };
 }

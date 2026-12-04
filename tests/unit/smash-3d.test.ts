@@ -2,8 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SmashAudio, comboRatio, planCut, planEnd, planStart, planSwish, type Voice } from '@/lib/smash/audio';
-import { GlbError, computeNormals, multiply, parseGlb, transformPoint } from '@/lib/smash/glb';
-import { hslToRgb, POT_MODEL_FILES, TINT_CONFIG } from '@/lib/smash/gl3d';
+import { GlbError, computeNormals, multiply, parseGlb, transformPoint, type GlbNode } from '@/lib/smash/glb';
+import { capAlbedo, facesAreInsideOut, hslToRgb, POT_MODEL_FILES, reverseWinding, signedVolume, TINT_CONFIG } from '@/lib/smash/gl3d';
 import { chain, identity, pixelProjection, rotationPart, rotationY, translation } from '@/lib/smash/mat4';
 import { CUT, MAX_YAW, POT_SPAN, cutCoreScale, cutFlashAlpha, cutHalfOpacity, cutHalfSpread, cutHalfYaw, easeOutBack, potPose, potYaw } from '@/lib/smash/pose';
 import { SlashTrail } from '@/lib/smash/trail';
@@ -267,6 +267,80 @@ describe('attitude des pots et animation de coupe', () => {
     expect(cutFlashAlpha(CUT.flashMs)).toBe(0);
     expect(easeOutBack(1)).toBeCloseTo(1, 5);
     expect(easeOutBack(0.5)).toBeGreaterThan(0.5);
+  });
+});
+
+describe('sens des faces et face de coupe des moitiés', () => {
+  // Un tétraèdre régulier de côté 2√2 (volume 8/3), avec ses quatre sommets : l'ordre des indices fixe le sens des faces.
+  const tetrahedron = (indices: number[]): GlbNode => ({
+    name: 'tetra',
+    matrix: identity(),
+    primitives: [
+      {
+        positions: new Float32Array([1, 1, 1, 1, -1, -1, -1, 1, -1, -1, -1, 1]),
+        normals: new Float32Array(12),
+        uvs: null,
+        indices: new Uint16Array(indices),
+        material: 0,
+      },
+    ],
+  });
+  const facesOne = [0, 1, 2, 0, 3, 1, 0, 2, 3, 1, 3, 2];
+  const facesOther = [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3];
+
+  it('lit le sens des faces : le volume signé change de signe quand on retourne le modèle, sa valeur absolue est le volume', () => {
+    const one = signedVolume([tetrahedron(facesOne)]);
+    const other = signedVolume([tetrahedron(facesOther)]);
+    expect(Math.abs(one)).toBeCloseTo(8 / 3, 5);
+    expect(other).toBeCloseTo(-one, 5);
+    expect(facesAreInsideOut([tetrahedron(facesOne)])).not.toBe(facesAreInsideOut([tetrahedron(facesOther)]));
+    expect(signedVolume([])).toBe(0);
+    expect(facesAreInsideOut([])).toBe(false);
+  });
+
+  it('remettre un modèle à l’endroit : deux indices échangés par triangle, l’original intact, volume opposé', () => {
+    const original = new Uint16Array(facesOne);
+    const turned = reverseWinding(original);
+    expect(Array.from(original)).toEqual(facesOne);
+    expect(Array.from(turned.slice(0, 3))).toEqual([0, 2, 1]);
+    expect(turned).toBeInstanceOf(Uint16Array);
+    expect(reverseWinding(new Uint32Array([5, 6, 7])).slice(1)).toEqual(new Uint32Array([7, 6]));
+    expect(signedVolume([tetrahedron(Array.from(turned))])).toBeCloseTo(-signedVolume([tetrahedron(facesOne)]), 5);
+    // Un nombre d'indices qui n'est pas un multiple de 3 ne fait pas déborder le tableau.
+    expect(Array.from(reverseWinding(new Uint16Array([1, 2, 3, 4, 5])))).toEqual([1, 3, 2, 4, 5]);
+  });
+
+  it('chaque modèle livré a un sens des faces net, le même pour l’entier et pour ses moitiés (c’est ce qui permet de les remettre à l’endroit)', () => {
+    for (const kind of [...POT_KINDS, 'trap'] as const) {
+      const base = POT_MODEL_FILES[kind];
+      const whole = parseGlb(load(`${base}.glb`));
+      const halves = parseGlb(load(`${base}-cut.glb`)).nodes.filter((node) => !node.name.endsWith('cream_core'));
+      const wholeVolume = signedVolume(whole.nodes);
+      const halvesVolume = signedVolume(halves);
+      expect(Math.abs(wholeVolume), `${kind} : volume de l’entier`).toBeGreaterThan(1e-3);
+      expect(Math.abs(halvesVolume), `${kind} : volume des moitiés`).toBeGreaterThan(1e-3);
+      expect(Math.sign(halvesVolume), `${kind} : entier et moitiés dans le même sens`).toBe(Math.sign(wholeVolume));
+    }
+  });
+
+  it('la face de coupe est de la crème teintée comme le disque de crème, et change avec la catégorie', () => {
+    const peach = capAlbedo(hslToRgb(30, 50, 86));
+    const mint = capAlbedo(hslToRgb(150, 50, 86));
+    for (const channel of [...peach, ...mint]) {
+      expect(Number.isFinite(channel)).toBe(true);
+      expect(channel).toBeGreaterThan(0);
+    }
+    expect(peach).not.toEqual(mint);
+    // Une crème claire reste claire : la face de coupe n'est jamais sombre.
+    expect(Math.min(...peach)).toBeGreaterThan(0.4);
+    // Sans teinte précise, le jeu retombe sur la crème de base.
+    expect(capAlbedo([0.9686, 0.8706, 0.698]).every((channel) => channel > 0.5)).toBe(true);
+  });
+
+  it('la coupe laisse voir la face de coupe : les moitiés tournent de moins de 90°, sinon chacune montre toute la largeur du pot', () => {
+    expect(CUT.swingYaw).toBeGreaterThan(0.4);
+    expect(CUT.swingYaw).toBeLessThan(Math.PI / 2 - 0.3);
+    expect(CUT.spread).toBeGreaterThan(0.2);
   });
 });
 

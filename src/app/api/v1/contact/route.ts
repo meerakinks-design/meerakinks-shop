@@ -6,6 +6,7 @@ import { hashIdentifier } from '@/server/auth/tokens';
 import { HttpError, assertSameOrigin, getClientIp, jsonOk, readJson, withApi } from '@/server/http';
 import { logInfo } from '@/server/logger';
 import { sendContactMessage } from '@/server/services/contact.service';
+import { requestSubscriptionQuietly } from '@/server/services/newsletter.service';
 import { consumeRateLimit } from '@/server/services/rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -42,5 +43,7 @@ export const POST = withApi(async (request) => {
   const input = contactInputSchema.parse(body);
   await enforceRateLimit(`contact:who:${hashIdentifier(input.phoneE164 ?? input.email ?? input.name)}`, CONTACT_RATE_LIMITS.perContact);
   await sendContactMessage(input);
+  // Case « recevoir les offres » cochée : demande d'inscription (double opt-in : un e-mail de confirmation part). Ne fait jamais échouer le message.
+  if (input.newsletterOptIn && input.email) await requestSubscriptionQuietly(input.email, { source: 'CONTACT', sendConfirmation: true });
   return jsonOk({ sent: true }, 201);
 });

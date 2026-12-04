@@ -20,12 +20,15 @@
 //    WebAssembly que le navigateur refuse de compiler sans ce mot-clé. Il n'autorise QUE WebAssembly, jamais eval() ni new Function().
 //  - `blob:` en connect-src : three.js (scène 3D de la landing) relit les textures embarquées dans les GLB via une URL
 //    blob: créée par le navigateur lui-même ; les GLB sont servis en local (`/models`, 'self').
-//  - Aucun joker (*) : chaque origine est nommée.
+//  - Vidéos par lien : `frame-src` nomme les cinq plateformes (YouTube, TikTok, Facebook, Instagram, Vimeo) ; `media-src` accepte https: pour les fichiers vidéo directs.
+//  - Aucun joker (*) : chaque origine est nommée (sauf le schéma https: des fichiers vidéo).
 
 const CLOUDINARY_IMAGES = 'https://res.cloudinary.com';
 const CLOUDINARY_UPLOAD = 'https://api.cloudinary.com';
 const OSM_TILES = 'https://tile.openstreetmap.org';
 const VERCEL_ANALYTICS_DEBUG = 'https://va.vercel-scripts.com';
+// Vidéos collées par lien (src/lib/video-link.ts) : seules ces cinq plateformes peuvent être lues dans un cadre.
+const VIDEO_FRAMES = ['https://www.youtube-nocookie.com', 'https://www.tiktok.com', 'https://www.facebook.com', 'https://www.instagram.com', 'https://player.vimeo.com'];
 
 /**
  * @param {{ isDev?: boolean, allowMapTiles?: boolean }} [options]
@@ -41,9 +44,10 @@ export function buildCsp({ isDev = false, allowMapTiles = false } = {}) {
     'img-src': ["'self'", 'data:', 'blob:', CLOUDINARY_IMAGES, ...(allowMapTiles ? [OSM_TILES] : [])],
     'font-src': ["'self'", 'data:'],
     'connect-src': ["'self'", 'blob:', CLOUDINARY_UPLOAD, ...(isDev ? ['ws://localhost:*', 'http://localhost:*', VERCEL_ANALYTICS_DEBUG] : [])],
-    'media-src': ["'self'", CLOUDINARY_IMAGES],
+    // `https:` : un lien direct vers un fichier .mp4 / .webm / .mov peut venir de n'importe quel hébergeur ; un fichier vidéo ne peut pas exécuter de code.
+    'media-src': ["'self'", CLOUDINARY_IMAGES, 'https:'],
     'manifest-src': ["'self'"],
-    'frame-src': ["'none'"],
+    'frame-src': VIDEO_FRAMES,
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],

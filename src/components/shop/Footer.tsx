@@ -7,6 +7,7 @@ import { buildContactLinks, contactLinkTarget, type ContactLink } from '@/lib/sh
 import type { PublicSettings } from '@/server/services/catalog.queries';
 import { FooterCredit } from './FooterCredit';
 import { FooterMark } from './FooterMark';
+import { NewsletterForm } from './NewsletterForm';
 import { SmashGame } from './SmashGame';
 import { SocialIcon } from './SocialIcons';
 
@@ -45,6 +46,7 @@ export function Footer({ settings, showCollections, accents = [] }: { settings: 
               ))}
             </nav>
           )}
+          <NewsletterForm />
         </section>
 
         <nav className="footer-col footer-col-nav" aria-labelledby="footer-nav-title">

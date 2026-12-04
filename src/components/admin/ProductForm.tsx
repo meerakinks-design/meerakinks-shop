@@ -81,7 +81,7 @@ function toFormValues(initial?: ProductFormInitial): FormValues {
     description: initial?.description ?? '',
     characteristics: initial?.characteristics.join('\n') ?? '',
     usageAdvice: initial?.usageAdvice ?? '',
-    usageVideo: initial?.usageVideoUrl && initial.usageVideoPublicId ? { url: initial.usageVideoUrl, publicId: initial.usageVideoPublicId } : null,
+    usageVideo: initial?.usageVideoUrl ? { url: initial.usageVideoUrl, publicId: initial.usageVideoPublicId ?? null } : null,
     status: initial?.status ?? 'DRAFT',
     isFeatured: initial?.isFeatured ?? false,
     seoTitle: initial?.seoTitle ?? '',
@@ -208,7 +208,7 @@ export function ProductForm({ initial, categories }: ProductFormProps) {
       )}
 
       <p className="help-text video-jump">
-        <a href="#video">↓ Aller à la vidéo d’utilisation</a> (envoi de la vidéo : plus bas, après les photos)
+        <a href="#video">↓ Aller à la vidéo d’utilisation</a> (dépôt ou lien de la vidéo : plus bas, après les photos)
       </p>
 
       <div className="form-columns">
@@ -355,8 +355,8 @@ export function ProductForm({ initial, categories }: ProductFormProps) {
           <VideoUploader
             value={values.usageVideo}
             onChange={(usageVideo) => setValues((current) => ({ ...current, usageVideo }))}
-            legend="Envoyer la vidéo"
-            help="Une courte vidéo qui montre comment utiliser ce produit (ou cette offre) : elle s’affiche en bas de sa page. MP4, WebM ou MOV, 100 Mo maximum, envoyée directement chez Cloudinary."
+            legend="Ajouter la vidéo"
+            help="Une courte vidéo qui montre comment utiliser ce produit (ou cette offre) : elle s’affiche en bas de sa page. Dépose un fichier (MP4, WebM ou MOV, 100 Mo maximum) ou colle le lien d’une vidéo TikTok, YouTube, Facebook, Instagram ou Vimeo."
           />
           {renderError('usageVideo')}
         </section>

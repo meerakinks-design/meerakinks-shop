@@ -2,11 +2,13 @@ import Link from 'next/link';
 import { COMMON, GAMMES, type CatalogueEntry } from '@/content/catalogue';
 import { cloudinaryVideoPoster, cloudinaryVideoSrc } from '@/lib/cloudinary-url';
 import { FICHE } from '@/content/fiche-produit';
+import { embeddedVideo } from '@/lib/video-link';
 import { productPath } from '@/lib/constants/routes';
 import { findEntry, isBundle, isProduct } from '@/lib/shop/catalogue';
 import type { FicheCardRow } from '@/lib/shop/catalogue';
 import { effectivePrice } from '@/lib/shop/product-display';
 import { PRECAUTION_COLUMNS, parseSheet, precautionFlags, splitEmails, type ProductSheet } from '@/lib/shop/product-sheet';
+import { EmbedFrame } from './EmbedFrame';
 import { FichePrice } from './FichePrice';
 import { Price } from './Price';
 import { GammeDot } from './ShowcaseCard';
@@ -84,16 +86,31 @@ function FicheLabel({ sheet }: { sheet: ProductSheet }) {
   );
 }
 
-/** Vidéo d'utilisation (Cloudinary) : image d'attente, commandes, lecture sans son au départ ; le téléchargement ne démarre qu'au clic (preload none). */
+/**
+ * Lecteur d'une vidéo d'utilisation, quelle que soit son origine : une plateforme (YouTube, TikTok, Facebook, Instagram, Vimeo : lue dans un cadre au format
+ * de la vidéo), un fichier envoyé chez Cloudinary (image d'attente, version allégée) ou un lien direct vers un fichier .mp4 / .webm / .mov.
+ * Le téléchargement d'un fichier ne démarre qu'au clic (preload none).
+ */
+export function UsageMedia({ url, name, width = 960 }: { url: string; name: string; width?: number }) {
+  const label = FICHE.video.label(name);
+  const link = embeddedVideo(url);
+  if (link) return <EmbedFrame link={link} title={label} />;
+  const ours = url.includes('/video/upload/');
+  return (
+    // eslint-disable-next-line jsx-a11y/media-has-caption
+    <video controls playsInline preload="none" poster={ours ? cloudinaryVideoPoster(url, width) : undefined} aria-label={label}>
+      <source src={cloudinaryVideoSrc(url, width)} />
+      {FICHE.video.unsupported}
+    </video>
+  );
+}
+
+/** Vidéo d'utilisation de la fiche produit. */
 export function UsageVideo({ url, name, title }: { url: string; name: string; title: string }) {
   return (
     <section className="fiche-card fiche-video" aria-labelledby="fiche-video">
       <h2 id="fiche-video">{title}</h2>
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-      <video controls playsInline preload="none" poster={cloudinaryVideoPoster(url)} aria-label={FICHE.video.label(name)}>
-        <source src={cloudinaryVideoSrc(url)} />
-        {FICHE.video.unsupported}
-      </video>
+      <UsageMedia url={url} name={name} />
     </section>
   );
 }
@@ -222,11 +239,7 @@ export function BundleSections({ components, sheet, entry, video, name }: { comp
                 {row.usageVideoUrl && (
                   <details className="fiche-howto-video">
                     <summary>{FICHE.howto.video}</summary>
-                    {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-                    <video controls playsInline preload="none" poster={cloudinaryVideoPoster(row.usageVideoUrl, 640)} aria-label={FICHE.video.label(row.name)}>
-                      <source src={cloudinaryVideoSrc(row.usageVideoUrl, 640)} />
-                      {FICHE.video.unsupported}
-                    </video>
+                    <UsageMedia url={row.usageVideoUrl} name={row.name} width={640} />
                   </details>
                 )}
               </div>

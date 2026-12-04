@@ -53,6 +53,79 @@ export interface Pose {
   opacity: number;
   /** Couleur de la catégorie (teint). */
   tint: Rgb;
+  /** Crème de la catégorie (même couleur que le disque de crème) : sert à la face de coupe des moitiés. */
+  cream?: Rgb;
+}
+
+/** Crème des modèles (CREAM_COLOR de tools/optimize-product-glb.py), avant teinte. */
+const CREAM_BASE: Rgb = [0.9686, 0.8706, 0.698];
+/** Part du teint de la catégorie dans la crème (disque de crème et face de coupe). */
+const CREAM_TINT_AMOUNT = 0.88;
+
+/**
+ * Couleur plate de la face de coupe d'une moitié : la crème du disque, teintée comme lui. Les moitiés sont des coques creuses (le fichier
+ * n'a pas de face de coupe) : sans ça, en pivotant pour montrer leur coupe, on regarde l'intérieur de la coque, qui porte la même étiquette
+ * que l'extérieur, et le pot a l'air de s'être dupliqué.
+ */
+export function capAlbedo(cream: Rgb): Rgb {
+  const luma = 0.299 * CREAM_BASE[0] + 0.587 * CREAM_BASE[1] + 0.114 * CREAM_BASE[2];
+  const gain = 0.38 + 0.95 * luma;
+  const mix = (channel: 0 | 1 | 2) => CREAM_BASE[channel] * (1 - CREAM_TINT_AMOUNT) + cream[channel] * gain * CREAM_TINT_AMOUNT;
+  return [mix(0), mix(1), mix(2)];
+}
+
+/**
+ * Volume signé des nœuds, dans le repère du modèle : positif quand les triangles, vus de l'extérieur, sont dans le sens direct (faces tournées
+ * vers l'extérieur), négatif quand le modèle est « retourné ». Les moitiés d'un pot, ouvertes au plan de coupe, donnent le même signe que le pot entier.
+ */
+export function signedVolume(nodes: readonly GlbNode[]): number {
+  let count = 0;
+  const centre = [0, 0, 0];
+  for (const node of nodes) {
+    for (const primitive of node.primitives) {
+      for (let vertex = 0; vertex < primitive.positions.length; vertex += 3) {
+        const point = transformPoint(node.matrix, primitive.positions[vertex] as number, primitive.positions[vertex + 1] as number, primitive.positions[vertex + 2] as number);
+        centre[0] = (centre[0] as number) + point[0];
+        centre[1] = (centre[1] as number) + point[1];
+        centre[2] = (centre[2] as number) + point[2];
+        count += 1;
+      }
+    }
+  }
+  if (count === 0) return 0;
+  const [cx, cy, cz] = [(centre[0] as number) / count, (centre[1] as number) / count, (centre[2] as number) / count];
+  let volume = 0;
+  for (const node of nodes) {
+    for (const primitive of node.primitives) {
+      const corner = (index: number): [number, number, number] => {
+        const point = transformPoint(node.matrix, primitive.positions[index * 3] as number, primitive.positions[index * 3 + 1] as number, primitive.positions[index * 3 + 2] as number);
+        return [point[0] - cx, point[1] - cy, point[2] - cz];
+      };
+      for (let triangle = 0; triangle < primitive.indices.length; triangle += 3) {
+        const a = corner(primitive.indices[triangle] as number);
+        const b = corner(primitive.indices[triangle + 1] as number);
+        const c = corner(primitive.indices[triangle + 2] as number);
+        volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+      }
+    }
+  }
+  return volume;
+}
+
+/** Vrai quand les faces du groupe de nœuds regardent vers l'intérieur : l'outil d'allègement livre ainsi les pots ronds (option --round). */
+export function facesAreInsideOut(nodes: readonly GlbNode[]): boolean {
+  return signedVolume(nodes) < -1e-9;
+}
+
+/** Les mêmes triangles dans l'autre sens (deux indices échangés par triangle), dans le même type de tableau. */
+export function reverseWinding<T extends Uint16Array | Uint32Array>(indices: T): T {
+  const out = indices.slice() as T;
+  for (let triangle = 0; triangle + 2 < out.length; triangle += 3) {
+    const second = out[triangle + 1] as number;
+    out[triangle + 1] = out[triangle + 2] as number;
+    out[triangle + 2] = second;
+  }
+  return out;
 }
 
 interface GpuMaterial {
@@ -121,15 +194,23 @@ uniform float uMetal;
 uniform float uRough;
 uniform float uOpacity;
 uniform float uCream;
+uniform float uCap;
+uniform vec3 uCapNormal;
+uniform vec3 uCapColor;
 void main() {
+  bool inside = !gl_FrontFacing;
+  // Moitié de pot : ce qu'on voit « de l'intérieur » est la face de coupe, une surface plane de crème (et non l'envers de l'étiquette).
+  bool cap = inside && uCap > 0.5;
   vec3 n = normalize(vNormal);
-  if (!gl_FrontFacing) n = -n;
+  if (inside) n = -n;
+  if (cap) n = normalize(uCapNormal);
   vec4 base = uColor;
   if (uHasTex > 0.5) base *= texture2D(uTex, vUv);
   vec3 albedo = base.rgb;
   float luma = dot(albedo, vec3(0.299, 0.587, 0.114));
   vec3 recolor = uTint * (0.38 + 0.95 * luma);
   albedo = mix(albedo, recolor, uTintAmount);
+  if (cap) albedo = uCapColor;
 
   vec3 light = normalize(vec3(-0.5, 0.62, 0.78));
   float ndl = dot(n, light);
@@ -139,13 +220,13 @@ void main() {
 
   vec3 view = vec3(0.0, 0.0, 1.0);
   vec3 half_ = normalize(light + view);
-  float gloss = 1.0 - uRough;
+  float gloss = cap ? 0.3 : 1.0 - uRough;
   float spec = pow(max(dot(n, half_), 0.0), mix(14.0, 140.0, gloss)) * (0.25 + 0.75 * gloss);
   vec3 refl = reflect(-view, n);
   float sky = smoothstep(-0.35, 0.85, refl.y);
   vec3 env = mix(vec3(0.30, 0.24, 0.22), vec3(1.0, 0.97, 0.93), sky);
   float fresnel = pow(1.0 - max(dot(n, view), 0.0), 3.0);
-  vec3 color = lit + env * (fresnel * (0.18 + 0.5 * gloss) + uMetal * 0.5 * luma) + vec3(1.0, 0.98, 0.94) * spec * (0.5 + 0.5 * gloss);
+  vec3 color = lit + env * (fresnel * (0.18 + 0.5 * gloss) + (cap ? 0.0 : uMetal) * 0.5 * luma) + vec3(1.0, 0.98, 0.94) * spec * (0.5 + 0.5 * gloss);
   color += uCream * albedo * 0.16 * (1.0 - clamp(ndl, 0.0, 1.0));
   color = clamp(color, 0.0, 1.0);
   gl_FragColor = vec4(color * uOpacity, uOpacity);
@@ -182,6 +263,9 @@ interface Uniforms {
   rough: WebGLUniformLocation | null;
   opacity: WebGLUniformLocation | null;
   cream: WebGLUniformLocation | null;
+  cap: WebGLUniformLocation | null;
+  capNormal: WebGLUniformLocation | null;
+  capColor: WebGLUniformLocation | null;
 }
 
 type FetchLike = (url: string) => Promise<{ ok: boolean; arrayBuffer(): Promise<ArrayBuffer> }>;
@@ -211,7 +295,7 @@ export class Pots3D {
     this.uniforms = {
       mvp: location('uMvp'), rot: location('uRot'), color: location('uColor'), tex: location('uTex'), hasTex: location('uHasTex'),
       tint: location('uTint'), tintAmount: location('uTintAmount'), metal: location('uMetal'), rough: location('uRough'),
-      opacity: location('uOpacity'), cream: location('uCream'),
+      opacity: location('uOpacity'), cream: location('uCream'), cap: location('uCap'), capNormal: location('uCapNormal'), capColor: location('uCapColor'),
     };
     canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault();
@@ -305,7 +389,9 @@ export class Pots3D {
     const shift = direction * (model.seam + spread);
     const pivotX = px + shift;
     const world = chain(this.placement(pose), translation(pivotX, 0, pz), rotationY(pose.yaw), translation(-pivotX, 0, -pz), translation(shift, 0, 0), model.normalize);
-    this.drawParts(kind, side === 'pos' ? model.pos : model.neg, world, pose, true);
+    // La face de coupe regarde vers l'autre moitié : vers −x pour la moitié x ≥ 0, vers +x pour l'autre. Le bocal piège a ses propres faces de coupe.
+    const capSide = kind === 'trap' ? 0 : side === 'pos' ? -1 : 1;
+    this.drawParts(kind, side === 'pos' ? model.pos : model.neg, world, pose, true, capSide);
   }
 
   /** Le disque de crème visible au cœur de la coupe : il pivote pour faire face à l'observateur. */
@@ -343,7 +429,7 @@ export class Pots3D {
     return chain(translation(pose.x, -pose.y, 0), rotationZ(-pose.roll), rotationX(pose.pitch), scaling(pose.size, pose.size, pose.size));
   }
 
-  private drawParts(kind: PotKind, parts: readonly GpuPart[], world: Mat4, pose: Pose, forceDoubleSided: boolean): void {
+  private drawParts(kind: PotKind, parts: readonly GpuPart[], world: Mat4, pose: Pose, forceDoubleSided: boolean, capSide: -1 | 0 | 1 = 0): void {
     if (parts.length === 0 || this.lost) return;
     const { gl, uniforms } = this;
     const projection = pixelProjection(this.width, this.height, Math.max(1000, pose.size * 4));
@@ -352,13 +438,21 @@ export class Pots3D {
     for (const part of parts) {
       const matrix = chain(world, part.matrix);
       gl.uniformMatrix4fv(uniforms.mvp, false, chain(projection, matrix));
-      gl.uniformMatrix3fv(uniforms.rot, false, rotationPart(matrix));
+      const rotation = rotationPart(matrix);
+      gl.uniformMatrix3fv(uniforms.rot, false, rotation);
+      // Normale de la face de coupe dans le repère de la vue : l'axe x de la moitié (première colonne de la rotation), de sens `capSide`.
+      gl.uniform1f(uniforms.cap, capSide === 0 ? 0 : 1);
+      if (capSide !== 0) {
+        gl.uniform3f(uniforms.capNormal, capSide * (rotation[0] as number), capSide * (rotation[1] as number), capSide * (rotation[2] as number));
+        const albedo = capAlbedo(pose.cream ?? CREAM_BASE);
+        gl.uniform3f(uniforms.capColor, albedo[0], albedo[1], albedo[2]);
+      }
       for (const primitive of part.primitives) {
         const { material } = primitive;
         const tinted = material.cream || tint.materials.includes(material.index);
         gl.uniform4f(uniforms.color, material.color[0], material.color[1], material.color[2], material.color[3]);
         gl.uniform3f(uniforms.tint, pose.tint[0], pose.tint[1], pose.tint[2]);
-        gl.uniform1f(uniforms.tintAmount, material.cream ? 0.88 : tinted ? tint.amount : 0);
+        gl.uniform1f(uniforms.tintAmount, material.cream ? CREAM_TINT_AMOUNT : tinted ? tint.amount : 0);
         gl.uniform1f(uniforms.metal, material.metallic);
         gl.uniform1f(uniforms.rough, material.roughness);
         gl.uniform1f(uniforms.opacity, pose.opacity);
@@ -403,14 +497,17 @@ export class Pots3D {
     const center = [(whole.bounds.min[0] + whole.bounds.max[0]) / 2, (whole.bounds.min[1] + whole.bounds.max[1]) / 2, (whole.bounds.min[2] + whole.bounds.max[2]) / 2] as const;
     const normalize = chain(scaling(scale, scale, scale), translation(-center[0], -center[1], -center[2]));
 
-    const toPart = (node: GlbNode, model: GlbModel, textures: (WebGLTexture | null)[]): GpuPart => ({
+    // `insideOut` : le groupe de nœuds est livré avec les faces vers l'intérieur ; on le remet à l'endroit pour que « face avant » veuille dire « extérieur ».
+    const toPart = (node: GlbNode, model: GlbModel, textures: (WebGLTexture | null)[], insideOut: boolean): GpuPart => ({
       matrix: node.matrix,
       primitives: node.primitives.map((primitive) => {
         const vertexCount = primitive.positions.length / 3;
         const data = new Float32Array(vertexCount * 8);
+        const indices = insideOut ? reverseWinding(primitive.indices) : primitive.indices;
+        const sense = insideOut ? -1 : 1;
         for (let vertex = 0; vertex < vertexCount; vertex += 1) {
           data.set(primitive.positions.subarray(vertex * 3, vertex * 3 + 3), vertex * 8);
-          data.set(primitive.normals.subarray(vertex * 3, vertex * 3 + 3), vertex * 8 + 3);
+          data.set([sense * (primitive.normals[vertex * 3] as number), sense * (primitive.normals[vertex * 3 + 1] as number), sense * (primitive.normals[vertex * 3 + 2] as number)], vertex * 8 + 3);
           if (primitive.uvs) data.set(primitive.uvs.subarray(vertex * 2, vertex * 2 + 2), vertex * 8 + 6);
         }
         const vbo = gl.createBuffer();
@@ -419,7 +516,7 @@ export class Pots3D {
         gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, primitive.indices, gl.STATIC_DRAW);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
         const source = model.materials[primitive.material];
         const image = source?.baseColorImage ?? null;
         const material: GpuMaterial = {
@@ -431,7 +528,7 @@ export class Pots3D {
           doubleSided: source?.doubleSided ?? false,
           cream: source?.name === 'Cream interior',
         };
-        return { vbo, ibo, count: primitive.indices.length, indexType: primitive.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, material };
+        return { vbo, ibo, count: indices.length, indexType: indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, material };
       }),
     });
 
@@ -448,15 +545,19 @@ export class Pots3D {
       return (min + max) / 2;
     };
 
-    const wholeParts = whole.nodes.map((node) => toPart(node, whole, wholeTextures));
+    const isCore = (node: GlbNode): boolean => node.name.endsWith('cream_core');
+    const wholeInsideOut = facesAreInsideOut(whole.nodes);
+    const halvesInsideOut = facesAreInsideOut(cut.nodes.filter((node) => !isCore(node)));
+    const coreInsideOut = facesAreInsideOut(cut.nodes.filter(isCore));
+    const wholeParts = whole.nodes.map((node) => toPart(node, whole, wholeTextures, wholeInsideOut));
     const pos: GpuPart[] = [];
     const neg: GpuPart[] = [];
     const core: GpuPart[] = [];
     const posBounds = { min: [Infinity, Infinity], max: [-Infinity, -Infinity] };
     const negBounds = { min: [Infinity, Infinity], max: [-Infinity, -Infinity] };
     for (const node of cut.nodes) {
-      const part = toPart(node, cut, cutTextures);
-      if (node.name.endsWith('cream_core')) {
+      const part = toPart(node, cut, cutTextures, isCore(node) ? coreInsideOut : halvesInsideOut);
+      if (isCore(node)) {
         core.push(part);
         continue;
       }

@@ -33,12 +33,15 @@ import '@/styles/smash.css';
 import '@/styles/spaghetti.css';
 import '@/styles/ui.css';
 import '@/styles/showcase.css';
+import '@/styles/embed.css';
 import '@/styles/fiche.css';
 import '@/styles/testimonials.css';
 import '@/styles/stage.css';
 import '@/styles/titles.css';
 import '@/styles/reading.css';
 import '@/styles/gooey.css';
+import '@/styles/promo.css';
+import '@/styles/newsletter.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPublicSettings();

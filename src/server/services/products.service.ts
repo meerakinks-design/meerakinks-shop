@@ -132,11 +132,11 @@ function assertImagesAreOurs(images: ProductData['images']): void {
   }
 }
 
-/** Une vidéo d'utilisation n'est acceptée que si elle vient de NOTRE compte Cloudinary, dossier des vidéos. */
+/** Un fichier vidéo n'est accepté que s'il vient de NOTRE compte Cloudinary, dossier des vidéos. Un lien (YouTube, TikTok…), sans identifiant, a déjà été vérifié par le schéma. */
 function assertVideoIsOurs(video: ProductData['usageVideo']): void {
-  if (!video) return;
+  if (!video || !video.publicId) return;
   const { cloudName } = getCloudinaryConfig();
-  if (!isOwnCloudinaryVideo(video, cloudName, CLOUDINARY_VIDEO_FOLDER)) {
+  if (!isOwnCloudinaryVideo({ url: video.url, publicId: video.publicId }, cloudName, CLOUDINARY_VIDEO_FOLDER)) {
     throw new HttpError(422, 'VALIDATION_ERROR', 'Cette vidéo n’est pas valide. Renvoie-la depuis le formulaire.', {
       fields: { usageVideo: ['Cette vidéo n’est pas valide. Renvoie-la depuis le formulaire.'] },
     });

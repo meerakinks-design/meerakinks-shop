@@ -11,6 +11,35 @@ export interface AdminSearchQuery {
   amount: number | null;
 }
 
+/** Une ligne de la liste qui s'ouvre sous la loupe du back-office (texte déjà prêt, lien vers la commande, le client ou le produit). */
+export interface AdminLiveHit {
+  id: string;
+  href: string;
+  title: string;
+  subtitle: string;
+  /** Montant, ou nombre de commandes. */
+  meta: string | null;
+  /** Statuts d'une commande (« En attente · Acompte attendu »). */
+  badge: string | null;
+}
+
+export interface AdminLiveGroup {
+  key: 'orders' | 'customers' | 'products';
+  title: string;
+  /** Nombre total de résultats (la liste `hits` est courte). */
+  total: number;
+  hits: AdminLiveHit[];
+  /** Page qui montre tous les résultats de ce groupe (liste des commandes, des clients) ; null s'il n'y en a pas. */
+  moreHref: string | null;
+}
+
+export interface AdminLiveResult {
+  query: string;
+  /** Page « Recherche » complète : tous les groupes, plus de lignes. */
+  allHref: string;
+  groups: AdminLiveGroup[];
+}
+
 /** Nettoie le texte venu de l'adresse (/admin/recherche?q=…). */
 export function cleanAdminQuery(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, ADMIN_SEARCH_MAX_LENGTH) : '';

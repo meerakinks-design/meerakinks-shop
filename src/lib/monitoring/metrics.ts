@@ -62,7 +62,7 @@ export const METRICS: Record<ServiceKey, readonly MetricDefinition[]> = {
     { key: 'function_invocations', label: 'Appels de fonctions', unit: 'count', period: 'month', limit: VERCEL_LIMITS.function_invocations },
   ],
   RESEND: [
-    { key: 'emails_day', label: 'E-mails envoyés aujourd’hui', unit: 'count', period: 'day', limit: RESEND_LIMITS.emails_day, hint: 'Jour UTC (remise à zéro à minuit, heure d’Abidjan). Les e-mails envoyés par la boîte d’envoi sont comptés ; les messages du formulaire de contact (envoi direct) ne le sont pas.' },
+    { key: 'emails_day', label: 'E-mails envoyés aujourd’hui', unit: 'count', period: 'day', limit: RESEND_LIMITS.emails_day, hint: 'Jour UTC (remise à zéro à minuit, heure d’Abidjan). Les e-mails de la boîte d’envoi et les envois de la newsletter sont comptés ; les messages du formulaire de contact et les e-mails de confirmation d’inscription (envoi direct) ne le sont pas.' },
     { key: 'emails_month', label: 'E-mails envoyés ce mois-ci', unit: 'count', period: 'month', limit: RESEND_LIMITS.emails_month, hint: 'Mois civil. Même périmètre que le compteur du jour.' },
     { key: 'emails_failed_month', label: 'E-mails abandonnés ce mois-ci', unit: 'count', period: 'month', limit: null, hint: 'E-mails que le serveur a renoncé à envoyer après plusieurs tentatives.' },
   ],

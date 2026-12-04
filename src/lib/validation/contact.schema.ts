@@ -38,6 +38,8 @@ export const contactInputSchema = z
       .refine((value) => value.length <= CONTACT_LIMITS.message, tooLong(CONTACT_LIMITS.message))
       .refine((value) => !CONTROL_CHARACTERS_EXCEPT_NEWLINE.test(value), FORBIDDEN_CHARACTERS),
     consent: z.literal(true, { errorMap: () => ({ message: 'Cochez la case pour envoyer votre message.' }) }),
+    /** Case « Je veux recevoir les offres par e-mail » : non précochée, facultative. N'a d'effet qu'avec une adresse e-mail. */
+    newsletterOptIn: z.boolean().optional(),
     idempotencyKey: z.string({ required_error: 'Clé manquante.' }).regex(IDEMPOTENCY_KEY_PATTERN, 'Clé invalide.'),
     /** Champ piège : un humain ne le voit pas. Traité par la route avant la validation. */
     companyFax: z.string().optional(),
@@ -69,6 +71,8 @@ export const contactInputSchema = z
       orderReference: data.topic === 'ORDER' ? data.orderReference : undefined,
       message: data.message,
       idempotencyKey: data.idempotencyKey,
+      // Seulement quand la case est cochée, que la réponse se fait par e-mail ET qu'une adresse est donnée : sinon la clé n'existe pas.
+      ...(data.newsletterOptIn === true && data.replyChannel === 'EMAIL' && data.email ? { newsletterOptIn: true as const } : {}),
     };
   });
 

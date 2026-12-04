@@ -35,9 +35,9 @@ export function VoiceCard({ entry, tone }: { entry: ClientFeedback; tone: Avatar
 }
 
 /**
- * Retours clientes écrits (section Témoignages), version « à plat » : téléphone = cartes balayées au doigt et qui avancent seules toutes les 4 s
- * (VoicesRegion) ; ordinateur sans animation = colonnes. Le texte est dans le HTML envoyé par le serveur, sans JavaScript. Sur ordinateur avec
- * animations, le mur épinglé (TestimonialsPin) prend le relais. Aucune note ni étoile : aucune n'a été collectée.
+ * Retours clientes écrits (section Témoignages) : téléphone = cartes balayées au doigt et qui avancent seules toutes les 4 s (VoicesRegion) ;
+ * ordinateur = trois colonnes, tout est visible (aucun épinglage). Le texte est dans le HTML envoyé par le serveur, sans JavaScript.
+ * Aucune note ni étoile : aucune n'a été collectée.
  */
 export function ClientFeedbackWall({ items, label }: ClientFeedbackWallProps) {
   if (items.length === 0) return null;

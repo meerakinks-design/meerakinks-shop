@@ -8,6 +8,7 @@ import { createIdempotencyKey } from '@/lib/shop/checkout-form';
 import { DEFAULT_DIAL_CODE } from '@/lib/shop/phone';
 import { contactInputSchema } from '@/lib/validation/contact.schema';
 import { PhoneInput } from './PhoneInput';
+import { NEWSLETTER_TEXT } from '@/content/newsletter';
 
 const copy = LANDING.contact.form;
 
@@ -21,6 +22,8 @@ interface Values {
   orderReference: string;
   message: string;
   consent: boolean;
+  /** Case « recevoir les offres par e-mail » : non précochée. */
+  newsletterOptIn: boolean;
   companyFax: string;
 }
 
@@ -38,6 +41,7 @@ const emptyValues = (): Values => ({
   orderReference: '',
   message: '',
   consent: false,
+  newsletterOptIn: false,
   companyFax: '',
 });
 
@@ -254,6 +258,18 @@ export function ContactForm({ whatsappHref }: { whatsappHref: string | null }) {
           {remaining <= 100 ? ` (${remaining} restants)` : ''}
         </p>
       </div>
+
+      {values.replyChannel === 'EMAIL' && (
+        <div className="field field-full">
+          <label className="check-row" htmlFor={id('newsletter')}>
+            <input id={id('newsletter')} type="checkbox" name="newsletterOptIn" checked={values.newsletterOptIn} onChange={(event) => change('newsletterOptIn', event.target.checked)} aria-describedby={`${id('newsletter')}-hint`} />
+            <span>{NEWSLETTER_TEXT.consentLabel}</span>
+          </label>
+          <p id={`${id('newsletter')}-hint`} className="help-text">
+            {NEWSLETTER_TEXT.consentHint}
+          </p>
+        </div>
+      )}
 
       <div className="field field-full">
         <label className="check-row" htmlFor={id('consent')}>

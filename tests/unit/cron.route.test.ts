@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { processOutbox } = vi.hoisted(() => ({ processOutbox: vi.fn() }));
+const { processOutbox, processNewsletterCron } = vi.hoisted(() => ({ processOutbox: vi.fn(), processNewsletterCron: vi.fn() }));
 vi.mock('@/server/services/notifications.service', () => ({ processOutbox }));
+vi.mock('@/server/services/newsletter-campaign.service', () => ({ processNewsletterCron }));
 vi.mock('@/server/logger', () => ({ logInfo: vi.fn(), logError: vi.fn() }));
 
 const SECRET = 'un-secret-de-cron-bien-long-1234';
@@ -23,6 +24,7 @@ const call = async (get: Awaited<ReturnType<typeof loadGet>>, req: Request) => {
 beforeEach(() => {
   vi.clearAllMocks();
   processOutbox.mockResolvedValue(SUMMARY);
+  processNewsletterCron.mockResolvedValue({ started: 0, campaigns: 0, sent: 0, pendingPurged: 0 });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -33,6 +35,23 @@ describe('GET /api/cron/send-emails', () => {
     expect(response.status).toBe(200);
     expect(json).toMatchObject({ ok: true, data: SUMMARY });
     expect(processOutbox).toHaveBeenCalledTimes(1);
+  });
+
+  it('les e-mails de COMMANDE passent d’abord ; la newsletter vient ensuite, et sa panne ne fait pas échouer le passage', async () => {
+    const order: string[] = [];
+    processOutbox.mockImplementation(async () => {
+      order.push('commandes');
+      return SUMMARY;
+    });
+    processNewsletterCron.mockImplementation(async () => {
+      order.push('newsletter');
+      throw new Error('Resend est tombé');
+    });
+    const get = await loadGet(SECRET);
+    const { response, json } = await call(get, request(`Bearer ${SECRET}`));
+    expect(order).toEqual(['commandes', 'newsletter']);
+    expect(response.status).toBe(200);
+    expect(json).toMatchObject({ ok: true, data: { ...SUMMARY, newsletter: null } });
   });
 
   it('401 sans en-tête, avec un mauvais secret, ou sans le préfixe « Bearer » — rien n’est traité', async () => {

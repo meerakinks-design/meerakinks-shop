@@ -1,10 +1,14 @@
 import { getServerEnv } from '@/lib/env';
 
-// Client Resend minimal (API REST, sans SDK) : un seul endpoint, `POST /emails`. Vérifié sur la documentation :
+// Client Resend minimal (API REST, sans SDK) : `POST /emails` et, pour la newsletter, `POST /emails/batch` (jusqu'à 100 e-mails par appel,
+// sans pièce jointe). Vérifié sur la documentation :
 // Authorization Bearer, en-tête Idempotency-Key (256 caractères au plus, valable 24 h), pièces jointes en base64, et un
 // User-Agent OBLIGATOIRE (Resend répond 403 sans). Le transport est injectable : les tests ne touchent jamais le réseau.
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
+const RESEND_BATCH_ENDPOINT = 'https://api.resend.com/emails/batch';
+/** Resend refuse plus de 100 e-mails dans un lot. */
+export const RESEND_MAX_BATCH_SIZE = 100;
 const USER_AGENT = 'boutique-ecommerce/0.7 (AKATech)';
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_ERROR_LENGTH = 420;
@@ -34,11 +38,21 @@ export interface OutgoingEmail {
   replyTo?: string;
   /** `content` : fichier encodé en base64 (jamais une URL `data:`). */
   attachments?: { filename: string; content: string }[];
+  /** En-têtes personnalisés (ex. List-Unsubscribe et List-Unsubscribe-Post des e-mails de la newsletter). */
+  headers?: Record<string, string>;
   idempotencyKey: string;
 }
 
+/** Un e-mail d'un lot : la clé d'idempotence est celle du LOT (un seul en-tête par appel), pas celle de chaque e-mail. */
+export type BatchEmail = Omit<OutgoingEmail, 'idempotencyKey' | 'attachments'>;
+
 export interface EmailTransport {
   send(email: OutgoingEmail, options?: { timeoutMs?: number }): Promise<{ id: string }>;
+  /**
+   * Envoi par lot (newsletter) : 100 e-mails au plus, sans pièce jointe. Les identifiants reviennent dans l'ORDRE des e-mails envoyés.
+   * Facultatif : un transport de test qui ne le propose pas est remplacé par des envois un à un.
+   */
+  sendBatch?(emails: readonly BatchEmail[], options: { idempotencyKey: string; timeoutMs?: number }): Promise<{ ids: string[] }>;
 }
 
 /**
@@ -110,55 +124,72 @@ export function senderHint(status: number, detail: string): string {
   return ' → Cause probable : l’adresse d’expédition (EMAIL_FROM) doit utiliser un domaine vérifié dans Resend (gmail.com, yahoo… sont impossibles). Pour tester sans domaine : EMAIL_FROM=onboarding@resend.dev, qui n’envoie qu’à l’e-mail du compte Resend.';
 }
 
+/** Corps JSON d'un e-mail (sans pièce jointe pour un lot). Les en-têtes personnalisés partent tels quels (List-Unsubscribe…). */
+function toPayload(email: BatchEmail & { attachments?: OutgoingEmail['attachments'] }) {
+  return {
+    from: email.from,
+    to: [email.to],
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
+    ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+    ...(email.headers && Object.keys(email.headers).length > 0 ? { headers: email.headers } : {}),
+    ...(email.attachments && email.attachments.length > 0 ? { attachments: email.attachments } : {}),
+  };
+}
+
 export function createResendTransport(apiKey: string, fetchImpl: typeof fetch = fetch): EmailTransport {
+  /** Un appel POST à Resend : renvoie le JSON de la réponse, ou lève une EmailSendError (réessayable ou non, avec sa cause). */
+  async function post(endpoint: string, body: unknown, idempotencyKey: string, timeoutMs: number): Promise<{ status: number; json: unknown }> {
+    let response: Response;
+    try {
+      response = await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'User-Agent': USER_AGENT,
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify(body),
+        signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : null,
+      });
+    } catch (error) {
+      const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+      const code = timedOut ? 'timeout' : 'network';
+      throw new EmailSendError(timedOut ? 'Resend n’a pas répondu à temps.' : 'Resend est injoignable.', true, null, code, classifyFailure(null, code, ''));
+    }
+
+    if (response.ok) return { status: response.status, json: await response.json().catch(() => null) };
+
+    const error = (await response.json().catch(() => null)) as { name?: unknown; message?: unknown } | null;
+    const code = typeof error?.name === 'string' ? error.name : null;
+    const detail = typeof error?.message === 'string' ? error.message : `HTTP ${response.status}`;
+    throw new EmailSendError(
+      scrubError(`Resend ${response.status}${code ? ` (${code})` : ''} : ${detail}${senderHint(response.status, detail)}`),
+      isRetryableStatus(response.status),
+      response.status,
+      code,
+      classifyFailure(response.status, code, detail),
+    );
+  }
+
   return {
     async send(email, options = {}) {
-      const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-      const payload = {
-        from: email.from,
-        to: [email.to],
-        subject: email.subject,
-        html: email.html,
-        text: email.text,
-        ...(email.replyTo ? { reply_to: email.replyTo } : {}),
-        ...(email.attachments && email.attachments.length > 0 ? { attachments: email.attachments } : {}),
-      };
+      const { status, json } = await post(RESEND_ENDPOINT, toPayload(email), email.idempotencyKey, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+      const body = json as { id?: unknown } | null;
+      if (!body || typeof body.id !== 'string') throw new EmailSendError('Réponse de Resend illisible.', true, status, 'bad_response');
+      return { id: body.id };
+    },
 
-      let response: Response;
-      try {
-        response = await fetchImpl(RESEND_ENDPOINT, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
-            'User-Agent': USER_AGENT,
-            'Idempotency-Key': email.idempotencyKey,
-          },
-          body: JSON.stringify(payload),
-          signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : null,
-        });
-      } catch (error) {
-        const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-        const code = timedOut ? 'timeout' : 'network';
-        throw new EmailSendError(timedOut ? 'Resend n’a pas répondu à temps.' : 'Resend est injoignable.', true, null, code, classifyFailure(null, code, ''));
-      }
-
-      if (response.ok) {
-        const body = (await response.json().catch(() => null)) as { id?: unknown } | null;
-        if (!body || typeof body.id !== 'string') throw new EmailSendError('Réponse de Resend illisible.', true, response.status, 'bad_response');
-        return { id: body.id };
-      }
-
-      const error = (await response.json().catch(() => null)) as { name?: unknown; message?: unknown } | null;
-      const code = typeof error?.name === 'string' ? error.name : null;
-      const detail = typeof error?.message === 'string' ? error.message : `HTTP ${response.status}`;
-      throw new EmailSendError(
-        scrubError(`Resend ${response.status}${code ? ` (${code})` : ''} : ${detail}${senderHint(response.status, detail)}`),
-        isRetryableStatus(response.status),
-        response.status,
-        code,
-        classifyFailure(response.status, code, detail),
-      );
+    async sendBatch(emails, options) {
+      if (emails.length === 0) return { ids: [] };
+      if (emails.length > RESEND_MAX_BATCH_SIZE) throw new EmailSendError(`Un lot ne peut pas dépasser ${RESEND_MAX_BATCH_SIZE} e-mails.`, false, null, 'batch_too_large');
+      const { status, json } = await post(RESEND_BATCH_ENDPOINT, emails.map((email) => toPayload(email)), options.idempotencyKey, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+      const data = (json as { data?: unknown } | null)?.data;
+      const ids = Array.isArray(data) ? data.map((item) => (item && typeof (item as { id?: unknown }).id === 'string' ? (item as { id: string }).id : null)) : null;
+      if (!ids || ids.length !== emails.length || ids.some((id) => id === null)) throw new EmailSendError('Réponse de Resend illisible (lot).', true, status, 'bad_response');
+      return { ids: ids as string[] };
     },
   };
 }

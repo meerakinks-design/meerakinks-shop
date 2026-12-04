@@ -25,6 +25,8 @@ export interface CheckoutValues {
   customerNote: string;
   /** Case « J'ai vérifié les informations de ma commande ». */
   infoConfirmed: boolean;
+  /** Case « Je veux recevoir les offres par e-mail » : non précochée. */
+  newsletterOptIn: boolean;
   /** Champ piège : doit rester vide. */
   companyFax: string;
 }
@@ -61,6 +63,7 @@ export const emptyCheckoutValues = (): CheckoutValues => ({
   addressDetails: '',
   customerNote: '',
   infoConfirmed: false,
+  newsletterOptIn: false,
   companyFax: '',
 });
 
@@ -124,6 +127,8 @@ export function buildOrderPayload(values: CheckoutValues, items: readonly Payloa
     addressDetails: values.addressDetails,
     customerNote: values.customerNote,
     infoConfirmed: values.infoConfirmed,
+    // La case n'existe que pour le canal e-mail et n'a de sens qu'avec une adresse : sinon on ne l'envoie pas cochée.
+    newsletterOptIn: values.contactChannel === 'EMAIL' && values.newsletterOptIn && values.email.trim() !== '',
     companyFax: values.companyFax,
   };
 }

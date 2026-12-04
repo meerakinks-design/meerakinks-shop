@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { sendContactMessage, consumeRateLimit } = vi.hoisted(() => ({ sendContactMessage: vi.fn(), consumeRateLimit: vi.fn() }));
+const { sendContactMessage, consumeRateLimit, requestSubscriptionQuietly } = vi.hoisted(() => ({ sendContactMessage: vi.fn(), consumeRateLimit: vi.fn(), requestSubscriptionQuietly: vi.fn() }));
 vi.mock('@/server/services/contact.service', () => ({ sendContactMessage }));
+vi.mock('@/server/services/newsletter.service', () => ({ requestSubscriptionQuietly }));
 vi.mock('@/server/services/rate-limit', () => ({ consumeRateLimit }));
 vi.mock('@/server/logger', () => ({ logInfo: vi.fn(), logError: vi.fn() }));
 
@@ -40,6 +41,28 @@ beforeEach(() => {
   vi.clearAllMocks();
   consumeRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
   sendContactMessage.mockResolvedValue(undefined);
+  requestSubscriptionQuietly.mockResolvedValue('created');
+});
+
+describe('POST /api/v1/contact — case « recevoir les offres »', () => {
+  const emailBody = (overrides: Record<string, unknown> = {}) => validBody({ replyChannel: 'EMAIL', email: 'awa@example.com', phone: '', dialCode: '225', ...overrides });
+
+  it('cochée, réponse par e-mail : inscription demandée APRÈS l’envoi du message, avec un e-mail de confirmation (double opt-in)', async () => {
+    const post = await loadPost();
+    const { response } = await call(post, request(emailBody({ newsletterOptIn: true })));
+    expect(response.status).toBe(201);
+    expect(sendContactMessage).toHaveBeenCalledTimes(1);
+    expect(requestSubscriptionQuietly).toHaveBeenCalledWith('awa@example.com', { source: 'CONTACT', sendConfirmation: true });
+  });
+
+  it('jamais d’inscription : case non cochée, réponse par WhatsApp (même cochée puis changée), ni pour un robot', async () => {
+    const post = await loadPost();
+    await call(post, request(emailBody()));
+    await call(post, request(emailBody({ newsletterOptIn: false })));
+    await call(post, request(validBody({ newsletterOptIn: true, email: 'awa@example.com' })));
+    await call(post, request(emailBody({ newsletterOptIn: true, companyFax: 'robot' })));
+    expect(requestSubscriptionQuietly).not.toHaveBeenCalled();
+  });
 });
 
 describe('POST /api/v1/contact', () => {

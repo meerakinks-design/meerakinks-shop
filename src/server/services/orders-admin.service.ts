@@ -18,6 +18,8 @@ import { loadComponents, refreshStockPagesById } from '@/server/services/stock.s
 import { checkNewPayment, collectedSince, displayTotal, derivePaymentStatus, groupOrdersByTodo, planStockRestoration, refundDue, type OrderTodo } from '@/lib/shop/order-admin';
 import { netPaid, type PaymentLine } from '@/lib/shop/payments';
 import { prisma } from '@/server/db';
+import { resolveFoldedIds } from '@/server/services/accent-search';
+import { NO_FOLDED, customerSearchWhere, orderTextConditions, type FoldedIds } from '@/server/services/search-where';
 import { HttpError } from '@/server/http';
 import { auditEntry, recordAudit } from '@/server/services/audit.service';
 import { requeueEmail, sendOrderEmailsNow } from '@/server/services/notifications.service';
@@ -262,25 +264,20 @@ export const toRow = (order: RowSource): AdminOrderRow => ({
   itemCount: order._count.items,
 });
 
-export function buildOrderListWhere(query: Pick<OrderListQuery, 'delivery' | 'payment' | 'q'>): Prisma.OrderWhereInput {
+/**
+ * Filtres de la liste des commandes. La recherche (`q`) regarde partout : référence, client (nom, e-mail, téléphone), livraison (ville, adresse),
+ * notes, produits commandés (voir search-where.ts). `folded` : commandes trouvées sans tenir compte des accents.
+ */
+export function buildOrderListWhere(query: Pick<OrderListQuery, 'delivery' | 'payment' | 'q'>, folded: FoldedIds = NO_FOLDED): Prisma.OrderWhereInput {
   const and: Prisma.OrderWhereInput[] = [];
   if (query.delivery) and.push({ deliveryStatus: query.delivery });
   if (query.payment) and.push({ paymentStatus: { in: [...query.payment] } });
-  if (query.q) {
-    const digits = query.q.replace(/\D/g, '');
-    and.push({
-      OR: [
-        { reference: { contains: query.q, mode: 'insensitive' } },
-        { customer: { fullName: { contains: query.q, mode: 'insensitive' } } },
-        ...(digits.length >= 3 ? [{ customer: { phone: { contains: digits } } }] : []),
-      ],
-    });
-  }
+  if (query.q) and.push({ OR: orderTextConditions(query.q, folded) });
   return and.length > 0 ? { AND: and } : {};
 }
 
 export async function listAdminOrders(query: OrderListQuery): Promise<AdminOrderPage> {
-  const where = buildOrderListWhere(query);
+  const where = buildOrderListWhere(query, query.q ? await resolveFoldedIds(query.q) : NO_FOLDED);
   const total = await prisma.order.count({ where });
   const pageCount = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
   const page = Math.min(query.page, pageCount);
@@ -458,20 +455,13 @@ export interface AdminCustomerPage {
   pageCount: number;
 }
 
-export function buildCustomerListWhere(q: string): Prisma.CustomerWhereInput {
-  if (!q) return {};
-  const digits = q.replace(/\D/g, '');
-  return {
-    OR: [
-      { fullName: { contains: q, mode: 'insensitive' } },
-      { email: { contains: q, mode: 'insensitive' } },
-      ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
-    ],
-  };
+/** Filtre de la liste des clients : nom, e-mail, téléphone ; plusieurs mots = chacun quelque part (voir search-where.ts). */
+export function buildCustomerListWhere(q: string, folded: FoldedIds = NO_FOLDED): Prisma.CustomerWhereInput {
+  return customerSearchWhere(q, folded);
 }
 
 export async function listAdminCustomers(input: { q: string; page: number }): Promise<AdminCustomerPage> {
-  const where = buildCustomerListWhere(input.q);
+  const where = buildCustomerListWhere(input.q, input.q ? await resolveFoldedIds(input.q) : NO_FOLDED);
   const total = await prisma.customer.count({ where });
   const pageCount = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
   const page = Math.min(input.page, pageCount);

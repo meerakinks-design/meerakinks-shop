@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MAX_PRODUCT_IMAGES } from '@/lib/constants/images';
 import { PRODUCT_STATUSES } from '@/lib/constants/product';
 import { SLUG_MAX_LENGTH, SLUG_PATTERN } from '@/lib/slug';
+import { isLinkPublicId, parseVideoLink } from '@/lib/video-link';
 
 export const slugSchema = z
   .string()
@@ -17,7 +18,27 @@ export const productImageSchema = z.object({
 });
 
 /** Vidéo d'utilisation déjà envoyée chez Cloudinary (l'adresse est revérifiée côté serveur). */
-export const usageVideoSchema = z.object({ url: z.string().url().max(500), publicId: z.string().min(1).max(200) });
+/**
+ * Vidéo d'utilisation : soit un fichier envoyé chez Cloudinary (adresse + identifiant), soit un LIEN collé (YouTube, TikTok, Facebook, Instagram,
+ * Vimeo, fichier vidéo direct) : sans identifiant. Un lien est vérifié et nettoyé ici ; sa lecture sur la fiche se fait chez la plateforme.
+ */
+export const usageVideoSchema = z
+  .object({ url: z.string().url().max(500), publicId: z.string().min(1).max(200).nullish() })
+  .transform((value, context): { url: string; publicId: string | null } => {
+    if (value.publicId) {
+      if (isLinkPublicId(value.publicId)) {
+        context.addIssue({ code: 'custom', message: 'Cette vidéo n’est pas valide.' });
+        return z.NEVER;
+      }
+      return { url: value.url, publicId: value.publicId };
+    }
+    const parsed = parseVideoLink(value.url, 'usage');
+    if (!parsed.ok) {
+      context.addIssue({ code: 'custom', message: parsed.message });
+      return z.NEVER;
+    }
+    return { url: parsed.link.url, publicId: null };
+  });
 
 const emptyToNull = (max: number) =>
   z

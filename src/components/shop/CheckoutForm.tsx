@@ -12,6 +12,7 @@ import { delayForDestination, type PublicZones } from '@/lib/shop/zones';
 import { DeliveryInfo } from './DeliveryInfo';
 import { OrderTotals } from './OrderSummary';
 import { PhoneInput } from './PhoneInput';
+import { NEWSLETTER_TEXT } from '@/content/newsletter';
 
 export type CheckoutStatus = 'idle' | 'sending' | 'done';
 
@@ -90,7 +91,7 @@ const SENDING_LABELS: Record<CheckoutStatus, string> = {
 export function CheckoutForm(props: CheckoutFormProps) {
   const { idPrefix, values, errors, zones, deliveryNotes, depositAmount, recap, amounts, alert, status, canSubmit, onChange, onZoneTypeChange, onSubmit, onEditCart } = props;
   const id = (name: string) => `${idPrefix}-${name}`;
-  const text = (field: Exclude<keyof CheckoutValues, 'infoConfirmed'>) => ({
+  const text = (field: Exclude<keyof CheckoutValues, 'infoConfirmed' | 'newsletterOptIn'>) => ({
     name: field,
     value: values[field],
     onChange: (event: { target: { value: string } }) => onChange(field, event.target.value),
@@ -204,6 +205,18 @@ export function CheckoutForm(props: CheckoutFormProps) {
             <p id={`${id('email')}-error`} className="field-error">
               {errors.email}
             </p>
+          )}
+          {channel === 'EMAIL' && (
+            <label className="check-row checkout-newsletter" htmlFor={id('newsletterOptIn')}>
+              <input id={id('newsletterOptIn')} type="checkbox" name="newsletterOptIn" checked={values.newsletterOptIn} onChange={(event) => onChange('newsletterOptIn', event.target.checked)} aria-describedby={`${id('newsletterOptIn')}-hint`} />
+              <span>
+                {NEWSLETTER_TEXT.consentLabel}
+                <span id={`${id('newsletterOptIn')}-hint`} className="help-text">
+                  {' '}
+                  {NEWSLETTER_TEXT.consentHint}
+                </span>
+              </span>
+            </label>
           )}
           {!channelError && !(channel === 'WHATSAPP' && phoneError) && !(channel === 'EMAIL' && errors.email) && (
             <p id={`${id('contact')}-help`} className="help-text">

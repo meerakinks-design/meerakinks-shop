@@ -147,7 +147,7 @@ export function cguSections({ storeName }: { storeName: string }): LegalSection[
       id: 'service',
       title: '1. À quoi sert le site ?',
       paragraphs: [
-        `Le site ${storeName} présente nos soins pour cheveux crépus et vous permet d’envoyer une commande à notre équipe. Le mini-jeu Cosmetic Smash, au bas des pages, est un simple divertissement : il est gratuit, sans lot ni gain, et vos scores ne sont pas enregistrés.`,
+        `Le site ${storeName} présente nos soins pour cheveux crépus et vous permet d’envoyer une commande à notre équipe. Le mini-jeu Cosmetic Smash, au bas des pages, est un simple divertissement : il est gratuit et sans lot ni gain. Vous pouvez y jouer sans rien enregistrer ; si vous choisissez un pseudo, votre meilleure partie apparaît dans le classement du jeu, visible par tous.`,
         'Le site propose aussi un bouton « Assistance », qui ouvre une conversation WhatsApp avec notre équipe, un formulaire de contact, un choix de langue et un choix de devise.',
       ],
     },
@@ -166,7 +166,8 @@ export function cguSections({ storeName }: { storeName: string }): LegalSection[
       items: [
         'gêner le fonctionnement du site ou chercher à contourner ses protections ;',
         'utiliser des outils automatiques pour passer des commandes ou copier le catalogue ;',
-        'envoyer de fausses commandes ou des informations qui ne sont pas les vôtres.',
+        'envoyer de fausses commandes ou des informations qui ne sont pas les vôtres ;',
+        'choisir, pour le classement du jeu, un pseudo injurieux ou qui contient des informations personnelles, ni envoyer de faux scores : nous pouvons masquer un pseudo ou un score qui ne respecte pas ces règles.',
       ],
     },
     {

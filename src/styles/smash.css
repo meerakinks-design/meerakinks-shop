@@ -102,9 +102,13 @@
   background: radial-gradient(ellipse at 50% 28%, var(--color-bg), color-mix(in srgb, var(--color-bg) 80%, var(--color-text-muted)));
 }
 .smash-stage[data-env='galaxy'], .smash-stage[data-env='legendary'] { --smash-ink: var(--color-beige); --smash-on-ink: var(--color-brown-deep); --smash-halo: transparent; --smash-alert: var(--color-gold-orange); --smash-plus: var(--color-beige); --smash-minus: #ff8d7d; }
-/* `pan-y` : un geste vertical fait défiler la page comme partout ailleurs (le jeu ne bloque jamais le défilement). */
+/* Hors partie (accueil, pause, fin) : `pan-y`, un geste vertical sur le plateau fait défiler la page comme partout ailleurs.
+   Pendant la partie, le plateau est « épinglé » (règle plus bas) : un glissement dessus tranche au lieu de faire bouger la page. */
 .smash-stage canvas { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .smash-stage canvas:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; }
+/* Pendant la partie seulement, et sur le plateau seulement : aucun défilement, aucun « tirer pour actualiser » sous le doigt. Tout le reste de la page
+   (titre, compteurs, boutons, consigne, marges de la carte) défile normalement, et la pause rend aussi le défilement au plateau. */
+.smash[data-smash='running'] .smash-stage canvas { touch-action: none; }
 .smash[data-smash='paused'] .smash-stage canvas { opacity: 0.55; }
 /* Voiles posés sur le plateau (pause, fin de partie). */
 .smash-overlay { position: absolute; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: var(--space-4); padding: var(--space-4); text-align: center; color: var(--color-beige); }
@@ -195,3 +199,70 @@
 @media (prefers-reduced-motion: reduce) {
   .smash-env, .smash-env::before, .smash-env::after, .smash-streak { animation: none !important; transition: none !important; }
 }
+
+/* ---------------------------------------------------------------------------------------------------------------------------
+   Classement et pseudo (déc. 2026). Le panneau (podium, liste, saisie du pseudo) s'ouvre SOUS le jeu, sur le fond du pied de page.
+   Couleurs : tokens uniquement ; l'or et le bronze du podium sont des mélanges de tokens. Rien ne bouge (pas d'animation à réduire).
+   --------------------------------------------------------------------------------------------------------------------------- */
+.smash-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
+/* Bouton secondaire : le contour reprend la couleur du texte, pour rester lisible sur le fond du bloc, du voile de fin et du panneau. */
+.smash .btn.smash-btn-ghost { background: transparent; color: var(--color-beige); border: 1.5px solid color-mix(in srgb, var(--color-beige) 70%, transparent); }
+.smash .btn.smash-btn-ghost:hover { background: color-mix(in srgb, var(--color-beige) 16%, transparent); }
+.smash-player { margin: 0; font-size: 0.9375rem; color: rgb(255 255 255 / 0.85); }
+.smash-notice { margin: var(--space-3) 0 0; text-align: center; font-size: 0.9375rem; }
+
+/* Écran de fin : état de l'enregistrement (en cours, rang, échec) puis les boutons. */
+.smash-over .smash-save { display: grid; justify-items: center; }
+.smash-over .smash-save p { max-width: 22rem; font-size: 1rem; font-weight: 500; }
+.smash-record { color: var(--color-gold-orange); font-weight: 800; }
+.smash-over-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-3); }
+
+.smash-panel { width: 100%; max-width: 40rem; margin: var(--space-4) auto 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1.5px solid color-mix(in srgb, var(--color-beige) 28%, transparent); border-radius: 1.5rem; background: color-mix(in srgb, var(--color-brown-deep) 92%, #000); color: var(--color-beige); text-align: left; }
+.smash-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.smash-panel-title { margin: 0; font-family: inherit; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.smash-panel-text { margin: var(--space-2) 0 var(--space-3); font-size: 0.9375rem; }
+.smash-panel-note { margin: var(--space-2) 0 0; font-size: 0.8125rem; opacity: 0.85; }
+.smash-panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin-top: var(--space-2); }
+.smash-link { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+.smash-board-status { margin: var(--space-4) 0 0; text-align: center; }
+
+/* Podium : le 1er au centre, plus haut ; le 2e à gauche, le 3e à droite (l'ordre de lecture reste 1, 2, 3). */
+.smash-ranking { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+.smash-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.smash-podium-place { display: grid; justify-items: center; align-content: start; gap: 0.25rem; min-width: 0; padding: 0.75rem 0.25rem; border-radius: 1rem 1rem 0.5rem 0.5rem; background: color-mix(in srgb, var(--color-beige) 12%, transparent); text-align: center; overflow-wrap: anywhere; }
+.smash-podium-place[data-place='1'] { order: 2; min-height: 9.75rem; background: color-mix(in srgb, var(--color-gold-orange) 30%, transparent); }
+.smash-podium-place[data-place='2'] { order: 1; min-height: 8.25rem; }
+.smash-podium-place[data-place='3'] { order: 3; min-height: 7.25rem; }
+.smash-podium-rank { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--color-beige); color: var(--color-brown); font-weight: 800; }
+.smash-podium-place[data-place='1'] .smash-podium-rank { background: var(--color-gold-orange); }
+.smash-podium-place[data-place='3'] .smash-podium-rank { background: color-mix(in srgb, var(--color-terracotta) 60%, var(--color-beige)); }
+/* Un pseudo de 9 à 12 lettres doit tenir sur une ligne dans une marche de 90 px (téléphone) : la taille suit la largeur de l'écran. */
+.smash-podium-pseudo { font-size: clamp(0.8125rem, 3.4vw, 1rem); line-height: 1.15; }
+.smash-podium-time { font-size: 1.125rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.smash-podium-score { font-size: 0.8125rem; opacity: 0.85; }
+.smash-podium-place[data-me='true'] { outline: 2px solid var(--color-beige); outline-offset: 2px; }
+
+/* Suite du classement (4e et après) : un tableau, lu colonne par colonne par les lecteurs d'écran. */
+.smash-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.smash-table th, .smash-table td { padding: 0.45rem 0.5rem; border-top: 1px solid color-mix(in srgb, var(--color-beige) 18%, transparent); text-align: left; }
+.smash-table th[scope='row'] { width: 2.5rem; font-weight: 800; }
+.smash-table td:nth-child(3), .smash-table td:nth-child(4) { text-align: right; white-space: nowrap; }
+.smash-table-pseudo { overflow-wrap: anywhere; }
+.smash-table-you { font-weight: 400; opacity: 0.85; }
+.smash-table tr[data-me='true'] { background: color-mix(in srgb, var(--color-beige) 16%, transparent); font-weight: 700; }
+.smash-ranking-total, .smash-ranking-rule { margin: 0; text-align: center; font-size: 0.8125rem; opacity: 0.85; }
+
+/* Profil léger : le pseudo, le record, et les deux actions (changer, supprimer). */
+.smash-profile { display: grid; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid color-mix(in srgb, var(--color-beige) 22%, transparent); }
+.smash-profile-line { margin: 0; font-size: 0.9375rem; }
+.smash-profile-confirm p { margin: 0; font-size: 0.9375rem; }
+
+/* Saisie du pseudo. */
+.smash-pseudo { display: grid; gap: var(--space-2); }
+.smash-pseudo-label { font-weight: 700; }
+.smash-pseudo-input { width: 100%; min-height: var(--tap-target); padding: 0.5rem 0.875rem; border: 2px solid color-mix(in srgb, var(--color-beige) 60%, transparent); border-radius: 0.75rem; background: var(--color-beige); color: var(--color-brown); font: inherit; font-size: 1rem; }
+.smash-pseudo-input:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.smash-pseudo-input[aria-invalid='true'] { border-color: #ff8d7d; }
+.smash-pseudo-input:disabled { opacity: 0.6; }
+.smash-pseudo-help { margin: 0; font-size: 0.8125rem; opacity: 0.85; }
+.smash-pseudo-error { margin: 0; min-height: 1.25em; color: #ffb4a6; font-size: 0.9375rem; font-weight: 600; }

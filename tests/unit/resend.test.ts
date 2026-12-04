@@ -192,3 +192,63 @@ describe('classifyFailure : ce que veut dire un 403 de Resend', () => {
     expect(new EmailSendError('x', true, 503, 'application_error').reason).toBe('other');
   });
 });
+
+describe('transport Resend — en-têtes personnalisés et envoi par lot (newsletter)', () => {
+  const batchEmail = (to: string) => ({
+    from: 'Meëra Kinks <commandes@meerakinks.com>',
+    to,
+    subject: '−20 % sur Nos soins',
+    html: '<p>Offre</p>',
+    text: 'Offre',
+    headers: { 'List-Unsubscribe': '<https://meerakinks.com/api/v1/newsletter/unsubscribe?token=abc>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+  });
+
+  it('un e-mail simple transmet les en-têtes personnalisés (List-Unsubscribe) tels quels ; sans en-têtes, le corps est inchangé', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, { id: 'msg_1' }));
+    const transport = createResendTransport('re_test_key', fetchMock as unknown as typeof fetch);
+    await transport.send(email({ headers: { 'List-Unsubscribe': '<https://x.example/u>' } }));
+    expect(JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string).headers).toEqual({ 'List-Unsubscribe': '<https://x.example/u>' });
+    await transport.send(email());
+    expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string)).not.toHaveProperty('headers');
+  });
+
+  it('sendBatch : POST /emails/batch avec un tableau, UNE clé d’idempotence pour le lot, et les identifiants dans l’ordre', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, { data: [{ id: 'a' }, { id: 'b' }] }));
+    const result = await createResendTransport('re_test_key', fetchMock as unknown as typeof fetch).sendBatch!([batchEmail('un@example.com'), batchEmail('deux@example.com')], { idempotencyKey: 'nl:camp:abc' });
+    expect(result).toEqual({ ids: ['a', 'b'] });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.resend.com/emails/batch');
+    expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('nl:camp:abc');
+    const body = JSON.parse(init.body as string) as Array<Record<string, unknown>>;
+    expect(body).toHaveLength(2);
+    expect(body[0]).toMatchObject({ to: ['un@example.com'], headers: { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
+    expect(body[1]).toMatchObject({ to: ['deux@example.com'] });
+  });
+
+  it('sendBatch : lot vide sans appel ; plus de 100 e-mails refusé sans appel', async () => {
+    const fetchMock = vi.fn();
+    const transport = createResendTransport('re_test_key', fetchMock as unknown as typeof fetch);
+    expect(await transport.sendBatch!([], { idempotencyKey: 'k' })).toEqual({ ids: [] });
+    const failure = await failureOf(transport.sendBatch!(Array.from({ length: 101 }, (_, index) => batchEmail(`a${index}@example.com`)), { idempotencyKey: 'k' }));
+    expect(failure.retryable).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sendBatch : réponse illisible ou incomplète = erreur réessayable (jamais « envoyé » à tort)', async () => {
+    for (const body of [{}, { data: [{ id: 'a' }] }, { data: [{ id: 'a' }, {}] }, null]) {
+      const fetchMock = vi.fn().mockResolvedValue(reply(200, body));
+      const failure = await failureOf(createResendTransport('re_test_key', fetchMock as unknown as typeof fetch).sendBatch!([batchEmail('un@example.com'), batchEmail('deux@example.com')], { idempotencyKey: 'k' }));
+      expect(failure.retryable).toBe(true);
+      expect(failure.code).toBe('bad_response');
+    }
+  });
+
+  it('sendBatch : une erreur de validation (422) est DÉFINITIVE, une panne (503) est réessayable ; la clé n’apparaît jamais dans le message', async () => {
+    const rejected = vi.fn().mockResolvedValue(reply(422, { name: 'validation_error', message: 'Invalid `to` field re_secret_key_123' }));
+    const definitive = await failureOf(createResendTransport('re_test_key', rejected as unknown as typeof fetch).sendBatch!([batchEmail('mauvaise')], { idempotencyKey: 'k' }));
+    expect(definitive.retryable).toBe(false);
+    expect(definitive.message).not.toContain('re_secret_key_123');
+    const down = vi.fn().mockResolvedValue(reply(503, { name: 'application_error', message: 'indisponible' }));
+    expect((await failureOf(createResendTransport('re_test_key', down as unknown as typeof fetch).sendBatch!([batchEmail('a@example.com')], { idempotencyKey: 'k' }))).retryable).toBe(true);
+  });
+});

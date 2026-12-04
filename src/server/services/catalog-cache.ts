@@ -26,3 +26,17 @@ export function revalidateDelivery(): void {
 export function revalidateTestimonials(): void {
   revalidatePath(PUBLIC_ROUTES.home);
 }
+
+/**
+ * Rafraîchit TOUTES les pages publiques quand une promotion est lancée, arrêtée ou prolongée : le bandeau est sur la landing, les prix
+ * barrés sont sur les cartes, les fiches et les catégories. En plus, ces pages se régénèrent d'elles-mêmes toutes les 5 minutes
+ * (PUBLIC_REVALIDATE_SECONDS) : la fin d'une promotion se voit sans dépendre de la tâche planifiée. La facturation, elle, est toujours exacte.
+ * Ne lève jamais : hors requête Next (tests, scripts), il n'y a rien à rafraîchir.
+ */
+export function revalidatePromotions(): void {
+  try {
+    revalidatePath('/', 'layout');
+  } catch {
+    /* hors requête Next : rien à rafraîchir */
+  }
+}

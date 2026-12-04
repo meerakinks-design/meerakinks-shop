@@ -48,22 +48,67 @@ describe('section guide : chiffres clés', () => {
     expect(html).toContain('<span aria-hidden="true">50+</span>');
   });
 
-  it('trois cartes : clientes, satisfaction (anneau), livraison (globe et itinéraires)', () => {
+  it('trois cartes : clientes, satisfaction (anneau), livraison (globe terrestre en ASCII, avec Abidjan et deux itinéraires)', () => {
     expect(html.match(/class="trust-card/g)).toHaveLength(3);
     expect(html).toContain('trust-ring-bar');
-    expect(html).toContain('trust-globe');
-    expect(html.match(/class="trust-route"/g)).toHaveLength(2);
+    expect(html).toContain('<pre class="trust-globe" aria-hidden="true">');
+    expect(html).toContain('<span class="g-p g-p0">@</span>'); // Abidjan
+    expect(html).toContain('<span class="g-r">'); // itinéraires tracés
+    expect(html.match(/<span class="g-d">O<\/span>/g)).toHaveLength(2); // deux arrivées
     expect(html).toContain('aria-label="Nos chiffres clés"');
+  });
+
+  it('le globe est un vrai texte ASCII : les continents sont dans le HTML du serveur, et l’ancien globe dessiné en SVG a disparu', () => {
+    const globe = html.slice(html.indexOf('<pre class="trust-globe"'), html.indexOf('</pre>'));
+    const ascii = globe.replace(/<[^>]*>/g, '');
+    expect(ascii.split('\n')).toHaveLength(22);
+    expect(ascii).toMatch(/[#%]{3,}/); // la terre
+    expect(ascii).toMatch(/\.{3,}/); // la mer
+    expect(html).not.toContain('trust-route');
+    expect(html).not.toContain('trust-meridian');
   });
 
   it('vient APRÈS les cartes empilées (le chevauchement des étapes n’est pas touché)', () => {
     expect(html.indexOf('why-steps')).toBeLessThan(html.indexOf('class="trust"'));
   });
 
-  it('les animations se coupent si « mouvement réduit » est demandé', () => {
-    const css = read('src/styles/stage.css');
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*\.trust-meridian/);
+  it('les animations se coupent si « mouvement réduit » est demandé (compteurs, anneau, rotation du globe)', () => {
     expect(read('src/components/shop/useInViewProgress.ts')).toContain("'(prefers-reduced-motion: reduce)'");
+    const source = read('src/components/shop/TrustStats.tsx');
+    const spin = source.slice(source.indexOf('function useGlobeSpin'), source.indexOf('function useGlyphAdvance'));
+    expect(spin).toContain("'(prefers-reduced-motion: reduce)'");
+    expect(spin).toContain('IntersectionObserver'); // la rotation ne tourne que si la carte est à l'écran
+    expect(spin).toContain('cancelAnimationFrame');
+  });
+
+  it('les chiffres n’ont AUCUN fond : les trois cartes sont transparentes (seul le contour marron reste)', () => {
+    const css = read('src/styles/stage.css');
+    const card = rule(css, '.trust-card {');
+    expect(card).toContain('background: transparent');
+    expect(card).toContain('border: 2px solid var(--color-brown)');
+    expect(css).not.toMatch(/\.trust-card:nth-child\(\d\)\s*\{[^}]*background/);
+    expect(css).not.toMatch(/\.trust-card[^{]*\{[^}]*background: var\(--color-(orange|peach|surface)\)/);
+    // le texte reste lisible : marron de la charte sur le beige de la page
+    expect(card).toContain('color: var(--color-brown)');
+  });
+
+  it('le globe garde sa sphère ronde : taille de police et hauteur de ligne déduites de la largeur du caractère', () => {
+    const css = read('src/styles/stage.css');
+    const globe = rule(css, '.trust-globe {');
+    expect(globe).toContain('--g-adv: 0.6');
+    expect(globe).toContain('font-size: calc(var(--trust-globe) / (var(--g-cols) * var(--g-adv)))');
+    expect(globe).toContain('line-height: calc(var(--g-adv) * 2)');
+    expect(globe).toContain('white-space: pre');
+    expect(globe).toContain('width: var(--trust-globe)');
+    expect(globe).toContain('height: var(--trust-globe)');
+    expect(read('src/components/shop/TrustStats.tsx')).toContain("setProperty('--g-adv'");
+  });
+
+  it('les trois visuels ont la même taille sur ordinateur (libellés alignés)', () => {
+    const css = read('src/styles/stage.css');
+    expect(css).toMatch(/@media \(min-width: 900px\) \{ \.trust \{ --trust-globe: var\(--trust-visual\); \} \}/);
+    expect(rule(css, '.trust-ring {')).toContain('width: var(--trust-visual)');
+    expect(css).toContain('min-height: var(--trust-visual)');
   });
 });
 
@@ -125,19 +170,3 @@ const { SmashGame } = await import('@/components/shop/SmashGame');
 function SmashProbe() {
   return <SmashGame accents={['#f4a6c0']} />;
 }
-
-describe('témoignages sur ordinateur : titre et description comme les autres sections', () => {
-  const css = read('src/styles/testimonials.css');
-
-  it('le mur épinglé ne fixe plus de taille de police propre au titre ni à la description', () => {
-    const head = css.slice(css.indexOf('.tpin-stage > .container > :is(h2, .lead)'), css.indexOf('.tpin-field'));
-    expect(head).not.toMatch(/font-size/);
-    expect(head).toContain('text-align: center');
-  });
-
-  it('la police des titres de section (Modak) s’applique aussi au titre du mur', () => {
-    const titles = read('src/styles/titles.css');
-    const list = titles.slice(titles.indexOf('.hero-title,'), titles.indexOf('{', titles.indexOf('.hero-title,')));
-    expect(list).toContain('.tpin-stage > .container > h2');
-  });
-});

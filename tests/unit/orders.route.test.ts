@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OrderCreated } from '@/lib/shop/order-types';
 
-const { createOrder, decoyOrder, consumeRateLimit, sendOrderEmailsNow } = vi.hoisted(() => ({ createOrder: vi.fn(), decoyOrder: vi.fn(), consumeRateLimit: vi.fn(), sendOrderEmailsNow: vi.fn() }));
+const { createOrder, decoyOrder, consumeRateLimit, sendOrderEmailsNow, requestSubscriptionQuietly } = vi.hoisted(() => ({ createOrder: vi.fn(), decoyOrder: vi.fn(), consumeRateLimit: vi.fn(), sendOrderEmailsNow: vi.fn(), requestSubscriptionQuietly: vi.fn() }));
 vi.mock('@/server/services/orders.service', () => ({ createOrder, decoyOrder }));
 vi.mock('@/server/services/rate-limit', () => ({ consumeRateLimit }));
 vi.mock('@/server/services/notifications.service', () => ({ sendOrderEmailsNow }));
+vi.mock('@/server/services/newsletter.service', () => ({ requestSubscriptionQuietly }));
 vi.mock('@/server/logger', () => ({ logInfo: vi.fn(), logError: vi.fn() }));
 
 const KEY = '0b9d6f1e-6a43-4d6a-9d0e-3f6a5c2b7e11';
@@ -57,6 +58,7 @@ beforeEach(() => {
   createOrder.mockResolvedValue({ order: ORDER, created: true });
   decoyOrder.mockReturnValue({ ...ORDER, reference: 'CMD-00000000', lines: [], whatsappUrl: null });
   sendOrderEmailsNow.mockResolvedValue({ configured: true, claimed: 2, sent: 2, retrying: 0, failed: 0, skipped: 0 });
+  requestSubscriptionQuietly.mockResolvedValue('created');
 });
 
 describe('POST /api/v1/orders', () => {
@@ -98,6 +100,36 @@ describe('POST /api/v1/orders', () => {
     createOrder.mockRejectedValue(new Error('refusée'));
     await call(post, request(validBody()));
     expect(sendOrderEmailsNow).not.toHaveBeenCalled();
+  });
+
+  it('case « recevoir les offres » cochée avec une adresse e-mail : inscription « en attente » SANS e-mail en plus, AVANT l’accusé de réception qui portera le bouton', async () => {
+    const order: string[] = [];
+    requestSubscriptionQuietly.mockImplementation(async () => {
+      order.push('inscription');
+      return 'created';
+    });
+    sendOrderEmailsNow.mockImplementation(async () => {
+      order.push('emails');
+      return { configured: true, claimed: 2, sent: 2, retrying: 0, failed: 0, skipped: 0 };
+    });
+    const post = await loadPost();
+    const { response } = await call(post, request(validBody({ contactChannel: 'EMAIL', email: 'awa@example.com', phone: '', newsletterOptIn: true })));
+    expect(response.status).toBe(201);
+    expect(requestSubscriptionQuietly).toHaveBeenCalledWith('awa@example.com', { source: 'ORDER', sendConfirmation: false });
+    expect(order).toEqual(['inscription', 'emails']);
+  });
+
+  it('aucune inscription : case non cochée, pas d’adresse, renvoi de la même clé, ni pour un robot', async () => {
+    const post = await loadPost();
+    const byEmail = { contactChannel: 'EMAIL', email: 'awa@example.com', phone: '' };
+    await call(post, request(validBody(byEmail)));
+    await call(post, request(validBody({ newsletterOptIn: true })));
+    await call(post, request(validBody({ email: 'awa@example.com', newsletterOptIn: true }))); // canal WhatsApp : la case n'existe pas
+    createOrder.mockResolvedValue({ order: ORDER, created: false });
+    await call(post, request(validBody({ ...byEmail, newsletterOptIn: true })));
+    createOrder.mockResolvedValue({ order: ORDER, created: true });
+    await call(post, request(validBody({ ...byEmail, newsletterOptIn: true, companyFax: 'robot' })));
+    expect(requestSubscriptionQuietly).not.toHaveBeenCalled();
   });
 
   it('200 : un renvoi avec la même clé retrouve la commande existante', async () => {

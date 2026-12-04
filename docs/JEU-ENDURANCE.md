@@ -6,7 +6,7 @@ Le jeu du footer n'est plus une partie de 30 s : **le but est de durer**.
 - On part avec **4 s** au chronomètre. Il se vide en temps réel.
 - Chaque **pot tranché** (neuf contenants : pot de crème, flacon élixir, flacon de brume, tube, spray, flacon à pompe, pot de Velvet, pot de Fluffy Kinks 120 g, flacon de SLIK) rend **+2 s** et ses points (10 / 20 / 30 selon la taille).
 - Le **bocal piège** retire **−4 s**, ne rapporte aucun point, et **termine la partie** s'il reste 4 s ou moins. Il est rempli de **punaises, de poux et de cafards**, fermé par un couvercle noir, avec une étiquette rouge « interdit » ; il porte une **lueur rouge qui pulse** pour le repérer d'un coup d'œil.
-- La partie s'arrête quand le chronomètre est à zéro. **Le résultat est la durée tenue** (« Vous avez tenu 1 min 12 s »), avec le score et la meilleure durée **de la visite** (gardée en mémoire de la page seulement : rien n'est enregistré).
+- La partie s'arrête quand le chronomètre est à zéro. **Le résultat est la durée tenue** (« Vous avez tenu 1 min 12 s »), avec le score et la meilleure durée **de la visite**. Depuis le 3 décembre 2026, un joueur qui a choisi un pseudo voit sa partie enregistrée au **classement** (durée, puis score, puis date) : voir `docs/JEU-CLASSEMENT.md`. Sans pseudo, rien n'est enregistré.
 - **Plafond du chronomètre : 12 s** 🟡 (ajouté par le code : sans lui, les premières minutes, lentes, permettraient d'épargner assez de temps pour ne plus jamais être inquiété).
 
 ## Séries et « COMBO ! » (1er décembre 2026) 🟡

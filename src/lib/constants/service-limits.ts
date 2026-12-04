@@ -95,3 +95,12 @@ export const SERVICE_DASHBOARD_URLS = {
 export const MONITORING_PATH = '/admin/infrastructure';
 export const MONITORING_REFRESH_API_PATH = '/api/v1/admin/monitoring/refresh';
 export const MONITORING_USAGE_API_PATH = '/api/v1/admin/monitoring/usage';
+
+/**
+ * Newsletter (lot 2) : part du quota d'e-mails du jour gardée pour les e-mails de COMMANDE (accusé de réception, alerte de la vendeuse,
+ * statut) et de confirmation d'inscription. Une campagne ne s'en sert jamais : les alertes de commande ne sont donc jamais retardées.
+ */
+export const ORDER_EMAIL_DAILY_RESERVE = 40;
+
+/** Plafond quotidien de la newsletter = limite Resend du jour − réserve. Dérivé de RESEND_LIMITS : changer la limite change le plafond. */
+export const NEWSLETTER_DAILY_CAP = RESEND_LIMITS.emails_day - ORDER_EMAIL_DAILY_RESERVE;

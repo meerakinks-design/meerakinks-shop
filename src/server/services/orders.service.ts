@@ -8,6 +8,7 @@ import { formatPlaceLabel, type OrderCreated, type OrderRecap } from '@/lib/shop
 import { formatPhoneDisplay, isEmailOnlyPhone } from '@/lib/shop/phone';
 import { effectiveDelay, type DelayRange } from '@/lib/shop/delivery-delay';
 import { effectivePrice, isOutOfStock } from '@/lib/shop/product-display';
+import { resolvePrice } from '@/lib/shop/promotion-pricing';
 import { bundleComponentSlugs as bundleComponentSlugsOf, expandStockClaims } from '@/lib/shop/stock';
 import { planStockRestoration } from '@/lib/shop/order-admin';
 import { whatsappLink } from '@/lib/shop/whatsapp';
@@ -17,6 +18,7 @@ import { HttpError } from '@/server/http';
 import { logInfo } from '@/server/logger';
 import { generateOrderReference, randomCode, receiptNumberFor } from '@/server/services/order-reference';
 import { computeSubtotal, computeTotal, lineTotal } from '@/server/services/pricing';
+import { loadActivePromotions } from '@/server/services/promotions.service';
 import { buildReceiptData } from '@/server/services/receipt.service';
 import { loadComponents, refreshStockPagesById, withBundleStock } from '@/server/services/stock.service';
 
@@ -179,6 +181,10 @@ interface PricedLine {
   variantLabel: string | null;
   name: string;
   unitPrice: number;
+  /** Prix normal au moment de la commande (statistiques et historique). */
+  regularUnitPrice: number;
+  /** Promotion qui a fixé le prix payé ; null si aucune ne baissait le prix. */
+  promotionId: string | null;
   quantity: number;
   lineTotal: number;
   tracksStock: boolean;
@@ -195,8 +201,9 @@ interface Destination {
 }
 
 async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Promise<OrderCreated> {
+  const now = new Date(); // UN seul instant pour toute la commande : prix, promotions
   const settings = await requireSettings(tx);
-  const lines = await priceAndReserve(tx, input.items);
+  const lines = await priceAndReserve(tx, input.items, now);
   const destination = await resolveDestination(tx, input);
 
   const subtotal = computeSubtotal(lines);
@@ -259,6 +266,8 @@ async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Pro
           ...(line.variantId ? { variantId: line.variantId, variantLabelSnapshot: line.variantLabel } : {}),
           productNameSnapshot: line.name,
           unitPriceSnapshot: line.unitPrice,
+          regularUnitPriceSnapshot: line.regularUnitPrice,
+          ...(line.promotionId ? { promotionId: line.promotionId } : {}),
           quantity: line.quantity,
           lineTotal: line.lineTotal,
         })),
@@ -293,11 +302,13 @@ function cartChanged(problems: string[]): HttpError {
  * stock de façon atomique (RM-17) : « stock ≥ quantité » est testé dans l'UPDATE lui-même, donc deux clients sur le
  * dernier article ne passent pas tous les deux. Une erreur annule toute la transaction, réservations comprises.
  */
-async function priceAndReserve(tx: Prisma.TransactionClient, items: OrderInput['items']): Promise<PricedLine[]> {
+async function priceAndReserve(tx: Prisma.TransactionClient, items: OrderInput['items'], now: Date): Promise<PricedLine[]> {
+  // Promotions en cours à l'instant de la commande : lues DANS la transaction, avec le même `now` que tout le reste de la commande.
+  const promotions = await loadActivePromotions(tx, now);
   // Le stock d'un duo ou de la gamme complète est celui du soin le plus bas qu'il réunit (withBundleStock).
   const products = await withBundleStock(tx, await tx.product.findMany({
     where: { id: { in: items.map((item) => item.productId) } },
-    select: { id: true, slug: true, name: true, price: true, salePrice: true, stock: true, status: true, variants: { where: { isActive: true }, select: { id: true, label: true, price: true, salePrice: true, stock: true } } },
+    select: { id: true, slug: true, name: true, price: true, salePrice: true, stock: true, status: true, categoryId: true, variants: { where: { isActive: true }, select: { id: true, label: true, price: true, salePrice: true, stock: true } } },
   }));
   const byId = new Map(products.map((product) => [product.id, product]));
 
@@ -319,8 +330,9 @@ async function priceAndReserve(tx: Prisma.TransactionClient, items: OrderInput['
         problems.push(`${product.name} : il n’en reste que ${stock}.`);
         continue;
       }
-      const priced = { price: variant?.price ?? product.price, salePrice: variant?.salePrice ?? product.salePrice };
-      const unitPrice = effectivePrice(priced);
+      // Prix normal, prix promotionnel permanent (duo, gamme) et promotion en cours : on garde le plus bas, sans cumul. Un prix envoyé par le navigateur n'est jamais lu.
+      const resolved = resolvePrice({ price: variant?.price ?? product.price, salePrice: variant?.salePrice ?? product.salePrice }, product.categoryId, promotions, now);
+      const unitPrice = effectivePrice(resolved);
       lines.push({
         productId: product.id,
         slug: product.slug,
@@ -328,6 +340,8 @@ async function priceAndReserve(tx: Prisma.TransactionClient, items: OrderInput['
         variantLabel: variant?.label ?? null,
         name: product.name,
         unitPrice,
+        regularUnitPrice: resolved.price,
+        promotionId: resolved.promotionId,
         quantity: item.quantity,
         lineTotal: lineTotal({ unitPrice, quantity: item.quantity }),
         tracksStock: stock !== null,

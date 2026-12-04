@@ -18,7 +18,7 @@ import { absoluteUrl, summarize } from '@/lib/shop/seo';
 import { getProductPage, getProductsBySlugs, getPublicSettings, getRelatedProducts } from '@/server/services/catalog.queries';
 import { resolveProductSlug } from '@/server/services/slug-redirects.service';
 
-export const revalidate = 3600;
+export const revalidate = 300; // 5 minutes : la fin d'une promotion se voit sans attendre la tâche planifiée (la facturation, elle, est toujours exacte)
 export const dynamicParams = true;
 export function generateStaticParams() {
   // Les fiches se génèrent à la première visite puis se rafraîchissent toutes les heures (et à chaque modification dans l'admin).
@@ -133,6 +133,8 @@ export default async function ProductPage({ params }: { params: { slug: string }
                   '@type': 'Offer',
                   priceCurrency: 'XOF',
                   price: price,
+                  // Promotion en cours : le prix promo est annoncé jusqu'à sa fin (même contenu que celui qui est visible).
+                  ...(product.promoEndsAt ? { priceValidUntil: product.promoEndsAt.slice(0, 10) } : {}),
                   availability: isOutOfStock(product.stock) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
                   ...(url ? { url } : {}),
                 },
