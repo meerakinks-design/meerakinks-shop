@@ -49,13 +49,15 @@ describe('page Aide : parcours d’une commande et organisation des livraisons',
     expect(info).toContain('<details');
   });
 
-  it('annonce les frais FIXES : 1 000 FCFA à Abidjan, 2 500 FCFA à l’intérieur, 6 000 FCFA à l’international', () => {
+  it('annonce « à partir de 1 000 FCFA » à Abidjan (selon la commune), puis 2 500 FCFA à l’intérieur et 6 000 FCFA à l’international (fixes)', () => {
     expect(DELIVERY_FEES).toEqual({ ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 });
-    expect(deliveryFeeLine('ABIDJAN')).toMatch(/Livraison à Abidjan : 1.000 FCFA\./);
+    expect(deliveryFeeLine('ABIDJAN')).toMatch(/Livraison à Abidjan : à partir de 1.000 FCFA, selon la commune\./);
     expect(deliveryFeeLine('INTERIOR')).toMatch(/2.500 FCFA/);
+    expect(deliveryFeeLine('INTERIOR')).not.toContain('à partir de');
     expect(deliveryFeeLine('INTERNATIONAL')).toMatch(/Afrique et Europe\) : 6.000 FCFA/);
     const [abidjan, interior, international] = deliveryZonesHelp(2000);
-    expect(abidjan?.fee).toMatch(/1.000 FCFA/);
+    expect(abidjan?.fee).toMatch(/à partir de 1.000 FCFA, selon votre commune/);
+    expect(abidjan?.fee).not.toMatch(/quelle que soit/);
     expect(interior?.fee).toMatch(/2.500 FCFA/);
     expect(international?.fee).toMatch(/6.000 FCFA.*Afrique et d’Europe/);
   });

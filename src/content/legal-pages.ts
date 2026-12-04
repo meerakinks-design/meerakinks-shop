@@ -11,7 +11,7 @@ import { PRIVACY_TITLE } from '@/content/privacy';
 // CGV, CGU et mentions légales (MD « Textes du site » §9, cahier §14, Module 8 du Juriste AKATech v8).
 // 🟡 TEXTES PROPOSÉS, rédigés à partir de ce que le site fait réellement : à valider par notre équipe ET par un professionnel
 // avant publication — ceci n'est pas un avis juridique. Réécrits le 28 novembre 2026 en langage simple (phrases courtes, aucun mot
-// technique), puis mis à jour le 30 novembre 2026 pour refléter le site tel qu'il fonctionne (stock affiché, frais fixes par zone, services
+// technique), puis mis à jour le 30 novembre 2026 pour refléter le site tel qu'il fonctionne (stock affiché, frais par zone, services
 // de livraison, devise et langue, assistance WhatsApp, retours de clientes, prestataires). Aucune raison sociale, aucune adresse, aucun identifiant n'est inventé : ils viennent des paramètres (`legalName`,
 // `address`) ou de `legal-details.ts`, et une information absente n'est pas affichée. Les règles de paiement et les délais viennent
 // de la source unique (`livraison.ts`, `delivery-delay.ts`) : ces pages ne peuvent pas contredire la FAQ ni le formulaire.
@@ -69,7 +69,7 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
         'Les prix sont en francs CFA (FCFA), tels qu’ils s’affichent sur le site au moment de votre commande.',
         'Le site peut aussi afficher les prix dans une autre monnaie (euro, dollar…), pour vous informer : c’est une conversion approximative. Le paiement se fait toujours en FCFA.',
         'Le total de votre commande, frais de livraison compris, s’affiche dans le formulaire dès que vous choisissez votre zone de livraison.',
-        'Les frais de livraison sont fixes selon la zone choisie :',
+        'Les frais de livraison dépendent de la zone choisie :',
       ],
       items: [deliveryFeeLine('ABIDJAN'), deliveryFeeLine('INTERIOR'), deliveryFeeLine('INTERNATIONAL')],
     },

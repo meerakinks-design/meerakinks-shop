@@ -3,6 +3,7 @@ import {
   ORDER_NOTICE_CONFIRMATION_STEPS,
   ORDER_NOTICE_OUTSIDE,
   ORDER_NOTICE_TITLE,
+  deliveryFeeText,
   orderNoticeAbidjan,
 } from '@/content/livraison';
 import { upfrontLabel } from '@/content/receipt';
@@ -31,7 +32,7 @@ export function OrderTotals({ subtotal, deliveryFee, total, upfrontAmount, zoneT
         </div>
         <div>
           <dt>Frais de livraison</dt>
-          <dd>{deliveryFee === null ? 'à confirmer' : formatFcfa(deliveryFee)}</dd>
+          <dd>{deliveryFeeText(zoneType, deliveryFee)}</dd>
         </div>
         <div className="order-totals-main">
           <dt>{estimated ? 'Total estimé' : 'Total'}</dt>

@@ -169,7 +169,7 @@ export interface CheckoutAmounts {
 }
 
 /**
- * Montants affichés avant l'envoi. Les frais sont FIXES selon la zone choisie (content/livraison.ts) : le total et le montant à régler
+ * Montants affichés avant l'envoi. Les frais viennent de la zone choisie (content/livraison.ts ; minimum « à partir de » à Abidjan) : le total et le montant à régler
  * se mettent donc à jour dès que le client change de zone. Le serveur recalcule tout de son côté (D-10).
  */
 export function estimateCheckoutAmounts(input: {

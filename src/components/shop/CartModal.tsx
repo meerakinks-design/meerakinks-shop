@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ZONE_SHORT_LABELS, deliveryFeeFor } from '@/content/livraison';
+import { DELIVERY_FEE_FROM, DELIVERY_FEE_IS_MINIMUM, ZONE_SHORT_LABELS, deliveryFeeFor } from '@/content/livraison';
 import type { ZoneTypeValue } from '@/lib/constants/order';
 import { cld } from '@/lib/cloudinary-static';
 import { PUBLIC_ROUTES, MODAL_HASHES, productPath } from '@/lib/constants/routes';
@@ -43,7 +43,7 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
   const { cart, quote, quoteIsCurrent, quoteStatus, setQuantity, remove, retryQuote } = useCart();
   const { close } = useModal(MODAL_HASHES.cart);
   const isEmpty = cart.lines.length === 0;
-  // Zone choisie dans l'accordéon : les frais (fixes) du pied de panier la suivent.
+  // Zone choisie dans l'accordéon : les frais du pied de panier (minimum à Abidjan) la suivent.
   const [zone, setZone] = useState<ZoneTypeValue>('ABIDJAN');
 
   return (
@@ -134,7 +134,7 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
             <div className="cart-summary" aria-live="polite">
               <p className="cart-row">
                 <span>Frais de livraison ({ZONE_SHORT_LABELS[zone]})</span>
-                <span><Price amount={deliveryFeeFor(zone)} /></span>
+                <span>{DELIVERY_FEE_IS_MINIMUM[zone] && `${DELIVERY_FEE_FROM} `}<Price amount={deliveryFeeFor(zone)} /></span>
               </p>
               <p className="cart-row cart-subtotal">
                 <span>Sous-total</span>

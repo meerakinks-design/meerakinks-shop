@@ -112,9 +112,10 @@ describe('/llms.txt', () => {
     expect(none).not.toMatch(/instagram\.com|tiktok\.com|facebook\.com/);
   });
 
-  it('frais fixes par zone, services de livraison, disponibilité et monnaie reflètent l’état réel du site', () => {
+  it('frais par zone (à partir de 1 000 FCFA à Abidjan), services de livraison, disponibilité et monnaie reflètent l’état réel du site', () => {
     const flat = norm(text);
-    expect(flat).toContain('Livraison à Abidjan : 1 000 FCFA');
+    expect(flat).toContain('Livraison à Abidjan : à partir de 1 000 FCFA');
+    expect(flat).not.toContain('fixes selon la zone —');
     expect(flat).toContain('Expédition à l’intérieur du pays : 2 500 FCFA');
     expect(flat).toContain('Expédition internationale (Afrique et Europe) : 6 000 FCFA');
     for (const service of ['licy express', 'yango', 'zoliv express', 'un livreur personnel']) expect(text.toLowerCase()).toContain(service);

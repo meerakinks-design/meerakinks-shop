@@ -100,7 +100,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
   const zoneOptions = zones[values.zoneType];
   // Délai de la zone choisie, sinon celui de son type : indicatif, toujours à confirmer sur WhatsApp (RM-47).
   const chosenZone = zoneOptions.find((zone) => zone.id === values.deliveryZoneId) ?? null;
-  // Les frais sont fixes et s'affichent à côté de chaque zone ; ici, seulement le délai indicatif de la destination choisie.
+  // Les frais (« à partir de » à Abidjan) s'affichent à côté de chaque zone ; ici, seulement le délai indicatif de la destination choisie.
   const delayLines = [...deliveryNoticeLines(delayForDestination(values.zoneType, chosenZone), deliveryNotes)];
   const destinationError = errors.deliveryZoneId ?? errors.placeName;
   const destinationId = controlIdFor(idPrefix, 'placeName');

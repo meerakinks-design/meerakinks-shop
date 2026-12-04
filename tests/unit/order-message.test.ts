@@ -51,7 +51,7 @@ describe('message WhatsApp', () => {
         '*RÉCAPITULATIF*',
         '',
         `- Sous-total : ${formatFcfa(24000)}`,
-        `- Livraison : ${formatFcfa(1000)}`,
+        `- Livraison : à partir de ${formatFcfa(1000)}`,
         `- Total : ${formatFcfa(25000)}`,
         '',
         '*PAIEMENT*',
@@ -71,6 +71,7 @@ describe('message WhatsApp', () => {
     expect(outside).toContain(`- Paiement intégral à régler avant l’expédition : ${formatFcfa(26500)}`);
     expect(outside).not.toContain('Acompte');
     expect(outside).not.toContain('Solde');
+    expect(outside).toContain(`- Livraison : ${formatFcfa(2500)}`); // tarif fixe : pas de « à partir de » hors d’Abidjan
   });
 
   it('ajoute la note du client sur une seule ligne, sinon rien', () => {

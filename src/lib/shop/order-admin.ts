@@ -11,7 +11,7 @@ import { netPaid, remainingToPay, type PaymentLine } from '@/lib/shop/payments';
 
 /**
  * Montant à AFFICHER dans les listes du back-office. Une commande ancienne peut ne pas avoir de total enregistré (frais pas encore fixés) :
- * on montre alors sous-total + frais de la zone (frais fixes), marqué « estimé ». Ne sert qu'à l'affichage : les règles (paiement, tâches)
+ * on montre alors sous-total + frais de la zone (minimum à Abidjan), marqué « estimé ». Ne sert qu'à l'affichage : les règles (paiement, tâches)
  * continuent d'utiliser le vrai `total`, qui reste null tant que les frais ne sont pas fixés.
  */
 export function displayTotal(order: { total: number | null; subtotal: number; deliveryFee: number | null; zoneType: ZoneTypeValue }): { amount: number; estimated: boolean } {

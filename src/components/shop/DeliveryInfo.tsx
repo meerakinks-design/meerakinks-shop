@@ -11,7 +11,7 @@ import {
   PAYMENT_FOLLOW_UP,
   PAYMENT_GRID_HEAD,
   ZONE_SHORT_LABELS,
-  deliveryFeeAmount,
+  deliveryFeeDisplay,
   orderNoticeAbidjan,
   paymentGrid,
 } from '@/content/livraison';
@@ -34,7 +34,7 @@ interface DeliveryInfoProps {
 
 /**
  * Accordéon « Infos livraison et expéditions » (même habillage que la FAQ), utilisé dans le panier ET dans le formulaire de commande.
- * Le contenu suit la zone : le prix de la livraison (frais fixes), la grille « Zone / Paiement demandé » avec la ligne de la zone en
+ * Le contenu suit la zone : le prix de la livraison (« à partir de » à Abidjan, fixe ailleurs), la grille « Zone / Paiement demandé » avec la ligne de la zone en
  * évidence, puis les instructions de cette zone (acompte à Abidjan, paiement intégral avant expédition ailleurs).
  */
 export function DeliveryInfo({ depositAmount, onNavigate, zone: controlledZone, onZoneChange, defaultOpen = false, showMore = true }: DeliveryInfoProps) {
@@ -60,7 +60,7 @@ export function DeliveryInfo({ depositAmount, onNavigate, zone: controlledZone, 
         )}
         <p className="cart-zone-fee" aria-live="polite">
           <strong>{DELIVERY_FEE_LABELS[zone]}</strong>
-          <span>{deliveryFeeAmount(zone)}</span>
+          <span>{deliveryFeeDisplay(zone)}</span>
         </p>
         <table className="pay-grid">
           <thead>

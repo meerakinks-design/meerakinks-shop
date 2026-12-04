@@ -22,9 +22,9 @@ describe('CGV, CGU et mentions légales', () => {
     expect(LEGAL_LAST_UPDATED).toBe('1er décembre 2026');
   });
 
-  it('reflètent le site actuel : stock, frais fixes par zone, services de livraison, devise, langue, assistance, retours de clientes', () => {
+  it('reflètent le site actuel : stock, frais par zone (à partir de 1 000 FCFA à Abidjan), services de livraison, devise, langue, assistance, retours de clientes', () => {
     const sale = flatten(cgv);
-    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'Livraison à Abidjan : 1 000 FCFA', 'Expédition à l’intérieur du pays : 2 500 FCFA', 'Expédition internationale (Afrique et Europe) : 6 000 FCFA', 'frais de livraison sont fixes', 'Afrique et Europe', 'Licy Express', 'Yango', 'Zoliv Express', 'un livreur personnel', 'toujours en FCFA', 'prise en charge']) {
+    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'Livraison à Abidjan : à partir de 1 000 FCFA, selon la commune', 'Expédition à l’intérieur du pays : 2 500 FCFA', 'Expédition internationale (Afrique et Europe) : 6 000 FCFA', 'la livraison est à partir de 1 000 FCFA selon la commune', 'les frais sont fixes selon la zone choisie', 'Afrique et Europe', 'Licy Express', 'Yango', 'Zoliv Express', 'un livreur personnel', 'toujours en FCFA', 'prise en charge']) {
       expect(sale.replace(/[\u202f\u00a0]/g, ' '), expected).toContain(expected);
     }
     expect(cgv.find((section) => section.id === 'livraison')?.link?.href).toBe('/aide#organisation-des-livraisons');

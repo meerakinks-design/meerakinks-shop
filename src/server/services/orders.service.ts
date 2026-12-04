@@ -194,7 +194,7 @@ interface Destination {
   zoneId: string | null;
   country: string;
   city: string;
-  /** Frais fixes de la zone (content/livraison.ts) : jamais saisis, jamais envoyés par le navigateur. */
+  /** Frais de la zone (content/livraison.ts ; minimum « à partir de » à Abidjan) : jamais saisis, jamais envoyés par le navigateur. */
   fee: number;
   /** Délai indicatif annoncé (celui de la zone, sinon celui de son type) : figé dans le reçu. */
   delay: DelayRange;
@@ -377,7 +377,7 @@ function invalidDestination(field: 'deliveryZoneId' | 'placeName', message: stri
 
 /**
  * Zone, ville ou pays et frais (RM-03, §6.2). Si des zones desservies existent pour ce type, la destination DOIT en
- * faire partie ; sinon le client la saisit (RM-42). Les frais sont FIXES selon le type de zone (content/livraison.ts) : ils ne
+ * faire partie ; sinon le client la saisit (RM-42). Les frais viennent du type de zone (content/livraison.ts ; à Abidjan, c'est le minimum, selon la commune) : ils ne
  * viennent ni du navigateur ni d'une saisie de la vendeuse.
  */
 async function resolveDestination(tx: Prisma.TransactionClient, input: OrderInput): Promise<Destination> {

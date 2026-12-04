@@ -7,6 +7,7 @@ import { OrderReceipt } from '@/components/admin/OrderReceipt';
 import { OrderEmails, type OrderEmailView } from '@/components/admin/OrderEmails';
 import { DeliveryBadge, PaymentBadge } from '@/components/admin/OrderBadges';
 import { PaymentPanel, type PaymentLineView } from '@/components/admin/PaymentPanel';
+import { deliveryFeeText } from '@/content/livraison';
 import { formatDateTime } from '@/lib/admin-format';
 import { ADMIN_ORDERS_API_PATH, ADMIN_ORDERS_PATH, adminCustomerPath } from '@/lib/constants/admin-orders';
 import { ZONE_TYPE_LABELS } from '@/lib/constants/order';
@@ -177,7 +178,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
               <dt>Sous-total</dt>
               <dd className="money">{formatFcfa(order.subtotal)}</dd>
               <dt>Livraison</dt>
-              <dd className="money">{order.deliveryFee === null ? 'À confirmer' : formatFcfa(order.deliveryFee)}</dd>
+              <dd className="money">{deliveryFeeText(order.zoneType, order.deliveryFee, 'À confirmer')}</dd>
               <dt className="is-total">Total</dt>
               <dd className="money is-total">{order.total === null ? 'À confirmer' : formatFcfa(order.total)}</dd>
               {order.upfrontAmount !== null && (

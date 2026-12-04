@@ -1,3 +1,4 @@
+import { deliveryFeeText } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import type { OrderRecap } from '@/lib/shop/order-types';
 
@@ -46,7 +47,7 @@ export function buildOrderMessage(input: OrderMessageInput): string {
     '*RÉCAPITULATIF*',
     '',
     `- Sous-total : ${formatFcfa(input.subtotal)}`,
-    `- Livraison : ${money(input.deliveryFee)}`,
+    `- Livraison : ${deliveryFeeText(input.zoneType, input.deliveryFee)}`,
     `- Total : ${money(input.total)}`,
     '',
     '*PAIEMENT*',

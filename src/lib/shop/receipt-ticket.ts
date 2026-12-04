@@ -6,7 +6,7 @@
 // « à confirmer » tant qu'ils ne sont pas fixés (RM-03), pied « ne constitue pas une facture » (P-35).
 // Le reçu ne contient aucune donnée personnelle du client (ni nom, ni téléphone, ni adresse précise).
 
-import { ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_THANKS } from '@/content/livraison';
+import { ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_THANKS, deliveryFeeText } from '@/content/livraison';
 import { RECEIPT_TEXT, upfrontLabel } from '@/content/receipt';
 import { formatFcfa } from '@/lib/money';
 import type { OrderRecap } from '@/lib/shop/order-types';
@@ -74,7 +74,7 @@ export function buildTicketModel(order: OrderRecap, options: { shopName?: string
   const confirmed = options.confirmed === true;
   const totals: TicketTotal[] = [
     { label: RECEIPT_TEXT.subtotalLabel, value: money(order.subtotal), emphasis: false },
-    { label: RECEIPT_TEXT.deliveryFeeLabel, value: moneyOrPending(order.deliveryFee), emphasis: false },
+    { label: RECEIPT_TEXT.deliveryFeeLabel, value: plain(deliveryFeeText(order.zoneType, order.deliveryFee, RECEIPT_TEXT.toConfirm)), emphasis: false },
     { label: RECEIPT_TEXT.totalLabel, value: moneyOrPending(order.total), emphasis: true },
     { label: upfrontLabel(order.zoneType), value: moneyOrPending(order.upfrontAmount), emphasis: false },
   ];

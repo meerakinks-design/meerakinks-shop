@@ -1,5 +1,5 @@
 import type { ZoneTypeValue } from '@/lib/constants/order';
-import { deliveryFeeAmount } from '@/content/livraison';
+import { deliveryFeeAmount, deliveryFeeDisplay } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import { DEFAULT_DELAYS, DELAY_DISCLAIMER, formatDelay, type DelaySummary } from '@/lib/shop/delivery-delay';
 
@@ -97,7 +97,7 @@ export function deliveryZonesHelp(depositAmount: number, delays: DelaySummary = 
       type: 'ABIDJAN',
       title: 'Livraison à Abidjan',
       payment: `Un acompte de ${deposit} confirme votre commande ; vous réglez le solde à la réception.`,
-      fee: `Livraison : ${deliveryFeeAmount('ABIDJAN')}, quelle que soit votre commune. Les frais s’ajoutent automatiquement au total.`,
+      fee: `Livraison : ${deliveryFeeDisplay('ABIDJAN')}, selon votre commune. Notre équipe vous communique le montant définitif après avoir vérifié votre commande.`,
       delay: delay('ABIDJAN'),
       steps: [
         'Vous passez commande.',

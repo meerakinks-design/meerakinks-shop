@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/admin-api';
 import { PLACE_LABELS, ZONE_TYPES, type ZoneTypeValue } from '@/lib/constants/order';
 import { DEFAULT_DELAYS, DELAY_DISCLAIMER, formatDelay, zoneDelay } from '@/lib/shop/delivery-delay';
-import { deliveryFeeAmount } from '@/content/livraison';
+import { DELIVERY_FEE_IS_MINIMUM, deliveryFeeDisplay } from '@/content/livraison';
 
 export interface DeliveryZoneItem {
   id: string;
@@ -221,7 +221,7 @@ function ZoneRow({ zone }: { zone: DeliveryZoneItem }) {
         </div>
         <div className="field">
           <p className="help-text">
-            Frais de livraison : <strong>{deliveryFeeAmount(zone.type)}</strong>, fixes et automatiques pour toute la zone. Rien à saisir.
+            Frais de livraison : <strong>{deliveryFeeDisplay(zone.type)}</strong>{DELIVERY_FEE_IS_MINIMUM[zone.type] ? ', selon la commune : le montant définitif est confirmé au client avec la commande. Rien à saisir ici.' : ', fixes et automatiques pour toute la zone. Rien à saisir.'}
           </p>
         </div>
         <div className="field">

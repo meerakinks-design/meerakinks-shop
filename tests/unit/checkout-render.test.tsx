@@ -169,9 +169,9 @@ describe('formulaire de commande — destination', () => {
 });
 
 describe('formulaire de commande — prix de la livraison et accordéon', () => {
-  it('affiche le prix de chaque zone à côté de son choix : 1 000, 2 500 + commande, 6 000 + commande', () => {
+  it('affiche le prix de chaque zone à côté de son choix : à partir de 1 000, 2 500 + commande, 6 000 + commande', () => {
     const html = form();
-    expect(html).toContain(`${formatFcfa(1000)}</span>`);
+    expect(html).toContain(`à partir de ${formatFcfa(1000)}</span>`);
     expect(html).toContain(`${formatFcfa(2500)} + commande`);
     expect(html).toContain(`${formatFcfa(6000)} + commande`);
   });

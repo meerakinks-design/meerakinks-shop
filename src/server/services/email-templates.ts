@@ -1,4 +1,4 @@
-import { ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, ORDER_THANKS, orderNoticeAbidjan } from '@/content/livraison';
+import { ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, ORDER_THANKS, deliveryFeeText, orderNoticeAbidjan } from '@/content/livraison';
 import { NEWSLETTER_TEXT } from '@/content/newsletter';
 import { DELIVERY_STATUS_LABELS, type DeliveryStatusValue } from '@/lib/constants/order-status';
 import { LEVEL_ADVICE, LEVEL_LABELS, type UsageLevel } from '@/lib/monitoring/levels';
@@ -120,7 +120,7 @@ function linesTable(receipt: ReceiptData): string {
   const total = (label: string, value: string, strong = false) =>
     `<tr><td style="padding:${strong ? '10px' : '4px'} 0 4px;font-family:${FONT};font-size:${strong ? '16px' : '14px'};color:${strong ? INK : MUTED};${strong ? 'font-weight:800;' : ''}">${escapeHtml(label)}</td><td style="padding:${strong ? '10px' : '4px'} 0 4px;font-family:${FONT};font-size:${strong ? '18px' : '14px'};text-align:right;color:${strong ? BROWN : INK};${strong ? 'font-weight:800;' : ''}">${escapeHtml(value)}</td></tr>`;
   const { amounts } = receipt;
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">${rows}${total('Sous-total', money(amounts.subtotal))}${total('Frais de livraison', money(amounts.deliveryFee))}${total('Total', money(amounts.total), true)}</table>`;
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">${rows}${total('Sous-total', money(amounts.subtotal))}${total('Frais de livraison', deliveryFeeText(receipt.delivery.zoneType, amounts.deliveryFee))}${total('Total', money(amounts.total), true)}</table>`;
 }
 
 interface LayoutInput {
@@ -161,7 +161,7 @@ const textLines = (receipt: ReceiptData): string[] =>
 
 const textTotals = (receipt: ReceiptData): string[] => [
   `Sous-total : ${money(receipt.amounts.subtotal)}`,
-  `Frais de livraison : ${money(receipt.amounts.deliveryFee)}`,
+  `Frais de livraison : ${deliveryFeeText(receipt.delivery.zoneType, receipt.amounts.deliveryFee)}`,
   `Total : ${money(receipt.amounts.total)}`,
 ];
 

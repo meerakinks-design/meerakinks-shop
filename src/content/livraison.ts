@@ -15,10 +15,17 @@ export const PAYMENT_OUTSIDE = 'Hors d’Abidjan et à l’international : paiem
 /** Rappel court (footer, panier, formulaire). */
 export const paymentReminder = (depositAmount: number) => `${paymentAbidjan(depositAmount)} ${PAYMENT_OUTSIDE} ${PAYMENT_FOLLOW_UP}`;
 
-// Frais de livraison FIXES, selon la zone choisie (décision de la cliente, 1er déc. 2026). Ils sont calculés par le serveur à partir du
-// type de zone, affichés à côté du choix de la zone dans le formulaire de commande, ajoutés au total, repris dans le message WhatsApp
-// et le reçu. La vendeuse n'a plus rien à saisir : c'est cette table, et elle seule, qui fait foi.
+// Frais de livraison selon la zone choisie. Ils sont calculés par le serveur à partir du type de zone, affichés à côté du choix de la
+// zone dans le formulaire de commande, ajoutés au total, repris dans le message WhatsApp et le reçu. C'est cette table, et elle seule,
+// qui fait foi. À Abidjan, 1 000 FCFA est un MINIMUM (« à partir de ») : le prix dépend de la commune, l'équipe confirme le montant
+// définitif avec le client. Intérieur du pays et international : tarifs fixes.
 export const DELIVERY_FEES: Record<ZoneTypeValue, number> = { ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 };
+
+/** Zones dont le tarif est un minimum (« à partir de »), pas un forfait. */
+export const DELIVERY_FEE_IS_MINIMUM: Record<ZoneTypeValue, boolean> = { ABIDJAN: true, INTERIOR: false, INTERNATIONAL: false };
+
+/** « à partir de » : à écrire devant le montant quand la zone n'a qu'un tarif minimum. */
+export const DELIVERY_FEE_FROM = 'à partir de';
 
 /** Frais de livraison d'une zone (FCFA, entier). */
 export const deliveryFeeFor = (zoneType: ZoneTypeValue): number => DELIVERY_FEES[zoneType];
@@ -30,19 +37,31 @@ export const DELIVERY_FEE_LABELS: Record<ZoneTypeValue, string> = {
   INTERNATIONAL: 'Expédition internationale (Afrique et Europe)',
 };
 
-/** « 1 000 FCFA » */
+/** « 1 000 FCFA » (montant seul, sans « à partir de »). */
 export const deliveryFeeAmount = (zoneType: ZoneTypeValue) => formatFcfa(DELIVERY_FEES[zoneType]);
 
+/** « à partir de 1 000 FCFA » à Abidjan, « 2 500 FCFA » ailleurs : à utiliser partout où le tarif est ANNONCÉ au client. */
+export const deliveryFeeDisplay = (zoneType: ZoneTypeValue) =>
+  DELIVERY_FEE_IS_MINIMUM[zoneType] ? `${DELIVERY_FEE_FROM} ${deliveryFeeAmount(zoneType)}` : deliveryFeeAmount(zoneType);
+
 /**
- * Prix affiché à côté du choix de la zone : « 1 000 FCFA » à Abidjan (le solde se règle à la livraison), « 2 500 FCFA + commande » ailleurs
- * (le paiement intégral, livraison comprise, est demandé avant l'expédition).
+ * Frais tels qu'écrits sur une commande, un reçu ou un message : « à partir de 1 000 FCFA » à Abidjan (minimum, selon la commune),
+ * « 2 500 FCFA » ailleurs ; frais pas encore connus → `pending`.
  */
-export const deliveryFeeTag = (zoneType: ZoneTypeValue) => (zoneType === 'ABIDJAN' ? deliveryFeeAmount(zoneType) : `${deliveryFeeAmount(zoneType)} + commande`);
+export const deliveryFeeText = (zoneType: ZoneTypeValue, fee: number | null, pending = 'à confirmer') =>
+  fee === null ? pending : DELIVERY_FEE_IS_MINIMUM[zoneType] ? `${DELIVERY_FEE_FROM} ${formatFcfa(fee)}` : formatFcfa(fee);
 
-/** « Livraison à Abidjan : 1 000 FCFA. » */
-export const deliveryFeeLine = (zoneType: ZoneTypeValue) => `${DELIVERY_FEE_LABELS[zoneType]} : ${deliveryFeeAmount(zoneType)}.`;
+/**
+ * Prix affiché à côté du choix de la zone : « à partir de 1 000 FCFA » à Abidjan (selon la commune ; le solde se règle à la livraison),
+ * « 2 500 FCFA + commande » ailleurs (le paiement intégral, livraison comprise, est demandé avant l'expédition).
+ */
+export const deliveryFeeTag = (zoneType: ZoneTypeValue) => (zoneType === 'ABIDJAN' ? deliveryFeeDisplay(zoneType) : `${deliveryFeeDisplay(zoneType)} + commande`);
 
-export const DELIVERY_FEES_NOTE = 'Les frais de livraison sont fixes selon la zone choisie : ils s’ajoutent automatiquement au total de votre commande.';
+/** « Livraison à Abidjan : à partir de 1 000 FCFA, selon la commune. » / « Expédition à l’intérieur du pays : 2 500 FCFA. » */
+export const deliveryFeeLine = (zoneType: ZoneTypeValue) =>
+  `${DELIVERY_FEE_LABELS[zoneType]} : ${deliveryFeeDisplay(zoneType)}${DELIVERY_FEE_IS_MINIMUM[zoneType] ? ', selon la commune' : ''}.`;
+
+export const DELIVERY_FEES_NOTE = `À Abidjan, la livraison est ${deliveryFeeDisplay('ABIDJAN')} selon la commune : notre équipe vous communique le montant définitif après avoir vérifié votre commande. À l’intérieur du pays et à l’international, les frais sont fixes selon la zone choisie. Les frais s’ajoutent au total de votre commande.`;
 
 /** Noms courts des zones (pastilles du panier, grille, ligne des frais). */
 export const ZONE_SHORT_LABELS: Record<ZoneTypeValue, string> = { ABIDJAN: 'Abidjan', INTERIOR: 'Intérieur du pays', INTERNATIONAL: 'International' };
