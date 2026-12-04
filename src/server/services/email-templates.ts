@@ -577,3 +577,83 @@ export function buildPromoAnnouncementEmail(input: PromoAnnouncementEmailInput):
     text,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Paiement en ligne — PAYMENT_RECEIVED_CUSTOMER (client) et PAYMENT_ALERT_SELLER (vendeuse)
+// Un paiement n'est annoncé « reçu » qu'une fois VÉRIFIÉ auprès du prestataire et enregistré dans le registre. Rien n'est inventé (RM-42).
+// ---------------------------------------------------------------------------
+
+export interface PaymentReceivedEmailInput {
+  reference: string;
+  receipt: ReceiptData;
+  storeName: string;
+  /** Montant enregistré par ce paiement (FCFA). */
+  amount: number;
+  /** Reste à payer après ce paiement ; null si le total n'est pas fixé. */
+  remaining: number | null;
+}
+
+export function buildPaymentReceivedEmail(input: PaymentReceivedEmailInput): EmailContent {
+  const name = fullName(input.receipt);
+  const paid = formatFcfa(input.amount);
+  const settled = input.remaining !== null && input.remaining <= 0;
+  const remainingLine = settled ? 'Votre commande est réglée en totalité.' : input.remaining === null ? null : `Reste à régler : ${formatFcfa(input.remaining)}.`;
+  const body = [
+    intro(`Bonjour ${escapeHtml(name)},`),
+    card(null, `${paragraph(`Nous avons bien reçu votre paiement de <strong style="white-space:nowrap">${escapeHtml(paid)}</strong> pour la commande <strong>${escapeHtml(input.reference)}</strong>. Merci !`)}${remainingLine ? paragraph(escapeHtml(remainingLine)) : ''}`),
+    intro(muted(escapeHtml(delayOf(input.receipt)))),
+  ].join('');
+  const text = [`Bonjour ${name},`, '', `Nous avons bien reçu votre paiement de ${paid} pour la commande ${input.reference}. Merci !`, ...(remainingLine ? [remainingLine] : []), '', delayOf(input.receipt)].join('\n');
+  return {
+    subject: toSubject(`Paiement reçu — commande ${input.reference}`),
+    html: layout({ title: `Paiement reçu ${input.reference}`, preheader: `Nous avons reçu votre paiement de ${paid}`, heading: 'Paiement reçu', badgeHtml: referencePill(input.reference), body, storeName: input.storeName }),
+    text,
+  };
+}
+
+export interface PaymentAlertEmailInput {
+  reference: string;
+  storeName: string;
+  customerName: string;
+  /** RECEIVED : enregistré tout seul. REVIEW : argent reçu mais NON enregistré, à trancher. */
+  outcome: 'RECEIVED' | 'REVIEW';
+  /** Montant enregistré (RECEIVED) ou attendu (REVIEW), en FCFA. */
+  amount: number;
+  /** Motif de la mise « à vérifier » (REVIEW). */
+  reason: string | null;
+  adminUrl?: string | null;
+}
+
+export function buildPaymentAlertEmail(input: PaymentAlertEmailInput): EmailContent {
+  const amount = formatFcfa(input.amount);
+  const review = input.outcome === 'REVIEW';
+  const heading = review ? 'Paiement en ligne à vérifier' : 'Paiement en ligne reçu';
+  const reason = input.reason ?? 'Motif non précisé.';
+  const body = [
+    intro(
+      review
+        ? `<strong>Un paiement en ligne est arrivé pour la commande de ${escapeHtml(input.customerName)}, mais il n’a PAS été enregistré automatiquement.</strong>`
+        : `<strong>${escapeHtml(input.customerName)} vient de payer en ligne.</strong> Le paiement a été vérifié auprès de SasPay puis enregistré.`,
+    ),
+    callout(`${review ? 'Montant attendu' : 'Montant enregistré'} : <strong style="font-size:17px;color:${BROWN};white-space:nowrap">${escapeHtml(amount)}</strong>`),
+    ...(review
+      ? [
+          card('Pourquoi', paragraph(escapeHtml(reason))),
+          card('À faire', paragraph('Vérifie le paiement dans le tableau de bord SasPay, puis enregistre-le à la main sur la commande, ou rembourse la cliente depuis SasPay.')),
+        ]
+      : []),
+    ...(input.adminUrl ? [`<tr><td style="padding:0 24px 8px">${button('Ouvrir la commande', input.adminUrl)}</td></tr>`] : []),
+  ].join('');
+  const text = [
+    `${heading} — commande ${input.reference}`,
+    '',
+    review ? `Client : ${input.customerName}. Le paiement n’a PAS été enregistré automatiquement.` : `Client : ${input.customerName}. Paiement vérifié puis enregistré.`,
+    `${review ? 'Montant attendu' : 'Montant enregistré'} : ${amount}`,
+    ...(review ? ['', `Pourquoi : ${reason}`, 'À faire : vérifie le paiement dans SasPay, puis enregistre-le à la main sur la commande ou rembourse la cliente depuis SasPay.'] : []),
+  ].join('\n');
+  return {
+    subject: toSubject(`${heading} — ${input.reference} — ${input.customerName}`),
+    html: layout({ title: `${heading} ${input.reference}`, preheader: `${input.customerName} · ${amount}`, heading, badgeHtml: referencePill(input.reference), body, storeName: input.storeName }),
+    text,
+  };
+}

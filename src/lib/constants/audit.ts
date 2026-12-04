@@ -9,6 +9,8 @@ export const AUDIT_ACTIONS = [
   'ORDER_CANCELLED', // annulation d'une commande (details : référence, stock restitué, montant à rembourser)
   'ORDER_PAYMENT_RECORDED', // encaissement ou remboursement saisi (details : référence, type, mode, montant)
   'ORDER_PAYMENT_VOIDED', // paiement annulé pour erreur de saisie (details : référence, type, montant)
+  'ONLINE_PAYMENT_RECEIVED', // paiement en ligne vérifié et enregistré par le système (details : référence, type, montant, identifiant de transaction)
+  'ONLINE_PAYMENT_REVIEW', // paiement en ligne reçu mais NON enregistré, à trancher par la vendeuse (details : référence, motif, identifiant de transaction)
   'ORDER_FEE_SET', // ancien : frais fixés à la main par la vendeuse (plus possible depuis le 1er déc. 2026) ; gardé pour lire l'historique
   'SETTINGS_UPDATED', // paramètres de la boutique modifiés (details : noms des champs changés, jamais leurs valeurs)
   'EMAIL_REQUEUED', // email abandonné relancé depuis la fiche commande (details : référence, type)

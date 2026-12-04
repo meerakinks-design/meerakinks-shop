@@ -92,7 +92,7 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
         paymentAbidjan(depositAmount),
         'L’acompte est une première partie du prix, payée pour confirmer la commande.',
         PAYMENT_OUTSIDE,
-        'Le paiement se fait par Wave, au numéro que notre équipe vous communique après la confirmation de la commande. Le site ne demande jamais de numéro de carte bancaire.',
+        'Le paiement se fait par Wave (ou par TapTapSend depuis l’étranger), au numéro que notre équipe vous communique après la confirmation de la commande. Le site ne demande jamais de numéro de carte bancaire.',
       ],
     },
     {

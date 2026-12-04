@@ -62,6 +62,7 @@ describe('CGV, CGU et mentions légales', () => {
     expect(text).toContain(paymentAbidjan(2000));
     expect(text).toContain(PAYMENT_OUTSIDE);
     expect(text).toContain('Wave');
+    expect(text).toContain('TapTapSend');
     expect(flatten(cgvSections({ storeName: STORE, depositAmount: 3500 }))).toContain(paymentAbidjan(3500));
   });
 

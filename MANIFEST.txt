@@ -1,12 +1,13 @@
-livraison: boutique-9-complet.zip — projet complet du 4 décembre 2026
-base: boutique-8.zip (fusion à trois voies, aucun conflit)
-modifs: onglet Infrastructure (anneaux Recharts), témoignages sans épinglage sur ordinateur, chiffres sans fond, globe ASCII, banc de démo à jour
+livraison: boutique-10-complet.zip — projet complet du 4 décembre 2026
+base: boutique-9 (boutique.zip reçu le 4 décembre)
+modifs: paiement en ligne SasPay (bouton « Payer en ligne », webhook signé, enregistrement après vérification, alertes « à vérifier »), mode de paiement « En ligne », deux e-mails, table PaymentAttempt
 
 [contenu]
 Projet complet, prêt à remplacer le dossier du projet. Exclus par sécurité : node_modules, .next, .git, .env et tout fichier .env.* (sauf .env.example).
 
 [after_unzip]
 npm ci
+npx prisma migrate deploy
 npm run typecheck && npm test && npm run build
-Lire RAPPORT_MODIFICATIONS.md (premier chapitre), docs/MONITORING.md (« Lecture de la page ») et docs/TEMOIGNAGES.md.
-Résultat attendu avec les assets complets (public/ du projet réel) : aucun échec nouveau ; avec le zip tel quel, 32 fichiers de tests échouent déjà dans boutique-8 (assets public/ manquants, client Prisma non généré).
+Lire RAPPORT_MODIFICATIONS.md (premier chapitre) et docs/PAIEMENT-EN-LIGNE.md.
+Résultat attendu avec les assets complets (public/ du projet réel) : aucun échec nouveau. Avec le zip tel quel, les tests qui lisent public/ échouent déjà dans boutique-9.

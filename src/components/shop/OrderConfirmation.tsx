@@ -5,6 +5,7 @@ import { formatFcfa } from '@/lib/money';
 import { deliveryNoticeLines, type DeliveryNotes } from '@/lib/shop/delivery-delay';
 import type { OrderCreated, OrderRecap } from '@/lib/shop/order-types';
 import { OrderNotice, OrderTotals } from './OrderSummary';
+import { PayOnline } from './PayOnline';
 import { ReceiptPrinter } from './ReceiptPrinter';
 
 /**
@@ -19,6 +20,7 @@ export function OrderConfirmation({
   deliveryNotes,
   variant = 'page',
   onContinue,
+  returnedFromPayment = false,
 }: {
   order: OrderCreated;
   depositAmount: number;
@@ -29,6 +31,8 @@ export function OrderConfirmation({
   variant?: 'page' | 'modal';
   /** Modal : appelé par « Continuer mes achats » pour fermer avant de changer de page. */
   onContinue?: () => void;
+  /** Page : le client revient de la page de paiement en ligne (`?paiement=retour`) ; on attend la confirmation vérifiée, jamais sur la seule redirection. */
+  returnedFromPayment?: boolean;
 }) {
   const inModal = variant === 'modal';
   // Le reçu n'a besoin que du récapitulatif, plus le lien WhatsApp qu'il ouvre après le téléchargement.
@@ -72,6 +76,8 @@ export function OrderConfirmation({
           ))}
         <OrderTotals subtotal={order.subtotal} deliveryFee={order.deliveryFee} total={order.total} upfrontAmount={order.upfrontAmount} zoneType={order.zoneType} />
       </section>
+
+      <PayOnline reference={order.reference} returnedFromPayment={returnedFromPayment} />
 
       <section aria-labelledby="order-next-title" className="order-next">
         <h2 id="order-next-title">Et maintenant ?</h2>

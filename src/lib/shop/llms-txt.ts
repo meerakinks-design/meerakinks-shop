@@ -119,7 +119,7 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     '- **Commande** : on choisit ses produits, on les ajoute au panier, puis on remplit le formulaire de commande. La commande est enregistrée sur le site.',
     `- **Confirmation** : ${ORDER_NOTICE_CONFIRMATION_INTRO.replace(/\s*:$/, '')} ${ORDER_NOTICE_CONFIRMATION_STEPS.join(', ')}.`,
     `- **Paiement à Abidjan** : ${paymentAbidjan(depositAmount).replace(/^À Abidjan : /, '')}`,
-    `- **Paiement hors d’Abidjan et à l’international** : ${ORDER_NOTICE_OUTSIDE.replace(/^Pour les commandes provenant de l’intérieur du pays ou de l’étranger : /, '')}`,
+    `- **Paiement hors d’Abidjan (ailleurs en Côte d’Ivoire) et à l’international (hors Côte d’Ivoire)** : ${ORDER_NOTICE_OUTSIDE.replace(/^Pour les commandes provenant de l’intérieur du pays ou de l’étranger : /, '')}`,
     `- **Frais de livraison** : selon la zone (et la commune à Abidjan) — ${feeLine('ABIDJAN')} ; ${feeLine('INTERIOR')} ; ${feeLine('INTERNATIONAL')}. ${DELIVERY_FEES_NOTE}`,
     `- **Qui livre** : selon la destination, ${deliveryServices} (voir [Aide](${link(PUBLIC_ROUTES.helpDelivery)})).`,
     `- **Délais** : indicatifs, jamais garantis ; ils sont précisés par l’équipe (voir la [FAQ](${link(FAQ_ANCHOR)})).`,

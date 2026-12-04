@@ -24,14 +24,14 @@ export function faqItems(depositAmount: number, storeName = 'Meëra Kinks', dela
     },
     {
       question: 'Quels sont les moyens de paiement ?',
-      answer: `À Abidjan, un acompte de ${deposit} est demandé pour confirmer la commande. Le solde est réglé à la livraison. Hors d’Abidjan et à l’international, le paiement intégral est requis avant expédition. Le paiement s’effectue par Wave au numéro communiqué par notre équipe après confirmation.`,
+      answer: `À Abidjan, un acompte de ${deposit} est demandé pour confirmer la commande. Le solde est réglé à la livraison. Hors d’Abidjan (ailleurs en Côte d’Ivoire) et à l’international (hors Côte d’Ivoire), le paiement intégral est requis avant expédition. Le paiement s’effectue par Wave (ou par TapTapSend depuis l’étranger) au numéro communiqué par notre équipe après confirmation.`,
     },
     {
       question: 'Pourquoi dois-je verser un acompte à Abidjan ?',
       answer: `L’acompte de ${deposit} permet de confirmer votre commande. Le solde est réglé à la réception. Notre équipe vous communique les modalités de paiement après avoir vérifié votre commande.`,
     },
     {
-      question: 'Livrez-vous en dehors d’Abidjan ?',
+      question: 'Livrez-vous hors d’Abidjan (ailleurs en Côte d’Ivoire) et à l’étranger ?',
       answer:
         'Oui, les commandes de l’intérieur du pays et de l’étranger peuvent être étudiées. Notre équipe vérifie votre destination, la disponibilité des produits et les modalités d’expédition avant de confirmer la commande.',
     },

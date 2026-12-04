@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   referrer: 'no-referrer',
 };
 
-export default async function OrderConfirmationPage({ searchParams }: { searchParams: { ref?: string | string[] } }) {
+export default async function OrderConfirmationPage({ searchParams }: { searchParams: { ref?: string | string[]; paiement?: string | string[] } }) {
   const raw = Array.isArray(searchParams.ref) ? searchParams.ref[0] : searchParams.ref;
   const reference = (raw ?? '').trim().toUpperCase();
   // Une référence invalide ramène à l'accueil (§6.4).
@@ -38,5 +38,6 @@ export default async function OrderConfirmationPage({ searchParams }: { searchPa
 
   const [order, settings, delivery] = await Promise.all([getOrderConfirmation(reference), getPublicSettings(), getPublicDelivery()]);
   if (!order) redirect(PUBLIC_ROUTES.home);
-  return <OrderConfirmation order={order} depositAmount={settings.depositAmount} storeName={settings.storeName} deliveryNotes={delivery.notes} />;
+  const returnedFromPayment = (Array.isArray(searchParams.paiement) ? searchParams.paiement[0] : searchParams.paiement) === 'retour';
+  return <OrderConfirmation order={order} depositAmount={settings.depositAmount} storeName={settings.storeName} deliveryNotes={delivery.notes} returnedFromPayment={returnedFromPayment} />;
 }

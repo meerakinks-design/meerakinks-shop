@@ -11,7 +11,7 @@ import {
   type OrderPaymentFilterKey,
 } from '@/lib/constants/admin-orders';
 import { DELIVERY_STATUSES } from '@/lib/constants/order-status';
-import { PAYMENT_KINDS, PAYMENT_METHODS } from '@/lib/constants/payment';
+import { MANUAL_PAYMENT_METHODS, PAYMENT_KINDS } from '@/lib/constants/payment';
 
 // Schémas du traitement des commandes (back-office). Les messages sont ceux que la vendeuse lira.
 
@@ -37,7 +37,8 @@ export type DeliveryStatusInput = z.infer<typeof deliveryStatusInputSchema>;
 export const paymentInputSchema = z
   .object({
     kind: z.enum(PAYMENT_KINDS, { errorMap: () => ({ message: 'Choisis le type de paiement.' }) }),
-    method: z.enum(PAYMENT_METHODS, { errorMap: () => ({ message: 'Choisis le mode de paiement.' }) }),
+    // « En ligne » n'est pas saisissable : il est écrit uniquement par le système, après vérification auprès du prestataire.
+    method: z.enum(MANUAL_PAYMENT_METHODS, { errorMap: () => ({ message: 'Choisis le mode de paiement.' }) }),
     amount,
     // Date de l'encaissement : aujourd'hui par défaut ; on ne saisit pas dans le futur (un jour de marge pour le décalage horaire).
     receivedAt: z.preprocess(

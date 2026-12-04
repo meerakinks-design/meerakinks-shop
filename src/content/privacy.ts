@@ -88,6 +88,7 @@ export function privacySections(options: { homeAnalytics: boolean }): LegalSecti
         'Le public : les retours de clientes affichés sur le site (prénom ou pseudo et message, ou capture d’écran d’une conversation). Pour faire retirer un retour qui vous concerne, contactez-nous.',
         'Le public : le classement du mini-jeu affiche, pour chaque joueur, son pseudo ainsi que la durée et le score de sa meilleure partie. Il n’affiche rien d’autre.',
         'Wave : vous payez avec Wave, selon ses propres règles.',
+        'TapTapSend : si vous payez depuis l’étranger avec TapTapSend, selon ses propres règles.',
         'Nous ne vendons pas vos informations et nous ne les donnons pas à des sociétés de publicité.',
       ],
     },

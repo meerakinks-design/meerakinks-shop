@@ -240,7 +240,7 @@ describe('formulaire de commande — montants et note de paiement', () => {
   it('hors Abidjan : paiement intégral par Wave, sans numéro (RM-08)', () => {
     const html = form({ amounts: { deliveryFee: 6000, total: 26000, upfrontAmount: 26000 } }, { zoneType: 'INTERNATIONAL' });
     expect(html).toContain('le paiement intégral de la commande est requis avant l’expédition');
-    expect(html).toContain('le paiement s’effectue par Wave au numéro communiqué par notre équipe après confirmation de la commande.');
+    expect(html).toContain('le paiement s’effectue par Wave (ou par TapTapSend depuis l’étranger) au numéro communiqué par notre équipe après confirmation de la commande.');
     expect(html).not.toContain('Pour les commandes dans les communes d’Abidjan');
     expect(html).toContain('À régler avant expédition');
     expect(html).toContain('montant confirmé par notre équipe');

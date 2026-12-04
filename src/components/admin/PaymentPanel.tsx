@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/admin-api';
 import type { ApiFieldErrors } from '@/lib/api-result';
 import { PAYMENT_NOTE_MAX } from '@/lib/constants/admin-orders';
-import { PAYMENT_KIND_LABELS, PAYMENT_METHOD_LABELS, type PaymentKindValue, type PaymentMethodValue } from '@/lib/constants/payment';
+import { MANUAL_PAYMENT_METHODS, PAYMENT_KIND_LABELS, PAYMENT_METHOD_LABELS, type ManualPaymentMethodValue, type PaymentKindValue, type PaymentMethodValue } from '@/lib/constants/payment';
 import { formatDay } from '@/lib/admin-format';
 import { formatFcfa, parseFcfaInput } from '@/lib/money';
 
@@ -30,7 +30,7 @@ interface PaymentPanelProps {
   remaining: number | null;
   /** Aucun nouvel encaissement possible (commande annulée) : seuls les remboursements restent. */
   canRecord: boolean;
-  defaultMethod: PaymentMethodValue;
+  defaultMethod: ManualPaymentMethodValue;
 }
 
 const todayInput = () => new Date().toISOString().slice(0, 10);
@@ -40,7 +40,7 @@ export function PaymentPanel({ orderId, kinds, payments, netPaid, remaining, can
   const [chosenKind, setKind] = useState<PaymentKindValue>(kinds[0]?.kind ?? 'FULL');
   // Après un enregistrement, les types possibles changent (l'acompte disparaît, par exemple) : on ne garde jamais un type périmé.
   const kind: PaymentKindValue = kinds.some((item) => item.kind === chosenKind) ? chosenKind : (kinds[0]?.kind ?? 'FULL');
-  const [method, setMethod] = useState<PaymentMethodValue>(defaultMethod);
+  const [method, setMethod] = useState<ManualPaymentMethodValue>(defaultMethod);
   const [amount, setAmount] = useState(() => (kinds[0]?.suggested ? String(kinds[0].suggested) : ''));
   const [receivedAt, setReceivedAt] = useState('');
   const [note, setNote] = useState('');
@@ -211,8 +211,8 @@ export function PaymentPanel({ orderId, kinds, payments, netPaid, remaining, can
             </div>
             <div className="field">
               <label htmlFor="pay-method">Mode</label>
-              <select id="pay-method" value={method} onChange={(event) => setMethod(event.target.value as PaymentMethodValue)}>
-                {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethodValue[]).map((value) => (
+              <select id="pay-method" value={method} onChange={(event) => setMethod(event.target.value as ManualPaymentMethodValue)}>
+                {MANUAL_PAYMENT_METHODS.map((value) => (
                   <option key={value} value={value}>
                     {PAYMENT_METHOD_LABELS[value]}
                   </option>

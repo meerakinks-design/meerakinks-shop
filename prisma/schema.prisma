@@ -84,9 +84,10 @@ enum SlugEntity {
 }
 
 enum PaymentMethod {
-  WAVE  // l'acompte passe toujours par Wave
-  CASH  // solde remis à la livraison
+  WAVE   // l'acompte passe toujours par Wave
+  CASH   // solde remis à la livraison
   OTHER
+  ONLINE // paiement en ligne (SasPay) : écrit uniquement par le système après vérification, jamais saisi à la main
 }
 
 enum PaymentKind {
@@ -94,6 +95,14 @@ enum PaymentKind {
   BALANCE // solde à la livraison (Abidjan)
   FULL    // paiement intégral (hors Abidjan)
   REFUND  // remboursement : se SOUSTRAIT du total encaissé
+}
+
+// État d'une tentative de paiement en ligne (table PaymentAttempt).
+enum PaymentAttemptStatus {
+  PENDING   // session de paiement ouverte, en attente de la confirmation du prestataire
+  SUCCEEDED // paiement vérifié et enregistré dans le registre (ligne Payment créée)
+  FAILED    // le prestataire a signalé un échec
+  REVIEW    // argent reçu mais NON enregistré (montant différent, commande annulée…) : la vendeuse doit trancher
 }
 
 enum ZoneType {
@@ -108,6 +117,8 @@ enum EmailType {
   STATUS_CHANGED_CUSTOMER  // changement de statut (si activé et email fourni)
   NEW_VISITOR              // alerte d’arrivée analytics (consentement requis)
   MONITOR_ALERT            // alerte de seuil de consommation d’un service (Neon, Cloudinary, Vercel, Resend)
+  PAYMENT_RECEIVED_CUSTOMER // paiement en ligne reçu : confirmation au client (si email fourni)
+  PAYMENT_ALERT_SELLER      // paiement en ligne reçu ou À VÉRIFIER : alerte à la vendeuse
 }
 
 enum EmailStatus {
@@ -426,6 +437,7 @@ model Order {
   items    OrderItem[]
   history  OrderStatusHistory[]
   payments Payment[]
+  paymentAttempts PaymentAttempt[]
   receipt  Receipt?
   emails   EmailNotification[]
 
@@ -495,6 +507,34 @@ model Payment {
   createdAt DateTime @default(now())
 
   @@index([orderId])
+}
+
+// Tentative de paiement en ligne (SasPay). Une ligne naît AVANT l'appel au prestataire : le montant attendu est figé ici (calculé par le
+// serveur, jamais lu du navigateur) et sert de référence pour vérifier ce que le prestataire confirme. Le registre des paiements
+// (Payment) ne reçoit une ligne qu'après vérification : cette table n'est qu'un brouillon technique, jamais une preuve d'encaissement.
+model PaymentAttempt {
+  id        String @id @default(cuid())
+  orderId   String
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider  String @default("SASPAY")
+  kind      PaymentKind
+  amount    Int // FCFA attendus, figés à la création
+  status    PaymentAttemptStatus @default(PENDING)
+
+  // Identifiant de la session de paiement chez le prestataire (null tant que la session n'est pas créée).
+  sessionId String? @unique
+  // Identifiant de la transaction chez le prestataire ; devient Payment.providerRef quand le paiement est enregistré.
+  providerPaymentId String? @unique
+  checkoutUrl String? @db.Text
+  // Pourquoi l'argent reçu n'a pas été enregistré tout seul (statut REVIEW) : lu par la vendeuse.
+  reviewReason String?
+  // Après cette heure, la session n'est plus proposée de nouveau (un paiement tardif reste accepté).
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId, status])
 }
 
 // Reçu : un par commande, créé dans la même transaction que la commande.

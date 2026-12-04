@@ -192,6 +192,19 @@ export default async function OrderDetailPage({ params }: { params: { id: string
 
           <section className="card detail-card span-2" aria-labelledby="payments-title">
             <h2 id="payments-title">Paiements</h2>
+            {order.paymentAttempts.length > 0 && (
+              <div className="alert-error" role="alert">
+                <strong>Paiement en ligne à vérifier.</strong> L’argent est arrivé chez SasPay mais n’a pas été enregistré automatiquement.
+                <ul>
+                  {order.paymentAttempts.map((attempt) => (
+                    <li key={attempt.id}>
+                      {formatFcfa(attempt.amount)} attendus · {formatDateTime(attempt.createdAt.toISOString())} · {attempt.reviewReason ?? 'Motif non précisé.'}
+                    </li>
+                  ))}
+                </ul>
+                Vérifie dans le tableau de bord SasPay, puis enregistre le paiement ci-dessous, ou rembourse la cliente depuis SasPay.
+              </div>
+            )}
             <PaymentPanel
               orderId={order.id}
               kinds={kinds}

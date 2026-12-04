@@ -8,6 +8,8 @@ Livré : back-office (produits, catégories, photos), vitrine (landing, boutique
 **Depuis la v0.10** : le **mini-jeu « Cosmetic Smash »** du footer (D-19, P-42), un **contrôle visuel dans Chromium** (téléphone et ordinateur) qui a fait trouver et corriger quatre défauts (voir « Contrôle visuel »), et deux documents de référence à jour : cahier v2.6.1 et landing v1.3.1 (dans `docs/`).
 Les écrans de gestion des commandes (statuts, paiements, annulation) arrivent à l'étape suivante (voir `docs/ARBORESCENCE.md`).
 
+**Paiement en ligne SasPay (facultatif, boutique-10)** : bouton « Payer en ligne » sur la confirmation, webhook signé, paiement enregistré seulement après vérification. Inactif sans `SASPAY_API_KEY` et `SASPAY_WEBHOOK_SECRET`. Mise en route, essai sandbox et retour arrière : `docs/PAIEMENT-EN-LIGNE.md`.
+
 ## État de la livraison
 
 | Contrôle | Résultat |

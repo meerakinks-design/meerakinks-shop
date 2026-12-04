@@ -133,7 +133,7 @@ export function deliveryZonesHelp(depositAmount: number, delays: DelaySummary = 
         'Vous choisissez votre zone : les frais d’expédition s’affichent et s’ajoutent au total.',
         'Vous passez commande.',
         'Notre équipe vérifie la disponibilité des articles.',
-        'Vous effectuez le paiement intégral.',
+        'Vous effectuez le paiement intégral (par Wave, ou par TapTapSend depuis l’étranger).',
         'Nous organisons l’expédition par notre circuit habituel.',
         'Nous vous informons du suivi de votre colis.',
       ],

@@ -61,7 +61,7 @@ describe('/llms.txt', () => {
     expect(norm(build({ depositAmount: 3500 }))).toContain('acompte de 3 500 FCFA');
     expect(norm(text)).toContain('acompte de 2 000 FCFA');
     expect(text).toContain('paiement intégral');
-    expect(text).toContain('Wave au numéro communiqué par notre équipe');
+    expect(text).toContain('TapTapSend depuis l’étranger) au numéro communiqué par notre équipe');
     expect(text).not.toMatch(/\+?\d[\d ]{7,}\d/); // aucun numéro de téléphone ou de paiement
   });
 

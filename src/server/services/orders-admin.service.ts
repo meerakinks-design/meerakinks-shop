@@ -311,6 +311,8 @@ const DETAIL_SELECT = {
     orderBy: [{ receivedAt: 'asc' }, { createdAt: 'asc' }],
   },
   history: { select: { id: true, kind: true, previousValue: true, newValue: true, note: true, createdAt: true, changedBy: { select: { name: true } } }, orderBy: { createdAt: 'asc' } },
+  // Paiements en ligne reçus mais NON enregistrés (montant différent, commande annulée, doublon…) : la vendeuse doit trancher.
+  paymentAttempts: { where: { status: 'REVIEW' }, select: { id: true, amount: true, reviewReason: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
   receipt: { select: { number: true } },
   emails: { select: { id: true, type: true, toEmail: true, status: true, attempts: true, lastError: true, sentAt: true, createdAt: true }, orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.OrderSelect;

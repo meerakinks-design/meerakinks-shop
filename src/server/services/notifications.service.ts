@@ -10,7 +10,8 @@ import { prisma } from '@/server/db';
 import { createResendTransport, getEmailConfig, EmailSendError, scrubError, type EmailConfig, type EmailFailureReason, type EmailTransport, type OutgoingEmail } from '@/server/integrations/resend';
 import { renderReceiptPdf } from '@/server/integrations/pdf';
 import { logError, logInfo } from '@/server/logger';
-import { buildCustomerReceivedEmail, buildMonitorAlertEmail, buildNewVisitorEmail, buildSellerNewOrderEmail, buildStatusChangedEmail, type EmailContent } from '@/server/services/email-templates';
+import { buildCustomerReceivedEmail, buildMonitorAlertEmail, buildNewVisitorEmail, buildPaymentAlertEmail, buildPaymentReceivedEmail, buildSellerNewOrderEmail, buildStatusChangedEmail, type EmailContent } from '@/server/services/email-templates';
+import { netPaid } from '@/lib/shop/payments';
 import { sessionIdFromDedupeKey } from '@/server/services/analytics.service';
 import { confirmationUrl } from '@/lib/shop/newsletter-links';
 import { findOrderConfirmationToken, getSiteUrl } from '@/server/services/newsletter.service';
@@ -176,7 +177,30 @@ async function composeEmail(row: DueRow): Promise<ComposedEmail> {
     }
     case 'STATUS_CHANGED_CUSTOMER':
       return { ...buildStatusChangedEmail({ reference: order.reference, receipt, storeName, deliveryStatus: order.deliveryStatus }), ...(settings?.contactEmail ? { replyTo: settings.contactEmail } : {}) };
+    case 'PAYMENT_RECEIVED_CUSTOMER': {
+      // Le paiement est retrouvé par son identifiant de transaction, porté par la clé de déduplication (`<réf>:PAYMENT_RECEIVED_CUSTOMER:<id>`).
+      const providerRef = paymentIdFromDedupeKey(row.dedupeKey);
+      const payment = providerRef ? await prisma.payment.findUnique({ where: { providerRef }, select: { amount: true } }) : null;
+      if (!payment) throw new PermanentEmailError('Paiement introuvable.');
+      const remaining = receipt.amounts.total === null ? null : Math.max(receipt.amounts.total - netPaid(order.payments), 0);
+      return { ...buildPaymentReceivedEmail({ reference: order.reference, receipt, storeName, amount: payment.amount, remaining }), ...(settings?.contactEmail ? { replyTo: settings.contactEmail } : {}) };
+    }
+    case 'PAYMENT_ALERT_SELLER': {
+      const providerPaymentId = paymentIdFromDedupeKey(row.dedupeKey);
+      const attempt = providerPaymentId ? await prisma.paymentAttempt.findUnique({ where: { providerPaymentId }, select: { status: true, amount: true, reviewReason: true } }) : null;
+      if (!attempt) throw new PermanentEmailError('Tentative de paiement introuvable.');
+      return {
+        ...buildPaymentAlertEmail({ reference: order.reference, storeName, customerName: receipt.customer.fullName, outcome: attempt.status === 'REVIEW' ? 'REVIEW' : 'RECEIVED', amount: attempt.amount, reason: attempt.reviewReason, adminUrl: adminOrderUrl(order.id) }),
+        ...(receipt.customer.email ? { replyTo: receipt.customer.email } : {}),
+      };
+    }
   }
+}
+
+/** Identifiant de transaction du prestataire, dernier morceau de la clé de déduplication des emails de paiement (`<réf>:<TYPE>:<id>`). */
+export function paymentIdFromDedupeKey(dedupeKey: string): string | null {
+  const parts = dedupeKey.split(':');
+  return parts.length >= 3 && parts[2] ? parts.slice(2).join(':') : null;
 }
 
 function describeFailure(error: unknown): { message: string; retryable: boolean; status: number | null; code: string | null; reason: EmailFailureReason } {

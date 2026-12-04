@@ -30,6 +30,14 @@ const serverEnvSchema = z.object({
   ADMIN_EMAIL: optional(z.string().min(1)),
   ADMIN_PASSWORD: optional(z.string().min(1)),
   ADMIN_NAME: optional(z.string().min(1)),
+  // Paiement en ligne SasPay (facultatif) : sans la clé ET le secret du webhook, il reste simplement inactif et la commande se règle comme avant
+  // (Wave, selon les indications de la vendeuse). Valeurs lues avec indulgence : une valeur inattendue désactive le paiement en ligne (voir
+  // server/integrations/saspay.ts) sans empêcher le site de démarrer. Lues UNIQUEMENT côté serveur, jamais renvoyées au navigateur ni journalisées.
+  SASPAY_API_KEY: optional(z.string().min(1)),
+  SASPAY_WEBHOOK_SECRET: optional(z.string().min(1)),
+  SASPAY_API_BASE: optional(z.string().min(1)),
+  SASPAY_ENABLED: optional(z.string().min(1)),
+  SASPAY_FEE_MODE: optional(z.string().min(1)),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

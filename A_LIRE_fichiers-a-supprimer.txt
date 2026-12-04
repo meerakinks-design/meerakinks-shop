@@ -1,5 +1,1 @@
-Fichiers à SUPPRIMER du projet boutique-8 (remplacés dans boutique-9) :
-src/components/shop/TestimonialsPin.tsx
-src/lib/shop/testimonial-wall.ts
-
-Tous les autres fichiers de boutique-9 remplacent (ou ajoutent) le fichier du même chemin dans boutique-8.
+boutique-10 : aucun fichier à supprimer. Tous les fichiers de boutique-10 remplacent (ou ajoutent) le fichier du même chemin dans boutique-9.

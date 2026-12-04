@@ -10,7 +10,7 @@ export const PAYMENT_FOLLOW_UP = 'Les modalités sont communiquées par notre é
 export const paymentAbidjan = (depositAmount: number) =>
   `À Abidjan : acompte de ${formatFcfa(depositAmount)} pour confirmer la commande, puis solde à la livraison.`;
 
-export const PAYMENT_OUTSIDE = 'Hors d’Abidjan et à l’international : paiement intégral avant expédition.';
+export const PAYMENT_OUTSIDE = 'Hors d’Abidjan (ailleurs en Côte d’Ivoire) et à l’international (hors Côte d’Ivoire) : paiement intégral avant expédition.';
 
 /** Rappel court (footer, panier, formulaire). */
 export const paymentReminder = (depositAmount: number) => `${paymentAbidjan(depositAmount)} ${PAYMENT_OUTSIDE} ${PAYMENT_FOLLOW_UP}`;
@@ -85,7 +85,7 @@ export const orderNoticeAbidjan = (depositAmount: number) =>
   `Pour les commandes dans les communes d’Abidjan : le paiement s’effectue à la livraison ; un acompte de ${formatFcfa(depositAmount)} est demandé pour confirmer la commande ; le solde est réglé à la réception de la commande.`;
 
 export const ORDER_NOTICE_OUTSIDE =
-  'Pour les commandes provenant de l’intérieur du pays ou de l’étranger : le paiement intégral de la commande est requis avant l’expédition ; les frais d’expédition sont inclus dans le montant à régler ; le paiement s’effectue par Wave au numéro communiqué par notre équipe après confirmation de la commande.';
+  'Pour les commandes provenant de l’intérieur du pays ou de l’étranger : le paiement intégral de la commande est requis avant l’expédition ; les frais d’expédition sont inclus dans le montant à régler ; le paiement s’effectue par Wave (ou par TapTapSend depuis l’étranger) au numéro communiqué par notre équipe après confirmation de la commande.';
 
 export const ORDER_NOTICE_CONFIRMATION_INTRO = 'Après réception de la commande, l’équipe contacte le client sur WhatsApp afin de :';
 export const ORDER_NOTICE_CONFIRMATION_STEPS = [

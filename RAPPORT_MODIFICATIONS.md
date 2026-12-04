@@ -1,3 +1,33 @@
+# Rapport des modifications : boutique-10 (4 décembre 2026)
+
+Base : **boutique-9** (le zip `boutique.zip` du 4 décembre, repris tel quel). Une demande : tester **SasPay** pour encaisser en ligne, en gardant le retour au lien Wave direct possible. Mise en route et essai sandbox : `docs/PAIEMENT-EN-LIGNE.md`.
+
+## Paiement en ligne SasPay (facultatif, réversible)
+- **Bouton « Payer en ligne »** sur la confirmation de commande (page et rideau) : à Abidjan l'acompte, ailleurs le reste à payer. Montant **recalculé par le serveur** ; le navigateur n'envoie que la référence. Au retour, « Nous vérifions votre paiement… » (jamais « payé » sur la seule redirection).
+- **Webhook signé** `POST /api/v1/webhooks/saspay` : signature HMAC sur le corps brut, anti-rejeu 300 s, puis **vérification auprès de SasPay** (`GET /payments/{id}/verify/`) avant tout enregistrement. Paiement inscrit au registre en mode **En ligne** (`providerRef` unique : pas de doublon), statut recalculé, historique, audit, e-mail client « Paiement reçu » et alerte vendeuse.
+- **« À vérifier »** (rien n'est crédité, la vendeuse est alertée) : montant ou devise différents, commande annulée ou déjà réglée, second paiement sur la même tentative. Encadré rouge dans la fiche commande.
+- **Inactif par défaut** : sans `SASPAY_API_KEY` et `SASPAY_WEBHOOK_SECRET`, rien ne change. `SASPAY_ENABLED=0` le coupe. Textes validés (`livraison.ts`) : seules deux phrases changent (voir « Précision hors d'Abidjan et TapTapSend »).
+- **Migration** `20261204000000_online_payments` (validée en rejouant les 15 migrations dans PostgreSQL/PGlite) : mode `ONLINE`, e-mails `PAYMENT_RECEIVED_CUSTOMER` et `PAYMENT_ALERT_SELLER`, table `PaymentAttempt`. **À appliquer : `npx prisma migrate deploy`.**
+- Le mode « En ligne » n'est **pas saisissable** à la main dans le back-office (formulaire et validation limités à Wave, Espèces, Autre).
+
+## Précision hors d'Abidjan et TapTapSend
+- « Hors d'Abidjan » est précisé partout où il apparaît seul : **« hors d'Abidjan (ailleurs en Côte d'Ivoire) et à l'international (hors Côte d'Ivoire) »**, pour qu'on n'y lise pas une livraison dans un pays voisin. Une seule constante (`PAYMENT_OUTSIDE`) alimente le panier, le formulaire, le reçu, le message WhatsApp, les e-mails et les conditions ; la question de la FAQ (« Livrez-vous hors d'Abidjan (ailleurs en Côte d'Ivoire) et à l'étranger ? ») et l'intitulé de `llms.txt` sont aussi précisés.
+- Le paiement se fait par **Wave (ou par TapTapSend depuis l'étranger)**, au numéro communiqué après confirmation : note de commande, FAQ « Moyens de paiement », conditions § 6, page Aide (livraison internationale), politique de confidentialité (liste des services), e-mail et `llms.txt`.
+- Tests mis à jour : `checkout-render.test.tsx` et `llms-txt.test.ts` (non rejoués ici : pas de `node_modules` dans le zip). Cahier des charges, annexe B : à mettre à jour.
+
+## Vérifications faites
+- `tsc --noEmit` : aucune erreur nouvelle (les 2 erreurs de `newsletter.service.test.ts` existaient déjà).
+- **115 tests ajoutés, tous verts** (règles pures, signature, client SasPay, service, deux routes, e-mails). Suite complète comparée à boutique-9 : **0 nouvel échec** (les 95 échecs existants viennent des assets `public/` absents du zip).
+- **Non fait ici** : aucun appel réel à SasPay (pas de clé), pas de `next build`, pas de PostgreSQL de production. Le contenu exact de `data` dans les webhooks reste à calibrer au premier essai sandbox (voir la doc).
+
+## À décider
+- Frais SasPay : `DEDUCTED` (défaut, la cliente paie exactement le montant) ou `ADD_ON` (`SASPAY_FEE_MODE`).
+- Règle RM-10 : un paiement peut être enregistré par le système, après vérification auprès du prestataire.
+- Texte « paiement par Wave au numéro communiqué » : toujours affiché à côté du bloc « Payer en ligne ».
+- Expiration des commandes non payées : pas faite.
+
+---
+
 # Rapport des modifications : boutique-9 (4 décembre 2026)
 
 Base : **boutique-8** (le zip du 4 décembre, repris tel quel). Quatre demandes : l'onglet Infrastructure en diagrammes circulaires, les témoignages sur ordinateur (plus d'épinglage), les chiffres de confiance sans fond, et un vrai globe en ASCII. Fusion à trois voies (ancienne base, boutique-8, mes modifs) : 22 fichiers (dont 2 suppressions) repris tels quels, 2 fusionnés automatiquement (`LandingSections.tsx`, `admin.css`), **aucun conflit**. Aucune migration, aucune dépendance ajoutée (Recharts servait déjà à la courbe d'historique).
