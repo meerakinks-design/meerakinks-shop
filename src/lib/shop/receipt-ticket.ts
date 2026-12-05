@@ -92,7 +92,7 @@ export function buildTicketModel(
     totals.push({ label: RECEIPT_PAID_TEXT.receivedLabel, value: paidText, emphasis: false });
     if (remaining !== null) totals.push({ label: RECEIPT_PAID_TEXT.remainingLabel, value: money(remaining), emphasis: true });
   }
-  const paidSteps = [...RECEIPT_PAID_TEXT.steps];
+  const paidSteps: string[] = [...RECEIPT_PAID_TEXT.steps];
   if (order.zoneType === 'ABIDJAN' && remainingText !== null) paidSteps.splice(1, 0, RECEIPT_PAID_TEXT.balanceStep(remainingText));
   return {
     shopName: plain(options.shopName?.trim() || RECEIPT_TEXT.fallbackShopName),
