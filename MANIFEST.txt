@@ -1,6 +1,6 @@
-livraison: boutique-10-complet.zip — projet complet du 4 décembre 2026
-base: boutique-9 (boutique.zip reçu le 4 décembre)
-modifs: paiement en ligne SasPay (bouton « Payer en ligne », webhook signé, enregistrement après vérification, alertes « à vérifier »), mode de paiement « En ligne », deux e-mails, table PaymentAttempt
+livraison: boutique-11-complet.zip — projet complet du 5 décembre 2026
+base: boutique_1.zip (boutique-10 + lot e-mails, boutons, classement)
+modifs: guide et chiffres clés de la landing, contact, à propos, logo du pied de page sur toutes les pages, page Aide (parcours avec paiement en ligne), titres des modals commande et confirmation
 
 [contenu]
 Projet complet, prêt à remplacer le dossier du projet. Exclus par sécurité : node_modules, .next, .git, .env et tout fichier .env.* (sauf .env.example).

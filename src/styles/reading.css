@@ -75,6 +75,10 @@
   .about-split { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
   .about-split > .about-figure-portrait { order: 2; }
   .about-split-reverse { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+  /* « Biographie de la marque » : l'image reste ÉPINGLÉE à gauche pendant que la colonne de droite (texte, tableau) défile.
+     Elle ne dépasse jamais la hauteur de l'écran (sinon elle serait coupée) ; sous l'en-tête transparent (7 rem, comme le Contact et la FAQ). */
+  .about-split-reverse > .about-figure-cutout { position: sticky; top: 7rem; align-self: start; }
+  .about-split-reverse > .about-figure-cutout img { width: auto; max-width: 100%; max-height: calc(100svh - 9.5rem); }
 }
 
 /* ---------- Page « Aide et livraison » ----------
@@ -88,6 +92,18 @@
 .aide-page .why-step-card p { margin: 0; font-size: 1.0625rem; text-align: center; }
 .aide-page .aide-list { width: 100%; max-width: 28rem; margin: 0; padding-left: 1.25rem; text-align: left; }
 .aide-page .aide-list li { font-size: 1.0625rem; line-height: 1.4; }
+/* Cartes empilées de l'aide : leurs hauteurs diffèrent (liste plus ou moins longue), contrairement à celles de la landing.
+   Quand la carte 4 se posait sur la 3, le bas de la plus haute dépassait en dessous et la dernière carte paraissait coupée.
+   Maintenant : (1) les quatre cartes ont la MÊME hauteur (la plus haute fixe la ligne : `grid-auto-rows: 1fr`), chacune recouvre donc entièrement la précédente ;
+   (2) elles sont plus compactes (pastille et marges réduites), pour que la carte épinglée tienne à l'écran ; (3) un peu d'air après la dernière ;
+   (4) sur un écran peu haut (portable zoomé, téléphone), l'empilement est plus serré : onglets de 3 rem, début plus haut. */
+.aide-page .aide-steps { grid-auto-rows: 1fr; padding-bottom: var(--space-6); }
+.aide-page .aide-steps .why-step { display: flex; flex-direction: column; }
+.aide-page .aide-steps .why-step-card { flex: 1; align-content: start; gap: var(--space-2); padding: 1.1rem 1.25rem 1.5rem; }
+.aide-page .why-number { width: 3.25rem; height: 3.25rem; font-size: 1.75rem; }
+@media (max-height: 760px) {
+  .aide-page .aide-steps { --why-top: 4.75rem; --why-tab: 3rem; }
+}
 
 /* « En savoir plus » du panier arrive ici : la section reste sous l'en-tête fixe. */
 .aide-page .aide-delivery { scroll-margin-top: 6.5rem; }

@@ -9,23 +9,40 @@ import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), 'utf8');
 
 describe('page Aide : parcours d’une commande et organisation des livraisons', () => {
-  it('reprend les quatre étapes du parcours, dans l’ordre', () => {
+  it('reprend les quatre étapes du parcours (flux avec paiement en ligne), dans l’ordre', () => {
     expect(AIDE.journey.steps.map((step) => step.title)).toEqual([
       'Vous passez commande',
       'Votre commande est enregistrée',
-      'Nous vous contactons sur WhatsApp',
-      'Paiement et préparation',
+      'Vous réglez en ligne',
+      'Préparation et suivi',
     ]);
-    expect(AIDE.journey.steps[2]?.items).toHaveLength(6);
+    // Cartes compactes (elles s’empilent et doivent tenir à l’écran) : quatre lignes courtes au plus.
+    for (const step of AIDE.journey.steps) expect(step.items.length).toBeLessThanOrEqual(4);
+    expect(AIDE.journey.steps[3]?.items).toEqual(['Commande confirmée', 'En préparation', 'En livraison', 'Livrée']);
   });
 
-  it('décrit les trois destinations ; l’acompte vient des réglages', () => {
+  it('le parcours ne dit plus que l’équipe vous écrit d’abord sur WhatsApp : on règle en ligne, puis on suit la commande', () => {
+    const journey = JSON.stringify(AIDE.journey);
+    expect(journey).not.toContain('Nous vous contactons sur WhatsApp');
+    expect(journey).not.toContain('contacte, principalement sur WhatsApp');
+    expect(journey).toContain('en ligne');
+    // Les e-mails de suivi ne partent que si l’e-mail est le moyen de contact choisi : le texte le dit, il ne promet pas un e-mail à tous.
+    expect(AIDE.journey.steps[3]?.text).toContain('par e-mail si vous avez choisi ce moyen de contact');
+    // Aucun montant écrit ici : l’acompte vient des réglages.
+    expect(JSON.stringify(AIDE.journey.steps)).not.toMatch(/\d\s?\d{3}\s?FCFA/);
+  });
+
+  it('décrit les trois destinations ; l’acompte vient des réglages ; on règle en ligne juste après la commande', () => {
     const zones = deliveryZonesHelp(2000);
     expect(zones.map((zone) => zone.type)).toEqual(['ABIDJAN', 'INTERIOR', 'INTERNATIONAL']);
     expect(zones[0]?.payment).toMatch(/2.000 FCFA/);
-    expect(zones[0]?.steps).toHaveLength(6);
-    expect(zones[1]?.steps).toHaveLength(7);
-    expect(zones[2]?.steps).toHaveLength(7);
+    expect(zones[0]?.steps).toHaveLength(5);
+    expect(zones[1]?.steps).toHaveLength(5);
+    expect(zones[2]?.steps).toHaveLength(5);
+    expect(zones[0]?.steps[1]).toMatch(/en ligne un acompte de 2.000 FCFA/);
+    expect(zones[1]?.steps[2]).toContain('en ligne');
+    expect(zones[2]?.steps[2]).toContain('en ligne');
+    expect(JSON.stringify(zones)).not.toContain('TapTapSend');
     expect(zones[1]?.payment).toContain('intégral');
     expect(deliveryZonesHelp(3500)[0]?.payment).toMatch(/3.500 FCFA/);
   });
@@ -66,6 +83,15 @@ describe('page Aide : parcours d’une commande et organisation des livraisons',
     const css = read('src/styles/ui.css');
     expect(css).toMatch(/\.wa-fab-label \{[^}]*max-width: 0/);
     expect(css).toContain('.wa-fab:hover .wa-fab-label');
+  });
+
+  it('cartes empilées de l’aide : même hauteur, compactes, un peu d’air après la dernière (l’étape 4 n’est plus coupée)', () => {
+    const css = read('src/styles/reading.css');
+    expect(css).toContain('.aide-page .aide-steps { grid-auto-rows: 1fr; padding-bottom: var(--space-6); }');
+    expect(css).toMatch(/\.aide-page \.aide-steps \.why-step-card \{ flex: 1;/);
+    expect(css).toMatch(/@media \(max-height: 760px\) \{\s*\.aide-page \.aide-steps \{ --why-top: 4\.75rem; --why-tab: 3rem; \}/);
+    // l’empilement lui-même (sticky) reste celui de la landing
+    expect(read('src/styles/ui.css')).toContain('.why-step { position: sticky; top: calc(var(--why-top) + var(--i, 0) * var(--why-tab)); }');
   });
 
   it('SEO : titre et description de la page', () => {

@@ -31,27 +31,30 @@
 }
 @media (prefers-reduced-motion: reduce) { .cta-btn { transition: none; } .cta-btn:hover { transform: none; } }
 
-/* ---------- Section « guide » : chiffres clés (50+ clientes · 99 % de satisfaction · livraison) ----------
-   Juste après les cartes empilées. Téléphone : deux cartes côte à côte (clientes, satisfaction) puis la livraison pleine largeur ;
-   ordinateur : trois cartes. Titre en Modak comme les titres de section (un cran plus petit : c'est un sous-titre de la section).
-   Les chiffres sont posés directement sur le fond de la page : AUCUN fond de carte (seul le contour marron reste). Couleurs : uniquement la charte.
-   Les animations (compteurs, anneau, globe) sont pilotées par TrustStats ; ici, seulement le décor. */
-.trust { --trust-visual: clamp(8.5rem, 31vw, 14rem); --trust-globe: clamp(13.5rem, 66vw, 18rem); margin-top: clamp(4rem, 12vw, 8rem); text-align: center; }
-@media (min-width: 900px) { .trust { --trust-globe: var(--trust-visual); } }
-.trust .trust-title { max-width: 18ch; margin: 0 auto var(--space-3); font-family: var(--font-logo); font-size: var(--text-section); font-weight: 400; font-synthesis: none; line-height: 1; letter-spacing: 0; text-wrap: balance; color: var(--color-brown); }
-.trust .trust-text { max-width: 36rem; margin: 0 auto clamp(1.5rem, 4vw, 2.5rem); text-wrap: balance; }
-.trust-stats { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); max-width: 64rem; margin: 0 auto; padding: 0; }
-.trust-card-wide { grid-column: 1 / -1; }
+/* ---------- Section « guide » : chiffres clés (50+ clientes · 99 % de satisfaction · livraison · tarif à partir de) ----------
+   Juste après les cartes empilées. Même mise en page que le Contact et la FAQ (ui.css) et que la référence « VREX » : le titre et le texte restent FIXES
+   à gauche (sticky sur ordinateur), les chiffres forment la colonne de droite et défilent. Téléphone : tout s'empile, chiffres alignés à gauche.
+   Titre : même police (Modak) et même taille (--text-title) que les titres de section. Texte : même taille (--text-content) que les textes d'accroche
+   (.lead) de la landing. Les chiffres sont posés directement sur le fond de la page : AUCUN fond de carte, seulement un filet pointillé marron entre
+   deux chiffres. Couleurs : uniquement la charte. Les animations (compteurs, anneau, globe) sont pilotées par TrustStats ; ici, seulement le décor. */
+.trust { --trust-visual: clamp(9rem, 38vw, 15rem); --trust-globe: clamp(13.5rem, 66vw, 20rem); display: grid; gap: var(--space-8); align-items: start; margin-top: clamp(4rem, 12vw, 8rem); text-align: left; }
+.trust-intro { display: grid; gap: var(--space-4); align-content: start; }
 @media (min-width: 900px) {
-  .trust-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); }
-  .trust-card-wide { grid-column: auto; }
+  .trust { --trust-visual: clamp(11rem, 19vw, 16rem); --trust-globe: var(--trust-visual); grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: clamp(2rem, 6vw, 6rem); }
+  /* Fixe pendant que les chiffres défilent (en-tête transparent de 5 rem). */
+  .trust-intro { position: sticky; top: 7rem; }
 }
-.trust-card { display: grid; place-items: center; padding: clamp(1.25rem, 3vw, 2rem) var(--space-3); border: 2px solid var(--color-brown); border-radius: 0.4rem 0.4rem 1.4rem 1.4rem; background: transparent; color: var(--color-brown); }
-.trust-body { display: grid; justify-items: center; gap: var(--space-3); width: 100%; }
-.trust .trust-figure { margin: 0; font-family: var(--font-logo); font-size: clamp(3rem, 12vw, 5.25rem); font-weight: 400; font-synthesis: none; line-height: 0.95; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-/* Les trois visuels (chiffre, anneau, globe) occupent la même hauteur sur ordinateur, pour que les trois libellés soient alignés. */
-.trust .trust-body > .trust-figure:first-child { display: grid; place-items: center; min-height: var(--trust-visual); }
-.trust .trust-label { margin: 0; max-width: 16rem; font-size: clamp(1rem, 3.4vw, 1.25rem); font-weight: 600; line-height: 1.25; text-wrap: balance; }
+.trust .trust-title { max-width: 12ch; margin: 0; font-family: var(--font-logo); font-size: var(--text-title); font-weight: 400; font-synthesis: none; line-height: 0.98; letter-spacing: 0; text-align: left; text-wrap: balance; color: var(--color-brown); }
+.trust .trust-text { max-width: 36rem; margin: 0; font-size: var(--text-content); font-weight: 400; line-height: 1.2; text-align: left; text-wrap: balance; }
+.trust-stats { list-style: none; display: grid; gap: 0; min-width: 0; margin: 0; padding: 0; }
+.trust-card { display: grid; align-items: center; padding-block: clamp(2rem, 7vw, 4.5rem); border-top: 2px dashed color-mix(in srgb, var(--color-brown) 40%, transparent); background: transparent; color: var(--color-brown); }
+.trust-card:first-child { padding-top: 0; border-top: 0; }
+.trust-card:last-child { padding-bottom: 0; }
+.trust-body { display: grid; justify-items: start; gap: var(--space-3); width: 100%; }
+.trust .trust-figure { margin: 0; font-family: var(--font-logo); font-size: clamp(4.5rem, 17vw, 9.5rem); font-weight: 400; font-synthesis: none; line-height: 0.95; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+/* Le tarif « à partir de » est plus long qu'un compteur (« 1 000 FCFA ») : un cran plus petit pour tenir sur une ligne, dans n'importe quelle devise. */
+.trust .trust-figure.trust-figure-price { font-size: clamp(2.75rem, 9.5vw, 6rem); line-height: 1; white-space: nowrap; }
+.trust .trust-label { margin: 0; max-width: 22rem; font-size: clamp(1.125rem, 3.6vw, 1.5rem); font-weight: 600; line-height: 1.25; text-wrap: balance; }
 
 /* Anneau de satisfaction : le chiffre au centre, le trait se remplit avec le compteur. */
 .trust-ring { position: relative; display: grid; place-items: center; width: var(--trust-visual); aspect-ratio: 1; }

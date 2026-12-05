@@ -1,9 +1,26 @@
 'use client';
 
 import { gsap } from 'gsap';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, type ReactNode } from 'react';
 import { prefersReducedMotion } from '@/lib/shop/motion';
 import { useModal } from './useModal';
+
+/** Un mot sans sa ponctuation de bord ni sa casse : « confiance ! » et « Confiance » désignent le même mot-clé (même règle que Spaghetti). */
+const bare = (word: string) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').toLocaleLowerCase('fr');
+
+function GhostWords({ text, ghost }: { text: string; ghost: readonly string[] }) {
+  const keywords = new Set(ghost.map(bare));
+  return (
+    <>
+      {text.split(' ').map((word, index) => (
+        <Fragment key={`${word}-${index}`}>
+          {index > 0 ? ' ' : null}
+          {keywords.has(bare(word)) ? <span className="is-ghost">{word}</span> : word}
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 interface CurtainModalProps {
   /** Ancre qui porte l'état du modal (#menu, #panier, #commande, #confirmation). */
@@ -18,6 +35,13 @@ interface CurtainModalProps {
   logoSrc?: string;
   /** Nom de la marque : texte alternatif du logo. Le logo n'est pas un lien : le focus reste sur ✕ à l'ouverture. */
   logoLabel?: string;
+  /**
+   * Titre « d'affichage » (commande, confirmation) : à la place du petit titre gras, le titre prend la police et la taille des titres de section du site
+   * (Modak, voir ui.css), avec ses mots-clés en ghost. L'en-tête garde sa place : titre à gauche, ✕ à droite (ces deux modals n'ont pas le logo).
+   */
+  displayTitle?: boolean;
+  /** Mots-clés du titre affichés en « ghost » (contour sans remplissage), comparés sans majuscule ni ponctuation. Sans effet sans `displayTitle`. */
+  titleGhost?: readonly string[];
   /** Fermer en retirant l'ancre sur place (sans reculer dans l'historique) : utilisé par la confirmation de commande. */
   dismissInPlace?: boolean;
   className?: string;
@@ -35,7 +59,7 @@ interface CurtainModalProps {
  * C'est un <dialog> natif porté par l'ancre : focus piégé, fond inerte, Échap et bouton Retour du téléphone.
  * Le contenu reste dans le HTML même fermé. Mouvement réduit : ouverture et fermeture instantanées.
  */
-export function CurtainModal({ hash, title, ariaLabel, closeLabel = 'Fermer', logoSrc, logoLabel, dismissInPlace = false, className = '', children }: CurtainModalProps) {
+export function CurtainModal({ hash, title, ariaLabel, closeLabel = 'Fermer', logoSrc, logoLabel, displayTitle = false, titleGhost = [], dismissInPlace = false, className = '', children }: CurtainModalProps) {
   const modal = useModal(hash);
   const { isOpen } = modal;
   const close = dismissInPlace ? modal.dismiss : modal.close;
@@ -118,8 +142,8 @@ export function CurtainModal({ hash, title, ariaLabel, closeLabel = 'Fermer', lo
               <img src={logoSrc} alt={logoLabel ?? ''} width={133} height={52} />
             </span>
           )}
-          <h2 id={titleId} className={`curtain-title${logoSrc ? ' visually-hidden' : ''}`}>
-            {title}
+          <h2 id={titleId} className={`curtain-title${logoSrc ? ' visually-hidden' : ''}${displayTitle && !logoSrc ? ' curtain-title-display' : ''}`}>
+            {displayTitle && !logoSrc ? <GhostWords text={title} ghost={titleGhost} /> : title}
           </h2>
           <button type="button" className="curtain-close" onClick={close} aria-label={closeLabel}>
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">

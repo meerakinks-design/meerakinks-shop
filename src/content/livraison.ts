@@ -21,6 +21,9 @@ export const paymentReminder = (depositAmount: number) => `${paymentAbidjan(depo
 // définitif avec le client. Intérieur du pays et international : tarifs fixes.
 export const DELIVERY_FEES: Record<ZoneTypeValue, number> = { ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 };
 
+/** Le tarif le plus bas, toutes zones confondues (1 000 FCFA à Abidjan) : « livraison et expédition à partir de… » (chiffres clés de la landing). */
+export const DELIVERY_FEE_MIN: number = Math.min(...Object.values(DELIVERY_FEES));
+
 /** Zones dont le tarif est un minimum (« à partir de »), pas un forfait. */
 export const DELIVERY_FEE_IS_MINIMUM: Record<ZoneTypeValue, boolean> = { ABIDJAN: true, INTERIOR: false, INTERNATIONAL: false };
 

@@ -4,6 +4,7 @@ import { INSTAGRAM_POSTS, MAX_INSTAGRAM_POSTS, MIN_INSTAGRAM_POSTS } from '@/con
 import { faqItems } from '@/content/faq';
 import { TestimonialsSlider, type TestimonialSlide } from '@/components/shop/TestimonialsSlider';
 import type { DelaySummary, DeliveryNotes } from '@/lib/shop/delivery-delay';
+import { DELIVERY_FEE_MIN } from '@/content/livraison';
 import { LANDING } from '@/content/landing';
 import { REVIEWS } from '@/content/avis';
 import { CLIENT_FEEDBACK, type ClientFeedback } from '@/content/retours';
@@ -12,6 +13,7 @@ import { categoryPath, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { fill } from '@/lib/shop/template';
 import { hasContactChannels, hasContactSection } from '@/lib/shop/contact';
 import { whatsappLink } from '@/lib/shop/whatsapp';
+import { buildContactLinks, contactLinkTarget } from '@/lib/shop/socials';
 import { cloudinaryResponsive, cloudinaryTransform, cloudinaryVideoPoster, cloudinaryVideoSrc } from '@/lib/cloudinary-url';
 import { DEFAULT_HERO_POSTER, type HeroMediaKindValue } from '@/lib/shop/hero-media';
 import { embeddedVideo } from '@/lib/video-link';
@@ -27,6 +29,7 @@ import { ProductImage } from './ProductImage';
 import { ProductPurchase } from './ProductPurchase';
 import { PromoBanner } from './PromoBanner';
 import Spaghetti from './Spaghetti';
+import { SocialIcon } from './SocialIcons';
 import { TrustStats } from './TrustStats';
 import { effectivePrice } from '@/lib/shop/product-display';
 import { summarize } from '@/lib/shop/seo';
@@ -249,9 +252,12 @@ export function Why({ storeName }: { storeName: string }) {
         </ol>
         {/* Chiffres clés (2 déc. 2026) : la preuve sociale juste après les étapes, avant les produits. Les chiffres finaux sont dans le HTML ; les compteurs se jouent au défilement. */}
         <div className="trust">
-          <Spaghetti as="h3" mode="chars" className="trust-title">{copy.trust.title}</Spaghetti>
-          <p className="trust-text">{copy.trust.text}</p>
-          <TrustStats copy={copy.trust} />
+          {/* Titre et texte fixes à gauche (sticky sur ordinateur), chiffres à droite qui défilent : même mise en page que le Contact et la FAQ. */}
+          <div className="trust-intro">
+            <Spaghetti as="h3" mode="chars" className="trust-title" ghost={copy.trust.titleGhost}>{copy.trust.title}</Spaghetti>
+            <p className="trust-text">{copy.trust.text}</p>
+          </div>
+          <TrustStats copy={{ ...copy.trust, fees: { label: copy.trust.fees.label, amount: DELIVERY_FEE_MIN } }} />
         </div>
       </div>
     </section>
@@ -410,11 +416,8 @@ export function Faq({ settings, delays, notes }: { settings: PublicSettings; del
 export function Contact({ settings }: { settings: PublicSettings }) {
   const copy = LANDING.contact;
   const whatsapp = whatsappLink(settings.whatsappNumber, fill(copy.whatsappMessage, { storeName: settings.storeName }));
-  const socials = [
-    { label: 'Instagram', href: settings.instagramUrl },
-    { label: 'TikTok', href: settings.tiktokUrl },
-    { label: 'Facebook', href: settings.facebookUrl },
-  ].filter((social): social is { label: string; href: string } => Boolean(social.href));
+  // E-mail et réseaux en pictogrammes ronds, les mêmes que ceux du pied de page (WhatsApp garde son bouton orange juste au-dessus).
+  const icons = buildContactLinks({ ...settings, whatsappLink: null });
   if (!hasContactSection({ ...settings, whatsappLink: whatsapp })) return null;
   const hasChannels = hasContactChannels({ ...settings, whatsappLink: whatsapp });
 
@@ -425,22 +428,21 @@ export function Contact({ settings }: { settings: PublicSettings }) {
           <Spaghetti as="h2" id="contact-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
           <p className="lead">{copy.text}</p>
           {hasChannels && (
-            <div className="hero-actions">
+            <div className="contact-channels">
               {whatsapp && (
                 <a className="btn" href={whatsapp} target="_blank" rel="noopener noreferrer">
                   {copy.cta}
                 </a>
               )}
-              {settings.contactEmail && (
-                <a className="btn btn-quiet" href={`mailto:${settings.contactEmail}`}>
-                  {settings.contactEmail}
-                </a>
+              {icons.length > 0 && (
+                <nav className="contact-icons" aria-label="Nous joindre">
+                  {icons.map((icon) => (
+                    <a key={icon.name} href={icon.href} aria-label={icon.label} title={icon.label} {...contactLinkTarget(icon)}>
+                      <SocialIcon name={icon.name} size={22} />
+                    </a>
+                  ))}
+                </nav>
               )}
-              {socials.map((social) => (
-                <a key={social.label} className="btn btn-quiet" href={social.href} target="_blank" rel="noopener noreferrer">
-                  {social.label}
-                </a>
-              ))}
             </div>
           )}
         </div>

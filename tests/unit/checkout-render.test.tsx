@@ -336,7 +336,10 @@ describe('modal de commande (rendu serveur)', () => {
 
   it('est un <dialog> à rideaux, titré « Vos informations de livraison »', () => {
     expect(html).toContain('<dialog');
-    expect(html).toContain('Vos informations de livraison');
+    // Le titre est un titre « d'affichage » (police des titres de section) dont « livraison » est en ghost : on lit donc le texte, balises ôtées.
+    expect(html.replace(/<!--.*?-->/g, '').replace(/<[^>]*>/g, '')).toContain('Vos informations de livraison');
+    expect(html).toContain('curtain-title curtain-title-display');
+    expect(html).toContain('<span class="is-ghost">livraison</span>');
     expect(html).toContain('modal-checkout');
     expect(html).toContain('curtain-dialog');
   });

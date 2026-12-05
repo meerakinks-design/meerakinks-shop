@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { DELIVERY_FEES, DELIVERY_FEE_MIN } from '@/content/livraison';
 import { LANDING } from '@/content/landing';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
@@ -48,14 +49,45 @@ describe('section guide : chiffres clés', () => {
     expect(html).toContain('<span aria-hidden="true">50+</span>');
   });
 
-  it('trois cartes : clientes, satisfaction (anneau), livraison (globe terrestre en ASCII, avec Abidjan et deux itinéraires)', () => {
-    expect(html.match(/class="trust-card/g)).toHaveLength(3);
+  it('quatre cartes : clientes, satisfaction (anneau), livraison (globe terrestre en ASCII, avec Abidjan et deux itinéraires), tarif à partir de', () => {
+    expect(html.match(/class=\"trust-card/g)).toHaveLength(4);
     expect(html).toContain('trust-ring-bar');
-    expect(html).toContain('<pre class="trust-globe" aria-hidden="true">');
-    expect(html).toContain('<span class="g-p g-p0">@</span>'); // Abidjan
-    expect(html).toContain('<span class="g-r">'); // itinéraires tracés
-    expect(html.match(/<span class="g-d">O<\/span>/g)).toHaveLength(2); // deux arrivées
-    expect(html).toContain('aria-label="Nos chiffres clés"');
+    expect(html).toContain('<pre class=\"trust-globe\" aria-hidden=\"true\">');
+    expect(html).toContain('<span class=\"g-p g-p0\">@</span>'); // Abidjan
+    expect(html).toContain('<span class=\"g-r\">'); // itinéraires tracés
+    expect(html.match(/<span class=\"g-d\">O<\/span>/g)).toHaveLength(2); // deux arrivées
+    expect(html).toContain('aria-label=\"Nos chiffres clés\"');
+  });
+
+  it('« livraison et expédition à partir de 1 000 FCFA » : le montant vient de la table des frais (jamais écrit à la main) et s’affiche en FCFA par défaut', () => {
+    expect(DELIVERY_FEE_MIN).toBe(Math.min(...Object.values(DELIVERY_FEES)));
+    expect(DELIVERY_FEE_MIN).toBe(1000);
+    expect(LANDING.why.trust.fees.label).toBe('Livraison et expédition, à partir de ce tarif');
+    expect(html).toContain('trust-figure trust-figure-price');
+    expect(text).toMatch(/1.000 FCFA/);
+    expect(text).toContain('Livraison et expédition, à partir de ce tarif');
+    expect(LANDING.why.trust).not.toHaveProperty('fees.amount'); // aucun chiffre dans les textes de la landing
+  });
+
+  it('le tarif suit la devise choisie (même mécanisme que tous les prix du site)', () => {
+    const source = read('src/components/shop/TrustStats.tsx');
+    const fees = source.slice(source.indexOf('function FeesFrom'), source.indexOf('const RING_RADIUS'));
+    expect(fees).toContain('useCurrency()');
+    expect(fees).toContain('format(amount)');
+    expect(fees).not.toContain('FCFA'); // pas de « FCFA » écrit en dur : la devise vient du fournisseur
+  });
+
+  it('titre et texte sont FIXES à gauche (sticky) et les chiffres défilent à droite ; titre = taille des titres de section, texte = taille des accroches', () => {
+    expect(html).toContain('class=\"trust-intro\"');
+    expect(html.indexOf('class=\"trust-intro\"')).toBeLessThan(html.indexOf('class=\"trust-stats\"'));
+    const css = read('src/styles/stage.css');
+    expect(css).toMatch(/@media \(min-width: 900px\) \{[^}]*\.trust \{[^}]*grid-template-columns: minmax\(0, 0\.85fr\) minmax\(0, 1\.15fr\)/);
+    expect(css).toMatch(/\.trust-intro \{ position: sticky; top: 7rem; \}/);
+    expect(rule(css, '.trust .trust-title {')).toContain('font-size: var(--text-title)');
+    expect(rule(css, '.trust .trust-title {')).toContain('font-family: var(--font-logo)');
+    expect(rule(css, '.trust .trust-text {')).toContain('font-size: var(--text-content)');
+    // les mêmes variables que les titres (ui.css) et les accroches (.section .lead) de la landing
+    expect(read('src/styles/ui.css')).toContain('.section .lead { font-size: var(--text-content);');
   });
 
   it('le globe est un vrai texte ASCII : les continents sont dans le HTML du serveur, et l’ancien globe dessiné en SVG a disparu', () => {
@@ -81,11 +113,12 @@ describe('section guide : chiffres clés', () => {
     expect(spin).toContain('cancelAnimationFrame');
   });
 
-  it('les chiffres n’ont AUCUN fond : les trois cartes sont transparentes (seul le contour marron reste)', () => {
+  it('les chiffres n’ont AUCUN fond ni carte : posés sur le beige de la page, séparés par un simple filet pointillé marron', () => {
     const css = read('src/styles/stage.css');
     const card = rule(css, '.trust-card {');
     expect(card).toContain('background: transparent');
-    expect(card).toContain('border: 2px solid var(--color-brown)');
+    expect(card).toContain('border-top: 2px dashed');
+    expect(card).not.toMatch(/border: 2px solid/);
     expect(css).not.toMatch(/\.trust-card:nth-child\(\d\)\s*\{[^}]*background/);
     expect(css).not.toMatch(/\.trust-card[^{]*\{[^}]*background: var\(--color-(orange|peach|surface)\)/);
     // le texte reste lisible : marron de la charte sur le beige de la page
@@ -104,11 +137,10 @@ describe('section guide : chiffres clés', () => {
     expect(read('src/components/shop/TrustStats.tsx')).toContain("setProperty('--g-adv'");
   });
 
-  it('les trois visuels ont la même taille sur ordinateur (libellés alignés)', () => {
+  it('l’anneau et le globe gardent une taille commune sur ordinateur (une seule variable, --trust-visual)', () => {
     const css = read('src/styles/stage.css');
-    expect(css).toMatch(/@media \(min-width: 900px\) \{ \.trust \{ --trust-globe: var\(--trust-visual\); \} \}/);
+    expect(css).toMatch(/\.trust \{ --trust-visual: clamp\(11rem, 19vw, 16rem\); --trust-globe: var\(--trust-visual\);/);
     expect(rule(css, '.trust-ring {')).toContain('width: var(--trust-visual)');
-    expect(css).toContain('min-height: var(--trust-visual)');
   });
 });
 

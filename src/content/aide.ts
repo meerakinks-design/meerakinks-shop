@@ -14,37 +14,40 @@ export interface JourneyStep {
   items: readonly string[];
 }
 
+// Parcours mis à jour le 5 déc. 2026 (paiement en ligne) : les modalités sont connues dès la commande, on règle en ligne depuis la page de confirmation,
+// puis chaque changement d'état est notifié. Cartes COMPACTES (4 lignes courtes au plus) : elles s'empilent en défilant et doivent tenir à l'écran.
+// Les e-mails de suivi ne partent que si la cliente a choisi l'e-mail comme moyen de contact (le formulaire ne demande l'adresse que dans ce cas) :
+// le texte l'écrit tel quel. Aucun montant ici : l'acompte vient des réglages (voir `deliveryZonesHelp`).
 const JOURNEY_STEPS: readonly JourneyStep[] = [
   {
     title: 'Vous passez commande',
-    text: 'Parcourez la boutique, choisissez vos articles, les variantes disponibles et les quantités, puis renseignez vos informations :',
-    items: ['Nom et prénom', 'Numéro de téléphone (WhatsApp)', 'Adresse ou destination', 'Commune ou ville', 'Informations complémentaires si nécessaire'],
+    text: 'Parcourez la boutique, choisissez vos articles, les variantes et les quantités, puis renseignez vos informations :',
+    items: ['Nom et prénom', 'Numéro WhatsApp ou adresse e-mail', 'Adresse, commune ou ville', 'Informations complémentaires si nécessaire'],
   },
   {
     title: 'Votre commande est enregistrée',
     text: 'Dès que vous validez :',
     items: [
       'une référence unique est attribuée à votre commande',
-      'votre commande est enregistrée sur le site',
       'vous pouvez télécharger votre reçu',
-      'notre équipe reçoit une notification avec toutes les informations de votre commande',
+      'les modalités de paiement de votre destination vous sont rappelées',
+      'notre équipe reçoit toutes les informations de votre commande',
     ],
   },
   {
-    title: 'Nous vous contactons sur WhatsApp',
-    text: 'Après réception de votre commande, notre équipe vous contacte, principalement sur WhatsApp, afin de :',
+    title: 'Vous réglez en ligne',
+    text: 'Depuis la page de confirmation, vous payez le montant demandé pour votre destination, sur la page sécurisée de notre prestataire de paiement :',
     items: [
-      'vérifier les informations fournies',
-      'confirmer la disponibilité des articles',
-      'confirmer les quantités et les variantes',
-      'vous confirmer le montant à payer',
-      'vous expliquer les modalités de paiement',
+      'À Abidjan : un acompte confirme votre commande, le solde se règle à la livraison',
+      'Ailleurs et à l’international : paiement intégral, frais compris, avant l’expédition',
+      'Vous choisissez votre moyen de paiement ; la confirmation est automatique',
+      'Vous préférez régler autrement ? Notre équipe vous indique comment faire',
     ],
   },
   {
-    title: 'Paiement et préparation',
-    text: 'Le paiement dépend du type de commande et de votre destination. Une fois les conditions de paiement respectées, nous préparons votre commande et organisons son acheminement.',
-    items: [],
+    title: 'Préparation et suivi',
+    text: 'Une fois votre paiement reçu, nous préparons votre commande et organisons sa livraison. Vous êtes informé(e) de chaque étape, par e-mail si vous avez choisi ce moyen de contact :',
+    items: ['Commande confirmée', 'En préparation', 'En livraison', 'Livrée'],
   },
 ];
 
@@ -56,7 +59,7 @@ export const AIDE = {
     id: 'parcours-commande',
     title: 'Le parcours d’une commande',
     titleGhost: ['parcours'],
-    intro: 'Quatre étapes simples. Votre commande est enregistrée sur le site, puis notre équipe la confirme avec vous sur WhatsApp.',
+    intro: 'Quatre étapes simples. Vous commandez sur le site, vous réglez en ligne, puis vous suivez votre commande jusqu’à la livraison.',
     steps: JOURNEY_STEPS,
   },
   delivery: {
@@ -101,9 +104,8 @@ export function deliveryZonesHelp(depositAmount: number, delays: DelaySummary = 
       delay: delay('ABIDJAN'),
       steps: [
         'Vous passez commande.',
-        'Notre équipe confirme la disponibilité des articles.',
-        `Vous versez un acompte de ${deposit} pour confirmer votre commande.`,
-        'Nous préparons vos articles.',
+        `Vous versez en ligne un acompte de ${deposit} pour confirmer votre commande.`,
+        'Notre équipe confirme votre commande et prépare vos articles.',
         'La livraison est organisée.',
         'Vous réglez le solde à la réception.',
       ],
@@ -117,9 +119,8 @@ export function deliveryZonesHelp(depositAmount: number, delays: DelaySummary = 
       steps: [
         'Vous choisissez votre zone : les frais de livraison s’affichent et s’ajoutent au total.',
         'Vous passez commande.',
-        'Notre équipe vérifie la disponibilité des articles.',
-        'Vous réglez la totalité de la commande ainsi que les frais de livraison.',
-        'Nous organisons l’expédition.',
+        'Vous réglez en ligne la totalité de la commande ainsi que les frais de livraison.',
+        'Notre équipe confirme votre commande et organise l’expédition.',
         'Vous êtes informé(e) de l’évolution de votre colis.',
       ],
     },
@@ -132,9 +133,8 @@ export function deliveryZonesHelp(depositAmount: number, delays: DelaySummary = 
       steps: [
         'Vous choisissez votre zone : les frais d’expédition s’affichent et s’ajoutent au total.',
         'Vous passez commande.',
-        'Notre équipe vérifie la disponibilité des articles.',
-        'Vous effectuez le paiement intégral (par Wave, ou par TapTapSend depuis l’étranger).',
-        'Nous organisons l’expédition par notre circuit habituel.',
+        'Vous réglez en ligne la totalité de la commande ainsi que les frais d’expédition.',
+        'Notre équipe confirme votre commande et organise l’expédition par son circuit habituel.',
         'Nous vous informons du suivi de votre colis.',
       ],
     },

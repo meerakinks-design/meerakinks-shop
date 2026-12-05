@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { BRAND_LOGO_BEIGE_SRC, BRAND_LOGO_SIZE } from '@/lib/constants/brand';
 import { MAX_FINAL_SCALE, START_VIEWPORT_SHARE, markPose, poseOpacity, poseTransform, smoothStep, travelProgress, type MarkGeometry } from '@/lib/shop/footer-mark';
@@ -12,9 +13,14 @@ import { getSmoothScroller } from '@/lib/shop/smooth-scroller';
  * grossit un peu à la fin ; en remontant, il reprend sa place. Le défilement est celui de Lenis (src/components/shop/SmoothScroll.tsx) : le logo
  * en reçoit les événements déjà lissés. Sans Lenis (téléphone), le mouvement est lissé ici. Sans JavaScript, ou si la personne a demandé moins
  * d'animations, le logo reste simplement à l'emplacement d'arrivée.
+ *
+ * Toutes les pages (5 déc. 2026) : le pied de page vit dans le layout, il n'est donc PAS remonté quand on change de page. Le trajet (début, fin,
+ * emplacements) était mesuré une seule fois, sur la première page affichée (la landing, très longue) : sur les autres pages il ne s'achevait jamais.
+ * On remesure maintenant à chaque changement de page (`pathname`) et chaque fois que la hauteur de la page change (images, polices, contenu qui arrive).
  */
 export function FooterMark({ src }: { src: string }) {
   const markRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
 
   useEffect(() => {
     const mark = markRef.current;
@@ -109,6 +115,8 @@ export function FooterMark({ src }: { src: string }) {
     image?.addEventListener('load', measure); // la hauteur du logo est connue dès le départ, mais on remesure à l'arrivée du fichier
     const observer = new ResizeObserver(measure);
     observer.observe(footer);
+    observer.observe(document.body); // la hauteur de la page change : la fin du défilement et la place du pied de page aussi
+    const settle = window.setTimeout(measure, 400); // filet : une page qui vient d'arriver finit de se mettre en place (transition, images)
     void document.fonts?.ready.then(measure); // les polices changent la hauteur des textes du pied de page : on remesure quand elles sont chargées
 
     return () => {
@@ -117,6 +125,7 @@ export function FooterMark({ src }: { src: string }) {
       image?.removeEventListener('load', measure);
       image?.removeEventListener('error', useLocalFile);
       observer.disconnect();
+      window.clearTimeout(settle);
       cancelAnimationFrame(frame);
       footer.removeAttribute('data-travel');
       mark.style.transform = '';
@@ -124,7 +133,7 @@ export function FooterMark({ src }: { src: string }) {
       from.style.height = '';
       to.style.minHeight = '';
     };
-  }, []);
+  }, [pathname]);
 
   return (
     <div ref={markRef} className="footer-mark" aria-hidden="true">

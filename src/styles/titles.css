@@ -41,3 +41,18 @@
 .hero-title-script { margin-top: -0.02em; line-height: 0.9; }
 .section > .container > h2, .container.section > h2, .section-head h2, .contact-intro h2, .faq-intro h2 { line-height: 1; }
 .cta-body h2 { line-height: 1; }
+
+/* « Écrivez-nous un message » : même police et même taille (--text-title) que les titres de section, aligné à gauche au-dessus des champs.
+   Placé ici (chargé en dernier) pour l'emporter sur la taille de 1,375 rem de ui.css. */
+.contact-form > .contact-form-title {
+  margin: 0 0 var(--space-2); text-align: left; text-wrap: balance;
+  font-family: var(--font-logo); font-size: var(--text-title); font-weight: 400; font-synthesis: none; line-height: 0.98; letter-spacing: 0;
+}
+
+/* Modals « commande » (« Vos informations de livraison ») et « confirmation » (« Merci pour votre confiance ! ») : leur titre prend la police (Modak) et le
+   style des titres de section, avec un mot-clé en ghost. Taille : --text-section (le panneau fait 38 rem de large) ; le ✕ reste en haut à droite. */
+.curtain-head:has(.curtain-title-display) { align-items: flex-start; }
+.curtain-title.curtain-title-display {
+  min-width: 0; padding-top: 0.15rem; text-wrap: balance; overflow-wrap: anywhere;
+  font-family: var(--font-logo); font-size: var(--text-section); font-weight: 400; font-synthesis: none; line-height: 1; letter-spacing: 0;
+}

@@ -1,3 +1,40 @@
+# Rapport des modifications : boutique-11 (5 décembre 2026) — guide, chiffres clés, contact, à propos, logo du pied de page, aide, modals
+
+Base : **boutique_1.zip** (5 décembre), sans autre changement que ceux listés ici. Aucune migration, aucun fichier à supprimer.
+
+## Guide de la landing (« Vos cheveux ont des besoins… »)
+- **Étape 4** (`src/content/landing.ts`, `why.items[3]`) : « Une commande suivie à chaque étape » — *Passez votre commande sur le site : les modalités de paiement s'affichent dès le départ. Vous réglez en ligne, puis un e-mail vous prévient à chaque étape, de la confirmation à la livraison.* Texte à VALIDER par la marque.
+- **Chiffres clés** : même mise en page que le Contact et la FAQ et que la référence VREX. Le titre et le texte restent **fixes à gauche** (sticky sur ordinateur, `top: 7rem`) ; les chiffres forment la colonne de **droite qui défile**. Téléphone : tout s'empile, chiffres alignés à gauche. Plus de cartes à contour : un filet pointillé marron entre deux chiffres.
+- **Tailles** : le titre « La confiance se tisse avec le temps. » prend `--text-title` (Modak, comme tous les titres de section, mot-clé « confiance » en ghost) ; la description prend `--text-content` (la taille des accroches `.lead` de la landing). Avant : `--text-section` et `--text-desc`.
+- **Nouvelle carte** : « 1 000 FCFA — Livraison et expédition, à partir de ce tarif ». Le montant vient de la table des frais (`DELIVERY_FEE_MIN` dans `src/content/livraison.ts`, jamais écrit à la main) et **suit la devise choisie** (même mécanisme `useCurrency` que tous les prix).
+
+## Contact
+- **« Écrivez-nous un message »** : même police (Modak) et même taille (`--text-title`) que les titres de section, aligné à gauche (`src/styles/titles.css`).
+- **E-mail, Instagram, TikTok, Facebook** : pictogrammes ronds, les mêmes que ceux du pied de page (`SocialIcon`, `buildContactLinks`), en marron sur le beige. Le bouton orange « Nous écrire sur WhatsApp » reste un bouton. Un réseau sans lien n'apparaît pas.
+
+## À propos
+- **« Biographie de la marque »** : l'image reste **épinglée à gauche** (sticky, `top: 7rem`, jamais plus haute que l'écran) pendant que la colonne de droite défile. Ordinateur seulement (≥ 900 px) ; sur téléphone l'ordre reste titre, image, texte.
+
+## Logo du pied de page
+- **Cause** : le pied de page vit dans le layout et n'est pas remonté d'une page à l'autre ; le trajet du logo n'était mesuré qu'une fois, sur la première page affichée (la landing, très longue). Sur les autres pages il ne s'achevait jamais.
+- **Correction** (`FooterMark.tsx`) : remesure à chaque changement de page (`usePathname`), quand la hauteur de la page change (observateur sur `document.body`) et une fois de plus 400 ms après l'arrivée. Le logo voyage maintenant sur toutes les pages.
+
+## Page Aide
+- **Parcours remis à jour** pour le paiement en ligne : « Vous passez commande » → « Votre commande est enregistrée » → « Vous réglez en ligne » → « Préparation et suivi » (confirmée, en préparation, en livraison, livrée). Les étapes des trois destinations sont alignées (on règle en ligne juste après la commande ; plus de Wave / TapTapSend dans ces étapes).
+- **Étape 4 coupée** : les cartes de l'aide n'ont pas la même hauteur ; en se posant, une carte courte laissait dépasser le bas de la plus haute, et la dernière paraissait coupée. Maintenant : quatre cartes de **même hauteur** (`grid-auto-rows: 1fr`), plus compactes (pastille de 3,25 rem, marges réduites, quatre lignes courtes au plus), de l'air après la dernière, et un empilement plus serré sur un écran peu haut (≤ 760 px : onglets de 3 rem). L'empilement lui-même (`.why-step`, sticky) est inchangé.
+
+## Modals commande et confirmation
+- **« Vos informations de livraison »** et **« Merci pour votre confiance ! »** : le titre prend la police et le style des titres de section (Modak, `--text-section`), avec un mot-clé en ghost (« livraison », « confiance »). En-tête inchangé : titre à gauche, ✕ à droite, **pas de logo** (le test existant le veut ainsi). Nouveau réglage de `CurtainModal` : `displayTitle` et `titleGhost` ; menu et panier ne changent pas.
+
+## Tests
+- Mis à jour : `trust-and-smash-layout` (quatre cartes, plus de fond, mise en page), `spaghetti-render` (mot-clé ghost de plus), `checkout-render` (titre lu sans balises), `aide-page` (nouveau parcours, cartes compactes).
+- Ajouté : `page-polish-2026-12-05.test.tsx` (icônes de contact, titre du formulaire, étape 4, titres des modals, image épinglée, logo du pied de page).
+- Suite complète : **aucun nouvel échec** par rapport à boutique_1 (93 échecs de départ, liés à l'environnement — client Prisma, dossier `public/` absent du zip ; 91 après : deux tests de l'aide, déjà périmés, sont corrigés). Aucun rendu dans un navigateur n'a pu être fait ici : à vérifier à l'œil (empilement de l'aide, image épinglée, défilement du logo sur `/aide` et `/a-propos`).
+
+## Non touché, à décider
+- **E-mails de suivi** : ils ne partent que si l'e-mail est le moyen de contact choisi (le formulaire ne demande l'adresse que dans ce cas). Un client qui choisit WhatsApp n'en reçoit aucun. Le texte de l'aide le dit ; l'étape 4 de la landing reste générale. Pour tenir la promesse « un e-mail à chaque étape » : rendre l'adresse e-mail obligatoire.
+- **Textes qui parlent encore d'un contact WhatsApp en premier** : la FAQ (`src/content/faq.ts`), « Et maintenant ? » de la confirmation (`OrderConfirmation.tsx`), la note de paiement du panier et du formulaire (`livraison.ts` : `ORDER_NOTICE_*`).
+
 # Rapport des modifications : boutique-10 + lot « e-mails, boutons, classement, sidebar » (5 décembre 2026)
 
 Base : **boutique-10** dans sa dernière version (`boutique.zip` du 5 décembre, qui ajoute la précision « hors d'Abidjan » / TapTapSend, reprise telle quelle). Ce lot avait d'abord été fait sur boutique-3, puis reporté sur boutique-10-complet, puis sur cette version : fusion sans conflit (aucun des 16 autres fichiers n'a été touché par la base ; le rapport est fusionné à trois voies).

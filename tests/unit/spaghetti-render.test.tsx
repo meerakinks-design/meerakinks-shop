@@ -114,7 +114,8 @@ describe('landing — l’effet est branché sur les titres, sans rien perdre du
     expect(html.match(/class="why-step"/g)).toHaveLength(LANDING.why.items.length);
     expect(html.match(/class="why-step-tab"/g)).toHaveLength(LANDING.why.items.length);
     expect(html).not.toContain('<details');
-    expect(html.match(/is-ghost/g)).toHaveLength(LANDING.why.titleGhost.length);
+    // + le mot-clé du titre des chiffres clés (« confiance »), qui suit la même règle que les autres titres de la landing
+    expect(html.match(/is-ghost/g)).toHaveLength(LANDING.why.titleGhost.length + LANDING.why.trust.titleGhost.length);
   });
 
   it('ghost : seuls les mots-clés reçoivent la classe ; le texte et le nom accessible restent intacts', () => {

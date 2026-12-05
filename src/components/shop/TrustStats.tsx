@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { GLOBE_REST_LON, globeToHtml, renderGlobe } from '@/lib/shop/ascii-globe';
 import { countAt, easeInOutCubic, ringFill } from '@/lib/shop/count-up';
+import { useCurrency } from './CurrencyProvider';
 import { useInViewProgress } from './useInViewProgress';
 
 interface CounterCopy {
@@ -16,6 +17,8 @@ export interface TrustStatsCopy {
   clients: CounterCopy;
   satisfaction: CounterCopy;
   delivery: { label: string };
+  /** Tarif « à partir de » de la livraison et de l'expédition : `amount` en FCFA (table des frais), affiché dans la devise choisie. */
+  fees: { label: string; amount: number };
 }
 
 const COUNT_MS = 1800;
@@ -28,7 +31,9 @@ const PULSE_MS = 450;
 
 /**
  * Chiffres clés de la section guide : « 50+ clientes livrées » (compteur au défilement), « 99 % de satisfaction » (compteur progressif
- * dans un anneau qui se remplit) et la livraison en Côte d'Ivoire et à l'international (globe terrestre en ASCII qui tourne, itinéraires qui se tracent).
+ * dans un anneau qui se remplit), la livraison en Côte d'Ivoire et à l'international (globe terrestre en ASCII qui tourne, itinéraires qui se tracent)
+ * et le tarif de livraison et d'expédition « à partir de » (dans la devise choisie par la visiteuse).
+ * Mise en page (5 déc. 2026) : les chiffres forment la colonne de DROITE et défilent ; le titre et le texte restent fixes à gauche (voir stage.css).
  * Le HTML du serveur contient déjà les chiffres FINAUX : l'animation ne se joue que dans le navigateur, une fois, à l'arrivée à l'écran,
  * et pas du tout si « mouvement réduit » est demandé. Les lecteurs d'écran lisent toujours le chiffre final, jamais le défilement des nombres.
  */
@@ -41,8 +46,11 @@ export function TrustStats({ copy }: { copy: TrustStatsCopy }) {
       <li className="trust-card">
         <SatisfactionRing {...copy.satisfaction} />
       </li>
-      <li className="trust-card trust-card-wide">
+      <li className="trust-card">
         <DeliveryGlobe label={copy.delivery.label} />
+      </li>
+      <li className="trust-card">
+        <FeesFrom {...copy.fees} />
       </li>
     </ul>
   );
@@ -64,6 +72,17 @@ function ClientsCounter({ value, suffix, label }: CounterCopy) {
       <p className="trust-figure">
         <Figure shown={`${countAt(value, t)}${suffix}`} final={`${value}${suffix}`} />
       </p>
+      <p className="trust-label">{label}</p>
+    </div>
+  );
+}
+
+/** « 1 000 FCFA » (ou l'équivalent dans la devise choisie) : le montant minimum des frais de livraison et d'expédition. Pas d'animation : un tarif, pas un compteur. */
+function FeesFrom({ amount, label }: { amount: number; label: string }) {
+  const { format } = useCurrency();
+  return (
+    <div className="trust-body">
+      <p className="trust-figure trust-figure-price">{format(amount)}</p>
       <p className="trust-label">{label}</p>
     </div>
   );

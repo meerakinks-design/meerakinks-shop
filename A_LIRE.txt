@@ -1,3 +1,5 @@
+boutique-11 : projet complet du 5 décembre 2026 (base : boutique_1.zip). Guide (étape 4), chiffres clés (titre et texte fixes à gauche, chiffres qui défilent, tarif de livraison dans la devise choisie), contact (titre et icônes), à propos (image épinglée), logo du pied de page sur toutes les pages, page Aide (parcours avec paiement en ligne, étape 4 plus coupée), titres des modals commande et confirmation. Aucune migration, aucun fichier à supprimer. Détail : RAPPORT_MODIFICATIONS.md (premier chapitre).
+
 boutique-10 : projet complet du 4 décembre 2026 (base : boutique-9). Ajout du paiement en ligne SasPay, facultatif et réversible (inactif tant que les variables SASPAY_* ne sont pas renseignées).
 Une migration à appliquer : npx prisma migrate deploy (20261204000000_online_payments). Aucun fichier à supprimer. Détail : RAPPORT_MODIFICATIONS.md (premier chapitre) et docs/PAIEMENT-EN-LIGNE.md (mise en route, essai sandbox, retour arrière).
 Sécurité : ne jamais coller de clé sk_live_ dans une conversation, un zip ou Git.

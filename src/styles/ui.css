@@ -429,7 +429,12 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 .contact-intro { display: grid; gap: var(--space-4); align-content: start; text-align: left; }
 .contact-intro h2 { max-width: 12ch; margin: 0; text-align: left; text-wrap: balance; }
 .section .contact-intro .lead { max-width: 28rem; margin: 0; font-size: var(--text-desc); line-height: 1.45; text-align: left; }
-.contact-intro .hero-actions { justify-content: flex-start; margin: var(--space-2) 0 0; }
+/* Coordonnées : le bouton WhatsApp, puis e-mail et réseaux en pictogrammes ronds (même forme que .footer-icons, en marron sur le beige). */
+.contact-channels { display: grid; justify-items: start; gap: var(--space-4); margin: var(--space-2) 0 0; }
+.contact-icons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.contact-icons a { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1.5px solid color-mix(in srgb, var(--color-brown) 55%, transparent); border-radius: 50%; color: var(--color-brown); }
+.contact-icons a:hover, .contact-icons a:focus-visible { border-color: var(--color-brown); background: var(--color-brown); color: var(--color-beige); }
+.contact-icons a:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
 .contact-formcol { min-width: 0; }
 .contact-formcol .contact-form { max-width: none; margin: 0; }
 .contact-formcol .contact-done { max-width: none; margin: 0; }

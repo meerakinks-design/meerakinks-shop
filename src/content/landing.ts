@@ -71,19 +71,24 @@ export const LANDING = {
       { title: 'Une texture à respecter', text: 'Vos cheveux crépus n’ont pas besoin d’être transformés pour être beaux. Ils méritent une routine pensée pour leur nature.' },
       { title: 'Des informations pour choisir', text: 'Consultez les détails de chaque produit, ses caractéristiques et ses conseils d’utilisation avant de faire votre choix.' },
       {
-        title: 'Une commande accompagnée',
-        text: 'Passez votre commande sur le site. Notre équipe vous contacte ensuite sur WhatsApp pour vérifier les informations et confirmer les modalités.',
+        // Étape 4 (5 déc. 2026) : le parcours a changé avec le paiement en ligne. Les modalités sont connues dès la commande, on règle en ligne,
+        // puis un e-mail prévient à chaque étape. À VALIDER par la marque.
+        title: 'Une commande suivie à chaque étape',
+        text: 'Passez votre commande sur le site : les modalités de paiement s’affichent dès le départ. Vous réglez en ligne, puis un e-mail vous prévient à chaque étape, de la confirmation à la livraison.',
       },
     ],
     // Chiffres clés de la section guide (2 déc. 2026) : textes et chiffres donnés par la marque, À VALIDER avant la mise en ligne.
     // Pour les changer : modifier `value` ici (les compteurs et l'anneau suivent) ; rien d'autre à toucher.
     trust: {
       title: 'La confiance se tisse avec le temps.',
+      titleGhost: ['confiance'],
       text: 'Chaque commande est une histoire, chaque cliente une nouvelle aventure.',
       region: 'Nos chiffres clés',
       clients: { value: 50, suffix: '+', label: 'clientes livrées' },
       satisfaction: { value: 99, suffix: '\u00a0%', label: 'de satisfaction' },
       delivery: { label: 'Livraison en Côte d’Ivoire et à l’international' },
+      // Tarif « à partir de » : le montant vient de la table des frais (content/livraison.ts), jamais d'un chiffre écrit ici ; il suit la devise choisie.
+      fees: { label: 'Livraison et expédition, à partir de ce tarif' },
     },
   },
   reviews: {

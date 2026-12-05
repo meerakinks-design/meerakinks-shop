@@ -221,7 +221,7 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes }: CheckoutM
   }
 
   return (
-    <CurtainModal hash={MODAL_HASHES.checkout} title="Vos informations de livraison" closeLabel="Fermer la commande" className="modal-checkout">
+    <CurtainModal hash={MODAL_HASHES.checkout} title="Vos informations de livraison" displayTitle titleGhost={['livraison']} closeLabel="Fermer la commande" className="modal-checkout">
       {body}
     </CurtainModal>
   );

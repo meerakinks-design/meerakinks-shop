@@ -26,7 +26,7 @@ export function ConfirmationModal({ depositAmount, storeName, deliveryNotes }: {
   }, [isOpen]);
 
   return (
-    <CurtainModal hash={MODAL_HASHES.confirmation} title={ORDER_THANKS} closeLabel="Fermer la confirmation" dismissInPlace className="modal-confirmation">
+    <CurtainModal hash={MODAL_HASHES.confirmation} title={ORDER_THANKS} displayTitle titleGhost={['confiance']} closeLabel="Fermer la confirmation" dismissInPlace className="modal-confirmation">
       {everOpened && order ? (
         <OrderConfirmation key={order.reference} order={order} depositAmount={depositAmount} storeName={storeName} {...(deliveryNotes ? { deliveryNotes } : {})} variant="modal" onContinue={dismiss} />
       ) : isOpen ? (
