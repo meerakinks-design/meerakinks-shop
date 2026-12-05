@@ -11,3 +11,10 @@ export function whatsappLink(number: string | null | undefined, message?: string
   if (!digits) return null; // « À configurer » et autres valeurs provisoires : aucun lien
   return message ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}` : `https://wa.me/${digits}`;
 }
+
+/**
+ * Remise de la commande par WhatsApp côté CLIENT : après le téléchargement du reçu, WhatsApp s'ouvrait tout seul avec le message déjà rédigé.
+ * Désactivée le 5 décembre 2026 : c'est l'équipe qui contacte le client (numéro ou e-mail saisi dans la commande). Passer à `true` rétablit
+ * l'ouverture automatique, le lien de secours « Ouvrir WhatsApp avec ma commande » et les textes qui l'annoncent.
+ */
+export const WHATSAPP_HANDOFF_ENABLED = false;

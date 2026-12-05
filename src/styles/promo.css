@@ -1,4 +1,5 @@
-/* Bandeau de promotion (haut du héros). Orange de la charte avec le texte marron profond (contraste ≥ 5:1) ; bouton beige.
+/* Bandeau de promotion (haut du héros). Orange de la charte avec le texte marron profond (contraste ≥ 5:1) ; bouton beige,
+   de la même forme et de la même inclinaison que le bouton « Découvrir les soins » du héros.
    Animations sur transform / opacity seulement, et désactivées avec « réduire les animations ». */
 .promo-banner {
   display: flex;
@@ -18,12 +19,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px; /* zone tactile ≥ 44 px */
-  padding: 0 var(--space-4);
-  border-radius: 999px;
+  min-height: 3.75rem; /* même taille que « Découvrir les soins » (zone tactile ≥ 44 px) */
+  padding: 0 1.75rem;
+  border-radius: var(--radius-blob); /* même forme que le bouton du héros */
+  transform: var(--tilt-blob); /* même inclinaison de 2° */
   background: var(--color-bg);
   color: var(--color-brown-deep);
-  font-weight: 700;
+  font-size: 1.1875rem;
+  font-weight: 800;
   text-decoration: none;
 }
 .promo-banner-cta:hover { background: var(--color-surface); }

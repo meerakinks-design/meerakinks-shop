@@ -13,6 +13,7 @@ import { DeliveryInfo } from './DeliveryInfo';
 import { OrderTotals } from './OrderSummary';
 import { PhoneInput } from './PhoneInput';
 import { NEWSLETTER_TEXT } from '@/content/newsletter';
+import { WHATSAPP_HANDOFF_ENABLED } from '@/lib/shop/whatsapp';
 
 export type CheckoutStatus = 'idle' | 'sending' | 'done';
 
@@ -221,10 +222,14 @@ export function CheckoutForm(props: CheckoutFormProps) {
           {!channelError && !(channel === 'WHATSAPP' && phoneError) && !(channel === 'EMAIL' && errors.email) && (
             <p id={`${id('contact')}-help`} className="help-text">
               {channel === 'WHATSAPP'
-                ? 'Après votre commande, WhatsApp s’ouvre automatiquement vers notre équipe avec votre message déjà rédigé.'
+                ? WHATSAPP_HANDOFF_ENABLED
+                  ? 'Après votre commande, WhatsApp s’ouvre automatiquement vers notre équipe avec votre message déjà rédigé.'
+                  : 'Après votre commande, notre équipe vous contactera sur WhatsApp, au numéro indiqué.'
                 : channel === 'EMAIL'
                   ? 'Pas de WhatsApp : vous recevez votre confirmation par e-mail et notre équipe est prévenue, elle vous écrira à cette adresse.'
-                  : 'Un seul choix suffit : WhatsApp (ouverture automatique de la conversation) ou e-mail (aucune redirection).'}
+                  : WHATSAPP_HANDOFF_ENABLED
+                    ? 'Un seul choix suffit : WhatsApp (ouverture automatique de la conversation) ou e-mail (aucune redirection).'
+                    : 'Un seul choix suffit : WhatsApp ou e-mail. Notre équipe vous contactera par le moyen choisi.'}
             </p>
           )}
         </div>

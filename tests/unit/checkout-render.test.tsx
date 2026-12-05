@@ -74,7 +74,7 @@ describe('formulaire de commande — champs', () => {
 
   it('WhatsApp choisi : seul le numéro est demandé ; e-mail choisi : seule l’adresse est demandée', () => {
     const whatsapp = form({}, { contactChannel: 'WHATSAPP' });
-    expect(whatsapp).toContain('WhatsApp s’ouvre automatiquement');
+    expect(whatsapp).toContain('notre équipe vous contactera sur WhatsApp');
     expect(whatsapp).not.toContain('type="email"');
     const email = form({}, { contactChannel: 'EMAIL' });
     expect(email).toContain('type="email"');
@@ -288,14 +288,14 @@ describe('page de confirmation', () => {
     expect(html).toContain('Acompte pour confirmer');
   });
 
-  it('plus de bouton WhatsApp : le reçu ouvre WhatsApp tout seul, avec un simple lien de secours vers la commande enregistrée', () => {
+  it('WhatsApp côté client désactivé (5 déc. 2026) : ni ouverture automatique, ni lien ; l’équipe contacte le client', () => {
     const html = renderToStaticMarkup(<OrderConfirmation order={order()} depositAmount={2000} />);
     expect(html).not.toContain('Envoyer ma commande sur WhatsApp');
     expect(html).not.toContain('btn btn-block');
-    expect(html).toContain('href="https://wa.me/2250102030405?text=Bonjour%20CMD-7K3M9QXP"');
-    expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain('Ouvrir WhatsApp avec ma commande');
-    expect(html).toContain('WhatsApp s’ouvre tout seul');
+    expect(html).not.toContain('wa.me');
+    expect(html).not.toContain('Ouvrir WhatsApp avec ma commande');
+    expect(html).not.toContain('WhatsApp s’ouvre tout seul');
+    expect(html).toContain('L’équipe vous contactera sur WhatsApp');
   });
 
   it('sans numéro WhatsApp configuré : aucun lien, mais l’information reste claire', () => {

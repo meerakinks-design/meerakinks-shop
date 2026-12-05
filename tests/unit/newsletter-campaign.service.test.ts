@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NEWSLETTER_DAILY_CAP } from '@/lib/constants/service-limits';
-import { NEWSLETTER_MAX_ATTEMPTS } from '@/lib/constants/newsletter';
+import { NEWSLETTER_MAX_ATTEMPTS, PROMO_EMAIL_MAX_PRODUCTS } from '@/lib/constants/newsletter';
+import { formatFcfa } from '@/lib/money';
 import { EmailSendError, type EmailTransport } from '@/server/integrations/resend';
 import { HttpError } from '@/server/http';
 
@@ -13,6 +14,7 @@ const m = vi.hoisted(() => {
     newsletterSubscriber: { findMany: vi.fn() },
     newsletterDelivery: { createMany: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
     storeSettings: { findUnique: vi.fn() },
+    product: { findMany: vi.fn() },
   });
   const tx = models();
   const prisma = { ...models(), $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)) };
@@ -71,6 +73,7 @@ beforeEach(() => {
   m.config.current = { apiKey: 're_test', from: 'Meëra Kinks <commandes@meerakinks.com>' };
   m.prisma.$transaction.mockImplementation(async (callback: (client: typeof m.tx) => Promise<unknown>) => callback(m.tx));
   m.prisma.storeSettings.findUnique.mockResolvedValue({ storeName: 'Meëra Kinks' });
+  m.prisma.product.findMany.mockResolvedValue([]);
   m.prisma.newsletterCampaign.findUnique.mockResolvedValue({ id: 'camp_1', status: 'SENDING', promotion: promotion() });
   m.prisma.newsletterCampaign.updateMany.mockResolvedValue({ count: 1 });
   m.prisma.newsletterDelivery.updateMany.mockResolvedValue({ count: 1 });
@@ -158,6 +161,70 @@ describe('sendCampaignBatch — envoi par lots', () => {
     expect(updatesWhere((call) => call.data.status === 'SENT').map((call) => [call.where.id, call.data.providerMessageId])).toEqual([['del_1', 'msg_a'], ['del_2', 'msg_b'], ['del_3', 'msg_c']]);
     expect(result).toMatchObject({ sent: 3, failed: 0, skipped: 0, remaining: 0, status: 'DONE', reason: 'done', configured: true });
     expect(m.prisma.newsletterCampaign.updateMany).toHaveBeenCalledWith({ where: { id: 'camp_1', status: { in: ['QUEUED', 'SENDING'] } }, data: { status: 'DONE', finishedAt: NOW } });
+  });
+
+  describe('produits en promotion joints à l’annonce', () => {
+    const row = (overrides: Record<string, unknown> = {}) => ({
+      name: 'Sérum éclat', slug: 'serum-eclat', price: 10000, salePrice: null, stock: null, categoryId: 'cat_1',
+      images: [{ url: 'https://res.cloudinary.com/demo/image/upload/v1/meera/serum.jpg', alt: 'Flacon de sérum' }], ...overrides,
+    });
+    const sentEmails = () => sendBatch.mock.calls[0]![0] as Array<{ html: string; text: string }>;
+    const run = async () => {
+      m.prisma.newsletterDelivery.findMany.mockResolvedValueOnce([due(1), due(2)]).mockResolvedValue([]);
+      await service.sendCampaignBatch('camp_1', options);
+    };
+
+    it('lit les produits UNE fois pour tout le lot ; chaque e-mail montre le prix barré, le prix promotionnel (−20 %) et la photo recadrée en JPG', async () => {
+      m.prisma.product.findMany.mockResolvedValue([row()]);
+      await run();
+      expect(m.prisma.product.findMany).toHaveBeenCalledTimes(1);
+      expect(m.prisma.product.findMany.mock.calls[0]![0]).toMatchObject({ where: { status: 'PUBLISHED' } });
+      for (const email of sentEmails()) {
+        expect(email.html).toContain('Sérum éclat');
+        expect(email.html).toContain(`>${formatFcfa(10000)}</s>`);
+        expect(email.html).toContain(formatFcfa(8000));
+        expect(email.html).toContain('href="https://meerakinks.com/produit/serum-eclat"');
+        expect(email.html).toContain('/image/upload/c_fill,g_auto,w_520,h_520,f_jpg,q_auto/v1/meera/serum.jpg');
+        expect(email.text).toContain(`${formatFcfa(8000)} au lieu de ${formatFcfa(10000)}`);
+      }
+    });
+
+    it('promotion par catégories : seuls les produits de ces catégories sont demandés', async () => {
+      m.prisma.newsletterCampaign.findUnique.mockResolvedValue({
+        id: 'camp_1', status: 'SENDING',
+        promotion: promotion({ scope: 'CATEGORIES', categories: [{ categoryId: 'cat_soins', category: { name: 'Nos soins', position: 1 } }] }),
+      });
+      m.prisma.product.findMany.mockResolvedValue([row({ categoryId: 'cat_soins' })]);
+      await run();
+      expect(m.prisma.product.findMany.mock.calls[0]![0]).toMatchObject({ where: { status: 'PUBLISHED', categoryId: { in: ['cat_soins'] } } });
+    });
+
+    it('un produit épuisé, ou déjà moins cher que la promotion (prix permanent), n’est pas présenté comme « en promotion »', async () => {
+      m.prisma.product.findMany.mockResolvedValue([
+        row({ name: 'Épuisé', slug: 'epuise', stock: 0 }),
+        row({ name: 'Déjà bradé', slug: 'deja-brade', salePrice: 7000 }),
+        row({ name: 'Disponible', slug: 'disponible', stock: 5 }),
+      ]);
+      await run();
+      const { html } = sentEmails()[0]!;
+      expect(html).toContain('Disponible');
+      expect(html).not.toContain('Épuisé');
+      expect(html).not.toContain('Déjà bradé');
+    });
+
+    it('plafonné : jamais plus de cartes que le maximum prévu (la liste complète reste sur le site)', async () => {
+      m.prisma.product.findMany.mockResolvedValue(Array.from({ length: PROMO_EMAIL_MAX_PRODUCTS + 5 }, (_, index) => row({ name: `Produit ${index}`, slug: `produit-${index}` })));
+      await run();
+      expect(sentEmails()[0]!.html.match(/class="pcard"/g)).toHaveLength(PROMO_EMAIL_MAX_PRODUCTS);
+    });
+
+    it('lecture des produits en panne : l’annonce part quand même, sans cartes (une panne ne bloque jamais une campagne)', async () => {
+      m.prisma.product.findMany.mockRejectedValue(new Error('base indisponible'));
+      await run();
+      expect(sendBatch).toHaveBeenCalledTimes(1);
+      expect(sentEmails()[0]!.html).not.toContain('pcard"');
+      expect(sentEmails()[0]!.html).toContain('>Voir les offres<');
+    });
   });
 
   it('chaque envoi est RÉSERVÉ avant de partir : celui dont la réservation échoue (pris par une autre exécution) n’est pas envoyé', async () => {

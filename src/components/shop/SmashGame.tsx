@@ -6,6 +6,7 @@ import { ordinal, spoken } from '@/lib/smash/format';
 import type { SmashController, SmashHud } from '@/lib/smash/game';
 import { InfoIcon, PauseIcon, PlayIcon, RestartIcon, SoundOffIcon, SoundOnIcon } from './SmashIcons';
 import { SmashLeaderboard } from './SmashLeaderboard';
+import { SmashModal } from './SmashModal';
 import { SmashPseudoForm } from './SmashPseudoForm';
 import Spaghetti from './Spaghetti';
 import { useSmashBoard } from './useSmashBoard';
@@ -71,7 +72,6 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
   const board = useSmashBoard();
   const boardRef = useRef(board);
   boardRef.current = board;
-  const panelRef = useRef<HTMLDivElement>(null);
   // Le pseudo est demandé au premier « Jouer » : la partie démarre dès qu'il est validé. Demandé depuis l'écran de fin, il ne lance rien.
   const [playAfterPseudo, setPlayAfterPseudo] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -223,11 +223,11 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
     await board.removePlayer();
   };
 
-  // Un panneau qui s'ouvre se place sous les yeux ; Échap le referme.
-  useEffect(() => {
-    if (board.panel === 'none') return;
-    panelRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [board.panel]);
+  // Classement et pseudo s'ouvrent dans une fenêtre posée sur le jeu ; Échap, le fond et l'icône ✕ la ferment (et annulent « jouer après le pseudo »).
+  const dismissPanel = useCallback(() => {
+    setPlayAfterPseudo(false);
+    board.closePanel();
+  }, [board.closePanel]);
 
   const toggleSound = useCallback(() => {
     const next = !mutedRef.current;
@@ -280,7 +280,7 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
             <button type="button" className="btn smash-play" data-track="game_play" onClick={play} disabled={!hydrated}>
               {text.play}
             </button>
-            <button type="button" className="btn smash-btn-ghost" onClick={board.openRanking} disabled={!hydrated} aria-expanded={board.panel === 'ranking'}>
+            <button type="button" className="btn smash-btn-ghost" onClick={board.openRanking} disabled={!hydrated} aria-haspopup="dialog" aria-expanded={board.panel === 'ranking'}>
               {board_.open}
             </button>
           </div>
@@ -448,7 +448,7 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
                       {board_.choose}
                     </button>
                   )}
-                  <button type="button" className="btn smash-btn-ghost" onClick={board.openRanking} aria-expanded={board.panel === 'ranking'}>
+                  <button type="button" className="btn smash-btn-ghost" onClick={board.openRanking} aria-haspopup="dialog" aria-expanded={board.panel === 'ranking'}>
                     {board_.open}
                   </button>
                 </div>
@@ -467,19 +467,8 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
         </p>
       )}
 
-      {board.panel !== 'none' && (
-        <div
-          ref={panelRef}
-          className="smash-panel"
-          role="region"
-          aria-label={board.panel === 'ranking' ? board_.title : board_.pseudoTitle}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              setPlayAfterPseudo(false);
-              board.closePanel();
-            }
-          }}
-        >
+      <SmashModal open={board.panel !== 'none'} label={board.panel === 'ranking' ? board_.title : board_.pseudoTitle} onClose={dismissPanel}>
+        <div className="smash-panel">
           {board.panel === 'pseudo' ? (
             <SmashPseudoForm
               mode={board.pseudoMode}
@@ -495,8 +484,10 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
             <>
               <div className="smash-panel-head">
                 <h3 className="smash-panel-title">{board_.title}</h3>
-                <button type="button" className="btn smash-btn-ghost" onClick={board.closePanel}>
-                  {board_.close}
+                <button type="button" className="smash-close" onClick={dismissPanel} aria-label={board_.close} title={board_.close}>
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
                 </button>
               </div>
               <SmashLeaderboard ranking={board.ranking} me={board.player} onRetry={() => void board.loadRanking()} />
@@ -541,7 +532,7 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
             </>
           )}
         </div>
-      )}
+      </SmashModal>
     </section>
   );
 }

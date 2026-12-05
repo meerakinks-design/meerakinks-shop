@@ -1,7 +1,8 @@
 import type { ZoneTypeValue } from '@/lib/constants/order';
 
 // Textes du reçu de commande (ticket de caisse téléchargeable en PNG) et de son animation.
-// Règles du cahier : un paiement n'est JAMAIS présenté comme reçu (RM-10, RM-25) et le pied du reçu
+// Règles du cahier : un paiement n'est JAMAIS présenté comme reçu (RM-10, RM-25), sauf sur la version « paiement reçu » (RECEIPT_PAID_TEXT),
+// produite seulement après un paiement VÉRIFIÉ auprès du prestataire et enregistré par le site ; le pied du reçu
 // rappelle que ce n'est pas une facture (P-35, RM-26). Les modalités de paiement et les étapes
 // suivantes viennent de content/livraison.ts : une seule source (RM-41).
 
@@ -43,3 +44,20 @@ export const RECEIPT_TEXT = {
 
 /** Même libellé que le récapitulatif de la page (OrderTotals) : le reçu ne peut pas le contredire. */
 export const upfrontLabel = (zoneType: ZoneTypeValue): string => (zoneType === 'ABIDJAN' ? 'Acompte pour confirmer' : 'À régler avant expédition');
+
+/**
+ * Version « paiement reçu » du reçu. Elle n'existe qu'après un paiement en ligne VÉRIFIÉ auprès du prestataire et enregistré au registre :
+ * jamais sur la seule redirection de retour (RM-10). Le montant reçu et le reste à régler viennent du registre, pas du navigateur.
+ */
+export const RECEIPT_PAID_TEXT = {
+  stamp: 'PAIEMENT REÇU',
+  receivedLabel: 'Paiement reçu',
+  remainingLabel: 'Reste à régler',
+  stepsIntro: 'Et maintenant :',
+  steps: ['Notre équipe vous écrit pour organiser la livraison.', 'Les délais de livraison sont indicatifs.'],
+  hint: 'Votre reçu indique maintenant le paiement reçu. Gardez-le avec votre référence.',
+  note: (received: string, remaining: string | null, settled: boolean): string =>
+    settled ? `Reçu : ${received}. Commande réglée en totalité.` : remaining ? `Reçu : ${received}. Reste à régler : ${remaining}.` : `Reçu : ${received}.`,
+  balanceStep: (remaining: string): string => `Le solde de ${remaining} est réglé à la livraison.`,
+  alt: (received: string): string => `Paiement de ${received} reçu.`,
+} as const;

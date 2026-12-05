@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ORDER_NOTICE_CONFIRMATION_STEPS } from '@/content/livraison';
 import { RECEIPT_TEXT } from '@/content/receipt';
-import { clearFreshReceipt, isFreshReceipt, markFreshReceipt } from '@/lib/shop/receipt-flag';
+import { clearFreshReceipt, isFreshReceipt, isPaidReceiptDelivered, markFreshReceipt, markPaidReceiptDelivered } from '@/lib/shop/receipt-flag';
 import type { OrderRecap } from '@/lib/shop/order-types';
 import { CODE39_TABLE, buildTicketModel, clampLines, code39Runs, formatIssuedAt, isCode39Text, plain, receiptFilename, ticketAltText, wrapText } from '@/lib/shop/receipt-ticket';
 
@@ -161,5 +161,62 @@ describe('drapeau « reçu à télécharger tout de suite »', () => {
     expect(isFreshReceipt('CMD-AAAAAAAA', broken)).toBe(false);
     expect(() => clearFreshReceipt('CMD-AAAAAAAA', broken)).not.toThrow();
     expect(isFreshReceipt('CMD-AAAAAAAA', null)).toBe(false);
+  });
+});
+
+describe('reçu « paiement reçu » (après un paiement en ligne vérifié)', () => {
+  const abidjan = () => order({ subtotal: 88500, deliveryFee: 1000, total: 89500, upfrontAmount: 2000 });
+
+  it('à Abidjan, après l’acompte : tampon « PAIEMENT REÇU », montant reçu, reste à régler et solde à la livraison', () => {
+    const model = buildTicketModel(abidjan(), { issuedAt: ISSUED, paidAmount: 2000 });
+    expect(model.stamp).toBe('PAIEMENT REÇU');
+    expect(model.stampTone).toBe('paid');
+    expect(model.stampNote).toBe('Reçu : 2 000 FCFA. Reste à régler : 87 500 FCFA.');
+    expect(model.totals.at(-2)).toMatchObject({ label: 'Paiement reçu', value: '2 000 FCFA' });
+    expect(model.totals.at(-1)).toMatchObject({ label: 'Reste à régler', value: '87 500 FCFA', emphasis: true });
+    expect(model.stepsIntro).toBe('Et maintenant :');
+    expect(model.steps).toContain('Le solde de 87 500 FCFA est réglé à la livraison.');
+    expect(JSON.stringify(model)).not.toMatch(/[\u202f\u00a0]/);
+  });
+
+  it('paiement intégral hors Abidjan : commande réglée en totalité, aucun solde à la livraison', () => {
+    const model = buildTicketModel(order({ zoneType: 'INTERIOR', placeLabel: 'Bouaké', subtotal: 20000, deliveryFee: 2500, total: 22500, upfrontAmount: 22500 }), { issuedAt: ISSUED, paidAmount: 22500 });
+    expect(model.stampNote).toBe('Reçu : 22 500 FCFA. Commande réglée en totalité.');
+    expect(model.totals.at(-1)?.label).toBe('Reste à régler');
+    expect(model.steps.join(' ')).not.toContain('solde');
+  });
+
+  it('total encore à confirmer : le montant reçu est montré, jamais un reste inventé', () => {
+    const model = buildTicketModel(order(), { issuedAt: ISSUED, paidAmount: 2000 });
+    expect(model.stampNote).toBe('Reçu : 2 000 FCFA.');
+    expect(model.totals.at(-1)).toMatchObject({ label: 'Paiement reçu' });
+    expect(model.steps.join(' ')).not.toContain('Le solde');
+  });
+
+  it('sans paiement vérifié (absent, nul, négatif ou non entier), le reçu reste « en attente »', () => {
+    for (const paidAmount of [undefined, null, 0, -5, 12.5]) {
+      const model = buildTicketModel(order(), { issuedAt: ISSUED, paidAmount });
+      expect(model.stamp).toBe('PAIEMENT EN ATTENTE');
+      expect(model.stampTone).toBe('pending');
+    }
+  });
+
+  it('nom de fichier et texte alternatif du reçu payé', () => {
+    expect(receiptFilename('CMD-7K3M9QXP', false, true)).toBe('recu-CMD-7K3M9QXP-paye.png');
+    expect(ticketAltText(abidjan(), 2000)).toContain('Paiement de 2 000 FCFA reçu.');
+    expect(ticketAltText(abidjan())).toContain('Paiement non reçu à ce stade.');
+  });
+
+  it('le reçu payé se télécharge une seule fois ; sans stockage, jamais de téléchargement automatique', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+    };
+    expect(isPaidReceiptDelivered('CMD-AAAAAAAA', storage)).toBe(false);
+    markPaidReceiptDelivered('CMD-AAAAAAAA', storage);
+    expect(isPaidReceiptDelivered('CMD-AAAAAAAA', storage)).toBe(true);
+    expect(isPaidReceiptDelivered('CMD-AAAAAAAA', null)).toBe(true);
   });
 });

@@ -8,7 +8,7 @@
 .smash-text { max-width: 42rem; margin: 0; }
 /* Règles du mode « durer » : une ligne sobre sous l'introduction (masquée avec le bouton quand le plateau est ouvert). */
 .smash-rules { max-width: 42rem; margin: 0; font-size: 0.9375rem; color: rgb(255 255 255 / 0.85); text-wrap: balance; }
-.smash .btn { background: var(--color-beige); color: var(--color-brown); padding-inline: var(--space-6); }
+.smash .btn { min-height: 3.25rem; background: var(--color-beige); color: var(--color-brown); padding-inline: var(--space-6); }
 .smash .btn:disabled { opacity: 0.5; cursor: default; }
 
 /* Moins d'animations demandé : pas de bouton « Jouer », le message validé à la place. Géré en CSS : aucun clignotement au chargement. */
@@ -217,8 +217,23 @@
 .smash-record { color: var(--color-gold-orange); font-weight: 800; }
 .smash-over-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-3); }
 
-.smash-panel { width: 100%; max-width: 40rem; margin: var(--space-4) auto 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1.5px solid color-mix(in srgb, var(--color-beige) 28%, transparent); border-radius: 1.5rem; background: color-mix(in srgb, var(--color-brown-deep) 92%, #000); color: var(--color-beige); text-align: left; }
+.smash-panel { width: 100%; max-width: 40rem; margin: 0 auto; padding: clamp(1rem, 3vw, 1.75rem); border: 1.5px solid color-mix(in srgb, var(--color-beige) 28%, transparent); border-radius: 1.5rem; background: color-mix(in srgb, var(--color-brown-deep) 92%, #000); color: var(--color-beige); text-align: left; }
 .smash-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+/* Classement et pseudo : une fenêtre (<dialog> natif) posée PAR-DESSUS le jeu et la page, fond assombri ; Échap, le fond et l'icône ✕ la ferment. */
+.smash-modal { width: min(40rem, calc(100% - 1.5rem)); max-width: none; max-height: calc(100vh - 1.5rem); max-height: calc(100dvh - 1.5rem); margin: auto; padding: 0; border: 0; background: transparent; color: var(--color-beige); overflow: visible; }
+.smash-modal:not([open]) { display: none; }
+.smash-modal::backdrop { background: rgb(74 34 16 / 0.72); }
+.smash-modal .smash-panel { max-height: calc(100vh - 1.5rem); max-height: calc(100dvh - 1.5rem); overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.45); }
+@media (prefers-reduced-motion: no-preference) {
+  .smash-modal[open] .smash-panel { animation: smash-modal-in 0.22s ease-out both; }
+  .smash-modal[open]::backdrop { animation: smash-modal-fade 0.22s ease-out both; }
+  @keyframes smash-modal-in { from { opacity: 0; transform: translateY(0.75rem) scale(0.98); } }
+  @keyframes smash-modal-fade { from { opacity: 0; } }
+}
+/* Icône de fermeture : la même que celle du tiroir du panier (carré 3,25 rem, contour de 2 px, coins de 12 px), en beige sur le fond sombre. */
+.smash-close { display: inline-grid; flex: none; place-items: center; width: 3.25rem; height: 3.25rem; padding: 0; border: 2px solid var(--color-beige); border-radius: 12px; background: transparent; color: var(--color-beige); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.smash-close:hover { background: var(--color-beige); color: var(--color-brown-deep); }
+.smash-close:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .smash-panel-title { margin: 0; font-family: inherit; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
 .smash-panel-text { margin: var(--space-2) 0 var(--space-3); font-size: 0.9375rem; }
 .smash-panel-note { margin: var(--space-2) 0 0; font-size: 0.8125rem; opacity: 0.85; }

@@ -38,6 +38,9 @@ export const NEWSLETTER_TIME_BUDGET_MS = 25_000;
 export const NEWSLETTER_CRON_TIME_BUDGET_MS = 40_000;
 export const NEWSLETTER_REQUEST_TIMEOUT_MS = 15_000;
 
+/** Annonce de promotion : nombre maximal de cartes produit dans l'e-mail (Gmail coupe un message au-delà de ~100 Ko). Le reste est sur le site. */
+export const PROMO_EMAIL_MAX_PRODUCTS = 20;
+
 /** Reprises d'un envoi : attente croissante (minutes), puis abandon. */
 export const NEWSLETTER_MAX_ATTEMPTS = 5;
 export const NEWSLETTER_RETRY_DELAYS_MINUTES: readonly [number, ...number[]] = [5, 30, 120, 360];

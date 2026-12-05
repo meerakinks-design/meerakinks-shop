@@ -11,15 +11,20 @@ import {
   NEWSLETTER_REQUEST_TIMEOUT_MS,
   NEWSLETTER_RETRY_DELAYS_MINUTES,
   NEWSLETTER_TIME_BUDGET_MS,
+  PROMO_EMAIL_MAX_PRODUCTS,
 } from '@/lib/constants/newsletter';
+import { productPath } from '@/lib/constants/routes';
+import { emailProductImageUrl } from '@/lib/shop/email-assets';
 import { offersUrl, unsubscribeHeaders, unsubscribePageUrl } from '@/lib/shop/newsletter-links';
+import { isOutOfStock } from '@/lib/shop/product-display';
+import { resolvePrice, type PromotionRule } from '@/lib/shop/promotion-pricing';
 import { STORE_SETTINGS_ID } from '@/lib/constants/store';
 import { prisma } from '@/server/db';
 import { HttpError } from '@/server/http';
 import { createResendTransport, EmailSendError, getEmailConfig, scrubError, type BatchEmail, type EmailTransport } from '@/server/integrations/resend';
 import { logError, logInfo } from '@/server/logger';
 import { auditEntry } from '@/server/services/audit.service';
-import { buildPromoAnnouncementEmail } from '@/server/services/email-templates';
+import { buildPromoAnnouncementEmail, type PromoEmailProduct } from '@/server/services/email-templates';
 import { getSiteUrl, purgePendingSubscribers } from '@/server/services/newsletter.service';
 
 // Annonces de promotion aux abonnées. File d'envoi SÉPARÉE de celle des e-mails de commande (EmailNotification) : une campagne ne retarde
@@ -57,7 +62,7 @@ const PROMOTION_SELECT = {
   stoppedAt: true,
   notifiedAt: true,
   campaign: { select: { id: true } },
-  categories: { select: { category: { select: { name: true, position: true } } } },
+  categories: { select: { categoryId: true, category: { select: { name: true, position: true } } } },
 } satisfies Prisma.PromotionSelect;
 
 type PromotionRecord = Prisma.PromotionGetPayload<{ select: typeof PROMOTION_SELECT }>;
@@ -67,6 +72,45 @@ const scopeLabelOf = (promotion: Pick<PromotionRecord, 'scope' | 'categories'>):
     promotion.scope,
     [...promotion.categories].sort((a, b) => a.category.position - b.category.position).map((item) => item.category.name),
   );
+
+/**
+ * Les produits que la promotion met en avant dans l'e-mail : publiés, couverts par la promotion (tout le site ou les catégories cochées),
+ * non épuisés, et dont le prix baisse VRAIMENT (même calcul que le site, le devis et la commande : `resolvePrice`). Mis en avant d'abord,
+ * puis dans l'ordre de la boutique ; plafonnés (PROMO_EMAIL_MAX_PRODUCTS). Lus UNE fois par appel d'envoi, pas une fois par abonnée.
+ * Si la lecture échoue, l'annonce part quand même, sans cartes : une panne de lecture ne doit jamais bloquer une campagne.
+ */
+export async function loadPromoEmailProducts(promotion: PromotionRecord, site: string, now: Date): Promise<PromoEmailProduct[]> {
+  const categoryIds = promotion.categories.map((item) => item.categoryId);
+  if (promotion.scope === 'CATEGORIES' && categoryIds.length === 0) return [];
+  const rule: PromotionRule = { id: promotion.id, percent: promotion.percent, scope: promotion.scope, categoryIds, startsAt: promotion.startsAt, endsAt: promotion.endsAt, stoppedAt: promotion.stoppedAt };
+  try {
+    const rows = await prisma.product.findMany({
+      where: { status: 'PUBLISHED', ...(promotion.scope === 'CATEGORIES' ? { categoryId: { in: categoryIds } } : {}) },
+      orderBy: [{ isFeatured: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }],
+      select: { name: true, slug: true, price: true, salePrice: true, stock: true, categoryId: true, images: { orderBy: { position: 'asc' }, take: 1, select: { url: true, alt: true } } },
+    });
+    const products: PromoEmailProduct[] = [];
+    for (const row of rows) {
+      if (isOutOfStock(row.stock)) continue;
+      const resolved = resolvePrice({ price: row.price, salePrice: row.salePrice }, row.categoryId, [rule], now);
+      if (resolved.promotionId === null || resolved.salePrice === null) continue;
+      const image = row.images[0];
+      products.push({
+        name: row.name,
+        url: new URL(productPath(row.slug), site).toString(),
+        imageUrl: image ? emailProductImageUrl(image.url, 520, site) : null,
+        imageAlt: image?.alt?.trim() || row.name,
+        regularPrice: row.price,
+        promoPrice: resolved.salePrice,
+      });
+      if (products.length >= PROMO_EMAIL_MAX_PRODUCTS) break;
+    }
+    return products;
+  } catch {
+    logError('newsletter.products_unavailable', { promotionId: promotion.id });
+    return [];
+  }
+}
 
 export interface CreatedCampaign {
   id: string;
@@ -235,6 +279,7 @@ export async function sendCampaignBatch(campaignId: string, options: SendBatchOp
   const settings = await prisma.storeSettings.findUnique({ where: { id: STORE_SETTINGS_ID }, select: { storeName: true } });
   const storeName = settings?.storeName ?? 'Meëra Kinks';
   const scopeLabel = scopeLabelOf(promotion);
+  const promoProducts = await loadPromoEmailProducts(promotion, site, start);
 
   if (campaign.status === 'QUEUED') {
     await prisma.newsletterCampaign.updateMany({ where: { id: campaignId, status: 'QUEUED' }, data: { status: 'SENDING', startedAt: start } });
@@ -295,6 +340,7 @@ export async function sendCampaignBatch(campaignId: string, options: SendBatchOp
         endsAt: promotion.endsAt,
         shopUrl: offersUrl(site),
         unsubscribeUrl: unsubscribePageUrl(site, row.subscriber.token),
+        products: promoProducts,
       });
       return { ...content, from: config.from, to: row.subscriber.email, headers: unsubscribeHeaders(site, row.subscriber.token) };
     });

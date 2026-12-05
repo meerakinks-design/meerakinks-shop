@@ -1,3 +1,31 @@
+# Rapport des modifications : boutique-10 + lot « e-mails, boutons, classement, sidebar » (5 décembre 2026)
+
+Base : **boutique-10** dans sa dernière version (`boutique.zip` du 5 décembre, qui ajoute la précision « hors d'Abidjan » / TapTapSend, reprise telle quelle). Ce lot avait d'abord été fait sur boutique-3, puis reporté sur boutique-10-complet, puis sur cette version : fusion sans conflit (aucun des 16 autres fichiers n'a été touché par la base ; le rapport est fusionné à trois voies).
+
+## E-mails (Resend)
+- **Logo de l'en-tête de la landing dans TOUS les e-mails** (commande vendeuse/cliente, statut, visiteur, confirmation newsletter, annonce de promotion, et les deux e-mails de paiement en ligne) : même fichier que `Header.tsx` (`/brand/logo-meera-kinks.png`), servi en **PNG** (le `f_auto` du site peut répondre en WebP/AVIF, illisible dans plusieurs messageries), adresse **absolue**, texte alternatif = nom de la boutique. Nouveau fichier `src/lib/shop/email-assets.ts`. **Sans `NEXT_PUBLIC_SITE_URL`**, aucune image n'est fabriquée : le nom de la boutique reste en lettres espacées.
+- **Annonce de promotion** : bandeau marron (réduction, fin, périmètre) puis **une carte par produit en promotion** (photo carrée JPG, pastille −N %, **prix normal barré**, prix promotionnel, bouton « J'en profite »), 2 colonnes sur ordinateur, 1 sur téléphone, et un second bouton « Voir toutes les offres ». Maximum 20 produits (`PROMO_EMAIL_MAX_PRODUCTS`). Cartes avec photo d'abord. Produits épuisés ou déjà moins chers que la promotion (prix permanent) écartés. Lecture faite **une seule fois par lot** d'envoi ; si elle échoue, l'e-mail part sans cartes (une panne ne bloque jamais une campagne).
+- **« Voir les offres »** : même forme (`--radius-blob`) et même inclinaison (−2°) que « Découvrir les soins », dans l'e-mail comme dans le bandeau du site. Les autres boutons d'e-mail prennent la forme, sans inclinaison.
+
+## Boutons
+- Tous les boutons à contour (et les pastilles-filtres, `.chip-row`, `.hs-chip`, filtres admin) prennent la forme `--radius-blob`. L'inclinaison (`--tilt-blob`) reste réservée au héros et au bouton de promotion. Laissés ronds exprès : boutons-icônes, bouton WhatsApp flottant, stepper, champs de saisie, étiquettes.
+- **Panier vide** : le bloc est centré verticalement ; « Découvrir la boutique » prend la forme.
+
+## Classement du jeu
+- « Classement » (et le formulaire de pseudo) s'ouvre en **modal** posé par-dessus le jeu (`<dialog>` natif, `SmashModal.tsx` : fond assombri, Échap, clic sur le fond, focus piégé). « Fermer » devient une **icône** (mêmes dimensions de croix que le tiroir du panier).
+
+## Back-office
+- **Sidebar sur ordinateur** : plus de vide sous l'avatar en bas de page. Cause reproduite : `position: sticky` se décroche dès que la page est plus haute que la grille. Elle est maintenant `position: fixed` (la colonne de la grille reste réservée).
+
+## Vérifications faites / non faites
+- Tests ajoutés (logo dans chaque e-mail, cartes produit, prix barré, échappement, lot d'envoi, panne de lecture) : verts. Suite complète comparée à boutique-10 d'origine : **mêmes 108 échecs avant et après** (client Prisma non généré, `jar.glb` absent), **aucun nouveau**.
+- Rendus contrôlés dans Chromium : e-mail (760 px et 360 px, sans débordement), modal du classement, panier vide, sidebar (avant : −900 px en bas de page ; après : toujours 0 → 760 px).
+- **Non fait** : `tsc` complet et `next build` (le client Prisma ne peut pas être généré ici), envoi réel par Resend, déploiement.
+- **Limite connue** : Gmail ignore l'inclinaison CSS (`transform`) ; la forme du bouton est gardée, l'inclinaison non. Apple Mail, Samsung Mail et la plupart des autres l'appliquent.
+- Test préexistant en échec dès boutique-10 : « les étapes de la vendeuse et de la cliente sont numérotées » attend 4 étapes, l'e-mail n'en rend que 3 (non modifié ici).
+
+---
+
 # Rapport des modifications : boutique-10 (4 décembre 2026)
 
 Base : **boutique-9** (le zip `boutique.zip` du 4 décembre, repris tel quel). Une demande : tester **SasPay** pour encaisser en ligne, en gardant le retour au lien Wave direct possible. Mise en route et essai sandbox : `docs/PAIEMENT-EN-LIGNE.md`.
@@ -14,6 +42,17 @@ Base : **boutique-9** (le zip `boutique.zip` du 4 décembre, repris tel quel). U
 - « Hors d'Abidjan » est précisé partout où il apparaît seul : **« hors d'Abidjan (ailleurs en Côte d'Ivoire) et à l'international (hors Côte d'Ivoire) »**, pour qu'on n'y lise pas une livraison dans un pays voisin. Une seule constante (`PAYMENT_OUTSIDE`) alimente le panier, le formulaire, le reçu, le message WhatsApp, les e-mails et les conditions ; la question de la FAQ (« Livrez-vous hors d'Abidjan (ailleurs en Côte d'Ivoire) et à l'étranger ? ») et l'intitulé de `llms.txt` sont aussi précisés.
 - Le paiement se fait par **Wave (ou par TapTapSend depuis l'étranger)**, au numéro communiqué après confirmation : note de commande, FAQ « Moyens de paiement », conditions § 6, page Aide (livraison internationale), politique de confidentialité (liste des services), e-mail et `llms.txt`.
 - Tests mis à jour : `checkout-render.test.tsx` et `llms-txt.test.ts` (non rejoués ici : pas de `node_modules` dans le zip). Cahier des charges, annexe B : à mettre à jour.
+
+## Reçu « paiement reçu » (5 décembre 2026)
+- Après un paiement en ligne **vérifié et enregistré**, le reçu de la confirmation passe de « PAIEMENT EN ATTENTE » à **« PAIEMENT REÇU »** (tampon vert, ligne « Paiement reçu », « Reste à régler », étapes adaptées ; à Abidjan, rappel du solde à la livraison). Il se télécharge une fois tout seul au retour du paiement (`recu-CMD-….-paye.png`), puis par le bouton.
+- Jamais sur la seule redirection : le reçu lit le montant que le serveur a vérifié (`PayOnline` → `PaymentReceivedProvider` → `ReceiptPrinter`). Un paiement « à vérifier » (montant différent…) laisse le reçu « en attente ».
+- Reçu de l'admin et reçu « commande confirmée » : inchangés.
+- Limite : le reçu est dessiné dans le navigateur (canvas) ; l'e-mail « Paiement reçu » ne le joint pas.
+- Tests ajoutés dans `receipt-ticket.test.ts` (non rejoués ici : pas de `node_modules`).
+
+## WhatsApp client désactivé, trois zones d'Abidjan en plus (5 décembre 2026)
+- **WhatsApp** : après le téléchargement du reçu, WhatsApp ne s'ouvre plus tout seul et le lien « Ouvrir WhatsApp avec ma commande » disparaît. L'équipe contacte le client (numéro ou e-mail de la commande). Les textes suivent (formulaire : « notre équipe vous contactera sur WhatsApp… » ; confirmation : « L'équipe vous contactera sur WhatsApp… »). Un seul interrupteur : `WHATSAPP_HANDOFF_ENABLED` dans `lib/shop/whatsapp.ts` (`false` ; `true` rétablit l'ancien comportement).
+- **Zones** : Grand-Bassam, Williamsville et Abatta rejoignent la zone Abidjan (acompte, frais « à partir de 1 000 FCFA », paiement du solde à la livraison). Seed mis à jour, et migration `20261205000000_abidjan_extra_zones` pour la base en service (idempotente). La vendeuse peut les renommer ou les désactiver dans l'admin.
 
 ## Vérifications faites
 - `tsc --noEmit` : aucune erreur nouvelle (les 2 erreurs de `newsletter.service.test.ts` existaient déjà).

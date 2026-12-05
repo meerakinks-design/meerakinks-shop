@@ -4,6 +4,8 @@ import { DELIVERY_STATUS_LABELS, type DeliveryStatusValue } from '@/lib/constant
 import { LEVEL_ADVICE, LEVEL_LABELS, type UsageLevel } from '@/lib/monitoring/levels';
 import { formatFcfa } from '@/lib/money';
 import { DELAY_DISCLAIMER, delaySentence, effectiveDelay } from '@/lib/shop/delivery-delay';
+import { EMAIL_LOGO_HEIGHT, EMAIL_LOGO_WIDTH, emailLogoUrl } from '@/lib/shop/email-assets';
+import { discountPercent } from '@/lib/shop/product-display';
 import { formatPlaceLabel } from '@/lib/shop/order-types';
 import { formatPhoneDisplay, isEmailOnlyPhone } from '@/lib/shop/phone';
 import { whatsappLink } from '@/lib/shop/whatsapp';
@@ -20,8 +22,9 @@ export interface EmailContent {
   text: string;
 }
 
-// Palette de la charte Meëra Kinks (src/styles/tokens.css) : orange de marque, beige crème, marron chocolat. Les emails n'ont ni image
-// distante ni police web (bloquées par beaucoup de messageries) : tout passe par des tableaux et des styles en ligne.
+// Palette de la charte Meëra Kinks (src/styles/tokens.css) : orange de marque, beige crème, marron chocolat. Pas de police web (bloquée par
+// beaucoup de messageries) : tout passe par des tableaux et des styles en ligne. Seules images : le logo de l'en-tête (toujours) et les
+// photos des produits de l'annonce de promotion (lib/shop/email-assets.ts) ; chacune a un texte alternatif lisible image bloquée.
 const INK = '#4A2210'; // marron profond : texte courant (contraste élevé sur blanc et sur beige)
 const BROWN = '#7F3F20';
 const ORANGE = '#F47C26';
@@ -31,9 +34,15 @@ const SURFACE = '#FFF9F0';
 const BORDER = '#E8C8AD';
 const MUTED = '#96664D';
 const TINT = '#FDE7D3';
+const PEACH = '#F2B590';
+const TERRACOTTA = '#D95525';
 const FONT = "Poppins,'Segoe UI',Helvetica,Arial,sans-serif";
-/** Coins inégaux des boutons du site (« forme déformée » de la charte), en valeurs fixes pour les messageries. */
-const BLOB = '30px 22px 34px 24px';
+/** Forme « déformée » des boutons du site (--radius-blob de tokens.css, celle de « Découvrir les soins »), en pixels pour les messageries. */
+const BLOB = '32px 22px 35px 24px / 26px 32px 22px 35px';
+/** Même forme, rayons réduits pour les boutons de ~44 px de haut : avec les grands rayons, le navigateur les écrase et l'on retombe sur une pilule. */
+const BLOB_SM = '22px 15px 24px 17px / 15px 19px 14px 20px';
+/** Inclinaison du bouton du héros du site (`.btn-pill`), reprise sur le bouton de l'annonce. */
+const TILT = 'rotate(-2deg)';
 
 export const escapeHtml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -82,8 +91,15 @@ const callout = (html: string) =>
 
 /** Bouton « bulletproof » (un lien dans une cellule colorée) : s'affiche aussi sous Outlook. */
 const button = (label: string, href: string) =>
-  `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:10px 0 6px"><tr><td bgcolor="${ORANGE}" style="background:${ORANGE};border-radius:${BLOB}"><a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 24px;font-family:${FONT};font-size:15px;font-weight:700;color:${INK};text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`;
+  `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:10px 0 6px"><tr><td bgcolor="${ORANGE}" style="background:${ORANGE};border-radius:${BLOB_SM}"><a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 24px;font-family:${FONT};font-size:15px;font-weight:700;color:${INK};text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`;
 
+/**
+ * Grand bouton du héros d'une annonce : même forme que « Découvrir les soins » (coins inégaux) ET même inclinaison de 2°. L'inclinaison
+ * est un `transform` : Apple Mail, Samsung Mail et la plupart des messageries l'appliquent ; Gmail l'ignore et affiche alors le même
+ * bouton, droit (la forme, elle, est gardée).
+ */
+const tiltedButton = (label: string, href: string, align: 'center' | 'left' = 'center') =>
+  `<table role="presentation" cellspacing="0" cellpadding="0" align="${align}" style="margin:22px ${align === 'center' ? 'auto' : '0'} 8px;transform:${TILT}"><tr><td bgcolor="${ORANGE}" style="background:${ORANGE};border-radius:${BLOB}"><a href="${escapeHtml(href)}" style="display:inline-block;padding:19px 36px;border-radius:${BLOB};font-family:${FONT};font-size:18px;font-weight:800;line-height:1.1;color:${INK};text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`;
 /** Pastille de référence de commande. */
 const referencePill = (reference: string) =>
   `<span style="display:inline-block;padding:4px 14px;border-radius:999px;background:${ORANGE};color:${INK};font-family:${FONT};font-size:13px;font-weight:700;letter-spacing:.04em">${escapeHtml(reference)}</span>`;
@@ -137,19 +153,32 @@ interface LayoutInput {
   storeName: string;
   /** Pied de page personnalisé (newsletter : motif de l'envoi + désinscription). Par défaut : « Email envoyé automatiquement par… ». */
   footerHtml?: string;
+  /** Lignes <tr> qui REMPLACENT le grand titre (annonce de promotion : bandeau marron). Elles portent alors elles-mêmes le <h1>. */
+  heroHtml?: string;
+  /** Feuille de style de l'en-tête (media queries des e-mails qui s'adaptent au téléphone). */
+  headStyles?: string;
+}
+
+/** En-tête de TOUS les e-mails : le logo de la landing (texte alternatif = nom de la boutique) ; sans adresse d'image, le nom en lettres espacées. */
+function brandRow(storeName: string): string {
+  const logo = emailLogoUrl();
+  if (!logo) {
+    return `<tr><td style="padding:20px 24px 4px;font-family:${FONT};font-size:15px;font-weight:800;letter-spacing:.14em;color:${BROWN}">${escapeHtml(storeName)}</td></tr>`;
+  }
+  return `<tr><td style="padding:22px 24px 4px"><img src="${escapeHtml(logo)}" alt="${escapeHtml(storeName)}" width="${EMAIL_LOGO_WIDTH}" height="${EMAIL_LOGO_HEIGHT}" style="display:block;width:${EMAIL_LOGO_WIDTH}px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:${FONT};font-size:15px;font-weight:800;letter-spacing:.14em;color:${BROWN}"></td></tr>`;
 }
 
 function layout(input: LayoutInput): string {
   const band = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td width="34%" height="6" bgcolor="${GOLD}" style="background:${GOLD};height:6px;font-size:6px;line-height:6px">&nbsp;</td><td width="33%" height="6" bgcolor="${ORANGE}" style="background:${ORANGE};height:6px;font-size:6px;line-height:6px">&nbsp;</td><td width="33%" height="6" bgcolor="${BROWN}" style="background:${BROWN};height:6px;font-size:6px;line-height:6px">&nbsp;</td></tr></table>`;
   const hidden = 'display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all';
   return (
-    `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${escapeHtml(input.title)}</title></head>` +
+    `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${escapeHtml(input.title)}</title>${input.headStyles ? `<style>${input.headStyles}</style>` : ''}</head>` +
     `<body style="margin:0;padding:0;background:${BEIGE}" bgcolor="${BEIGE}"><div style="${hidden}">${escapeHtml(input.preheader)}</div>` +
     `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="${BEIGE}" style="background:${BEIGE}"><tr><td align="center" style="padding:24px 12px">` +
     `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="${SURFACE}" style="max-width:600px;background:${SURFACE};border:1px solid ${BORDER};border-radius:18px;overflow:hidden">` +
     `<tr><td>${band}</td></tr>` +
-    `<tr><td style="padding:20px 24px 4px;font-family:${FONT};font-size:15px;font-weight:800;letter-spacing:.14em;color:${BROWN}">${escapeHtml(input.storeName)}</td></tr>` +
-    `<tr><td style="padding:14px 24px 16px;font-family:${FONT}"><h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;font-weight:800;color:${INK}">${escapeHtml(input.heading)}</h1>${input.badgeHtml ?? ''}</td></tr>` +
+    `${brandRow(input.storeName)}` +
+    (input.heroHtml ?? `<tr><td style="padding:14px 24px 16px;font-family:${FONT}"><h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;font-weight:800;color:${INK}">${escapeHtml(input.heading)}</h1>${input.badgeHtml ?? ''}</td></tr>`) +
     `${input.body}` +
     `<tr><td style="padding:10px 24px 22px;font-family:${FONT};font-size:12px;line-height:1.5;color:${MUTED};text-align:center">${input.footerHtml ?? `Email envoyé automatiquement par ${escapeHtml(input.storeName)}.`}</td></tr>` +
     `</table></td></tr></table></body></html>`
@@ -502,7 +531,7 @@ export function buildMonitorAlertEmail(input: MonitorAlertEmailInput): EmailCont
 
 // ---------------------------------------------------------------------------
 // Newsletter : confirmation d'inscription (double opt-in) et annonce de promotion. Mêmes garanties que les autres e-mails :
-// aucune image distante, aucun script, version texte, tout contenu variable ÉCHAPPÉ.
+// aucun script, version texte, tout contenu variable ÉCHAPPÉ. Images : le logo de l'en-tête et, pour l'annonce, les photos des produits.
 // ---------------------------------------------------------------------------
 
 export interface NewsletterConfirmEmailInput {
@@ -533,6 +562,20 @@ export function buildNewsletterConfirmEmail(input: NewsletterConfirmEmailInput):
   };
 }
 
+/** Un produit en promotion, tel que l'annonce l'affiche (les adresses sont déjà ABSOLUES : voir lib/shop/email-assets.ts). */
+export interface PromoEmailProduct {
+  name: string;
+  /** Fiche du produit sur le site. */
+  url: string;
+  /** Photo carrée en JPG ; null : la carte s'affiche sans photo. */
+  imageUrl: string | null;
+  imageAlt: string;
+  /** Prix normal : c'est lui qui est barré. */
+  regularPrice: number;
+  /** Prix promotionnel : celui que la cliente paiera. */
+  promoPrice: number;
+}
+
 export interface PromoAnnouncementEmailInput {
   storeName: string;
   percent: number;
@@ -543,22 +586,71 @@ export interface PromoAnnouncementEmailInput {
   shopUrl: string;
   /** Lien de désinscription propre à l'abonnée (même jeton que l'en-tête List-Unsubscribe). */
   unsubscribeUrl: string;
+  /** Produits en promotion, en cartes avec photo et prix barré. Absent ou vide : l'annonce garde son seul bandeau. */
+  products?: readonly PromoEmailProduct[];
+}
+
+/**
+ * Feuille de style des cartes : deux colonnes sur ordinateur, une seule (pleine largeur) sur téléphone. Les cartes sont des blocs « inline »
+ * de 282 px max : même sans media query (Outlook de bureau), elles se rangent d'elles-mêmes sous les autres quand la place manque.
+ */
+const PROMO_HEAD_STYLES = '@media only screen and (max-width:520px){.pcard{display:block!important;width:100%!important;max-width:100%!important}.pcard-pad{padding:6px 0!important}.hero-title{font-size:28px!important}.hero-until{font-size:15px!important}}';
+
+/** Carte d'un produit : pastille de réduction, photo, nom, prix barré + prix promotionnel, bouton. */
+function productCard(product: PromoEmailProduct, buttonLabel: string): string {
+  const percent = discountPercent({ price: product.regularPrice, salePrice: product.promoPrice });
+  const url = escapeHtml(product.url);
+  const image = product.imageUrl
+    ? `<tr><td style="padding:0;line-height:0;font-size:0"><a href="${url}" style="display:block"><img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.imageAlt)}" width="270" style="display:block;width:100%;height:auto;border:0;border-radius:15px 15px 0 0;background:${TINT};font-family:${FONT};font-size:13px;line-height:1.3;color:${MUTED}"></a></td></tr>`
+    : '';
+  const tag = percent === null ? '' : `<span style="display:inline-block;padding:4px 10px;border-radius:7px;background:${TERRACOTTA};font-family:${FONT};font-size:12px;font-weight:800;line-height:1.2;color:#ffffff">−${percent}&nbsp;%</span>`;
+  return (
+    `<div class="pcard" style="display:inline-block;width:100%;max-width:282px;vertical-align:top;font-size:15px;line-height:1.4">` +
+    `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%"><tr><td class="pcard-pad" style="padding:6px">` +
+    `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="background:#ffffff;border:1px solid ${BORDER};border-radius:16px">` +
+    image +
+    `<tr><td style="padding:14px 16px 0;font-family:${FONT}">${tag}</td></tr>` +
+    `<tr><td style="padding:8px 16px 0;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.3;color:${INK}"><a href="${url}" style="color:${INK};text-decoration:none">${escapeHtml(product.name)}</a></td></tr>` +
+    `<tr><td style="padding:6px 16px 0;font-family:${FONT};line-height:1.2"><s style="font-size:14px;color:${MUTED};text-decoration:line-through">${escapeHtml(formatFcfa(product.regularPrice))}</s><br><strong style="font-size:20px;font-weight:800;color:${BROWN}">${escapeHtml(formatFcfa(product.promoPrice))}</strong></td></tr>` +
+    `<tr><td style="padding:12px 16px 16px">${button(buttonLabel, product.url)}</td></tr>` +
+    `</table></td></tr></table></div>`
+  );
 }
 
 export function buildPromoAnnouncementEmail(input: PromoAnnouncementEmailInput): EmailContent {
   const t = NEWSLETTER_TEXT.announceEmail;
-  const body = [
-    callout(`<strong>${escapeHtml(t.until(input.endsAt))}</strong><br>${escapeHtml(t.scope(input.scopeLabel))}`),
-    `<tr><td style="padding:4px 24px 14px">${button(t.button, input.shopUrl)}</td></tr>`,
-  ].join('');
+  const products = input.products ?? [];
+  const heading = t.heading(input.percent, input.scopeLabel);
+
+  // Bandeau marron (comme le héros d'une annonce de soldes) : réduction, fin, périmètre, puis le grand bouton incliné.
+  const heroHtml =
+    `<tr><td style="padding:14px 16px 6px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="${INK}" style="background:${INK};border-radius:20px"><tr><td align="center" style="padding:34px 22px 30px;font-family:${FONT}">` +
+    `<h1 class="hero-title" style="margin:0;font-size:32px;line-height:1.15;font-weight:800;color:${BEIGE}">${escapeHtml(heading)}</h1>` +
+    `<p class="hero-until" style="margin:14px 0 0;font-size:17px;font-weight:700;line-height:1.4;color:${BEIGE}">${escapeHtml(t.until(input.endsAt))}</p>` +
+    `<p style="margin:4px 0 0;font-size:15px;line-height:1.4;color:${PEACH}">${escapeHtml(t.scope(input.scopeLabel))}</p>` +
+    `${tiltedButton(t.button, input.shopUrl)}` +
+    `</td></tr></table></td></tr>`;
+
+  // Les cartes avec photo d'abord : une carte sans photo, plus courte, ne vient pas casser l'alignement de la grille au milieu de la liste.
+  const gridProducts = [...products.filter((product) => product.imageUrl), ...products.filter((product) => !product.imageUrl)];
+  const productsHtml =
+    products.length === 0
+      ? ''
+      : `<tr><td align="center" style="padding:26px 24px 8px;font-family:${FONT};font-size:22px;font-weight:800;line-height:1.2;color:${INK}">${escapeHtml(t.productsTitle)}</td></tr>` +
+        `<tr><td align="left" style="padding:0 16px;font-size:0;line-height:0;text-align:left">${gridProducts.map((product) => productCard(product, t.productButton)).join('')}</td></tr>` +
+        `<tr><td align="center" style="padding:6px 24px 12px">${tiltedButton(t.moreButton, input.shopUrl)}</td></tr>`;
+
+  const body = productsHtml;
   const footerHtml = `${escapeHtml(t.footer(input.storeName))}<br><a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">${escapeHtml(t.unsubscribe)}</a>`;
+  const productLines = products.flatMap((product) => [`- ${product.name} : ${formatFcfa(product.promoPrice)} au lieu de ${formatFcfa(product.regularPrice)}`, `  ${product.url}`]);
   const text = [
-    t.heading(input.percent, input.scopeLabel),
+    heading,
     '',
     t.until(input.endsAt),
     t.scope(input.scopeLabel),
     '',
     `${t.button} : ${input.shopUrl}`,
+    ...(products.length > 0 ? ['', t.productsTitle, ...productLines] : []),
     '',
     '--',
     t.footer(input.storeName),
@@ -567,9 +659,11 @@ export function buildPromoAnnouncementEmail(input: PromoAnnouncementEmailInput):
   return {
     subject: toSubject(t.subject(input.percent, input.scopeLabel, input.endsAt)),
     html: layout({
-      title: t.heading(input.percent, input.scopeLabel),
+      title: heading,
       preheader: t.preheader(input.endsAt),
-      heading: t.heading(input.percent, input.scopeLabel),
+      heading,
+      heroHtml,
+      headStyles: PROMO_HEAD_STYLES,
       body,
       storeName: input.storeName,
       footerHtml,

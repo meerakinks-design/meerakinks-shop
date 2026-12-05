@@ -104,7 +104,10 @@
   .admin-root .admin-header-inner { justify-content: flex-end; min-height: 4rem; }
   .admin-root .admin-content { padding-top: 0.25rem; padding-bottom: 4rem; }
 
-  .admin-root .admin-side { position: sticky; top: 0; z-index: 40; grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: var(--space-3); height: 100vh; height: 100dvh; padding: 1.25rem 0.85rem 1rem; background: var(--color-brown); color: var(--color-beige); }
+  /* Barre latérale FIXE (et non « sticky ») : elle couvre toute la hauteur de la fenêtre quel que soit le défilement. En « sticky », dès que la page
+     dépassait de quelques pixels la zone de la coque, la barre remontait avec elle et laissait un vide sous le compte. La colonne de gauche de la
+     grille reste réservée (même largeur) pour que le contenu ne passe jamais dessous. */
+  .admin-root .admin-side { position: fixed; top: 0; bottom: 0; left: 0; z-index: 40; display: flex; flex-direction: column; gap: var(--space-3); width: var(--a-side-w); height: 100vh; height: 100dvh; padding: 1.25rem 0.85rem 1rem; background: var(--color-brown); color: var(--color-beige); transition: width 0.18s ease; }
   /* Le corps du back-office occupe la colonne de droite (sans bord festonné : retiré le 25 novembre). */
   .admin-root .admin-body { grid-column: 2; grid-row: 1; }
 
@@ -155,7 +158,7 @@
   .admin-root .admin-app.is-rail .admin-acct-pop { left: calc(100% + 1rem); right: auto; bottom: 0; width: 16.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .admin-root .admin-app { transition: none; }
+  .admin-root .admin-app, .admin-root .admin-side { transition: none; }
 }
 
 /* ============================ Rideau du compte (téléphone) : même mécanisme que le menu de la vitrine ============================ */
@@ -203,7 +206,7 @@
 .admin-root .back-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 /* ============================ Boutons ============================ */
-.admin-root .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3rem; padding: 0 1.5rem; border: 2px solid transparent; border-radius: 0.85rem; background: var(--color-orange); color: var(--color-brown); font: inherit; font-size: 1.0625rem; font-weight: 800; line-height: 1.1; text-align: center; text-decoration: none; cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease; }
+.admin-root .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3rem; padding: 0 1.5rem; border: 2px solid transparent; border-radius: var(--radius-blob); background: var(--color-orange); color: var(--color-brown); font: inherit; font-size: 1.0625rem; font-weight: 800; line-height: 1.1; text-align: center; text-decoration: none; cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease; }
 .admin-root .btn:hover { background: var(--color-gold-orange); box-shadow: 0 0.35rem 0.9rem -0.45rem rgb(127 63 32 / 0.55); }
 .admin-root .btn:active { transform: translateY(1px); box-shadow: none; }
 .admin-root .btn:disabled { opacity: 0.55; cursor: progress; box-shadow: none; transform: none; }
@@ -303,7 +306,7 @@
 /* Filtres : une rangée défilante au doigt sur téléphone (jamais 4 lignes de pastilles), qui revient à la ligne sur ordinateur */
 .admin-root .filter-links { display: flex; gap: var(--space-2); max-width: 100%; margin-inline: calc(var(--a-gutter) * -1); padding: 0.2rem var(--a-gutter); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: var(--a-gutter); -webkit-overflow-scrolling: touch; }
 .admin-root .filter-links::-webkit-scrollbar { display: none; }
-.admin-root .filter-links a { display: inline-flex; flex: none; align-items: center; min-height: 2.75rem; padding: 0 1.1rem; border: 1.5px solid var(--a-line-strong); border-radius: 999px; background: var(--a-surface); font-size: 0.9375rem; font-weight: 700; text-decoration: none; white-space: nowrap; transition: border-color 0.12s ease, background-color 0.12s ease; }
+.admin-root .filter-links a { display: inline-flex; flex: none; align-items: center; min-height: 2.75rem; padding: 0 1.1rem; border: 1.5px solid var(--a-line-strong); border-radius: var(--radius-blob); background: var(--a-surface); font-size: 0.9375rem; font-weight: 700; text-decoration: none; white-space: nowrap; transition: border-color 0.12s ease, background-color 0.12s ease; }
 .admin-root .filter-links a:hover { border-color: var(--color-brown); }
 .admin-root .filter-links a[aria-current='page'] { border-color: var(--color-brown); background: var(--color-brown); color: var(--color-beige); }
 .admin-root .toolbar > .filter-links { flex: 1 1 100%; }
@@ -382,7 +385,7 @@
 .admin-root .product-list > li > .product-row { flex: 1; }
 /* Signalement du stock par la vendeuse : trois boutons, l'état actuel est plein. */
 .admin-root .stock-signal-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.admin-root .stock-signal-button { flex: 1 1 auto; min-height: 2.5rem; padding: 0.4rem 0.9rem; border: 1px solid var(--a-line); border-radius: 999px; background: var(--a-surface); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.admin-root .stock-signal-button { flex: 1 1 auto; min-height: 2.5rem; padding: 0.4rem 0.9rem; border: 1px solid var(--a-line); border-radius: var(--radius-blob); background: var(--a-surface); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .admin-root .stock-signal-button:disabled { opacity: 0.6; cursor: progress; }
 .admin-root .stock-signal-button[aria-pressed='true'][data-signal='AVAILABLE'] { background: #e4f3e5; border-color: #2e7d32; color: #1f5a23; }
 .admin-root .stock-signal-button[aria-pressed='true'][data-signal='LOW'] { background: #fff3c4; border-color: #e0a100; color: #5e4400; }

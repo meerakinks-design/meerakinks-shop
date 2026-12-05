@@ -14,6 +14,7 @@ import {
 } from '@/content/paiement-en-ligne';
 import { getJson, postJson } from '@/lib/api-client';
 import type { OnlinePaymentState } from '@/lib/shop/online-payment';
+import { useReportReceived } from './PaymentReceivedProvider';
 
 const POLL_EVERY_MS = 5_000;
 const POLL_MAX_TRIES = 24; // 2 minutes
@@ -33,6 +34,7 @@ export function PayOnline({ reference, returnedFromPayment = false }: { referenc
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   const mounted = useRef(true);
+  const reportReceived = useReportReceived();
   const url = `/api/v1/orders/${encodeURIComponent(reference)}/pay`;
 
   const load = useCallback(async () => {
@@ -47,6 +49,12 @@ export function PayOnline({ reference, returnedFromPayment = false }: { referenc
       mounted.current = false;
     };
   }, [load]);
+
+  // Le reçu se met à jour dès qu'un paiement VÉRIFIÉ est enregistré (jamais sur la seule redirection).
+  const receivedAmount = state?.received?.amount ?? null;
+  useEffect(() => {
+    reportReceived(receivedAmount);
+  }, [receivedAmount, reportReceived]);
 
   const waiting = returnedFromPayment && state !== null && state.received === null && tries < POLL_MAX_TRIES;
   useEffect(() => {

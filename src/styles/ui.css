@@ -94,7 +94,8 @@ html.is-intro { overflow: hidden; }
 .curtain-close { display: inline-grid; flex: none; place-items: center; width: 3.25rem; height: 3.25rem; padding: 0; border: 2px solid var(--color-brown); border-radius: 12px; background: transparent; color: var(--color-brown); cursor: pointer; }
 .curtain-close:hover { background: var(--color-brown); color: var(--color-beige); }
 .curtain-body { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 0.5rem 1.25rem 1.25rem; overflow-y: auto; overscroll-behavior: contain; }
-.curtain-body > .empty-state { margin-top: var(--space-4); }
+/* État vide (panier, commande) : centré dans le tiroir, en hauteur comme en largeur. */
+.curtain-body > .empty-state { margin: auto 0; }
 .order-confirmation.is-modal { max-width: none; padding-block: 0; gap: var(--space-4); }
 
 /* ---------- Menu ---------- */
@@ -154,7 +155,7 @@ body:has(.sticky-buy.is-visible) .wa-fab { bottom: calc(5.5rem + env(safe-area-i
 .marquee-dot { margin-left: var(--space-8); color: var(--color-terracotta); }
 .hero-lead { max-width: 34rem; margin: var(--space-4) 0 0; font-size: var(--text-desc); line-height: 1.45; }
 .hero-actions { justify-content: center; margin-block: var(--space-6) var(--space-2); }
-.btn-pill { gap: 0.75rem; min-height: 3.75rem; padding: 0 1.75rem; border-radius: 2rem 1.4rem 2.2rem 1.5rem / 1.6rem 2rem 1.4rem 2.2rem; transform: rotate(-2deg); }
+.btn-pill { gap: 0.75rem; min-height: 3.75rem; padding: 0 1.75rem; border-radius: var(--radius-blob); transform: var(--tilt-blob); }
 .btn-pill > span { font-size: 1.75rem; line-height: 1; }
 .hero-stage { position: relative; width: min(100%, 30rem); aspect-ratio: 1; margin-top: var(--space-6); }
 .hero-disc { position: absolute; inset: 5%; border-radius: 50%; background: var(--color-orange); }
@@ -415,7 +416,7 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 .checkout-delay { display: grid; gap: var(--space-1); }
 
 /* ---------- Catalogue de la landing (ex-page /boutique) : recherche, pastilles de catégorie et de tri, grille ---------- */
-.chip-row button { display: inline-flex; align-items: center; min-height: var(--tap-target); padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: inherit; font: inherit; cursor: pointer; }
+.chip-row button { display: inline-flex; align-items: center; min-height: var(--tap-target); padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-blob); background: var(--color-surface); color: inherit; font: inherit; cursor: pointer; }
 .chip-row button[aria-pressed='true'] { border-color: var(--color-brown); background: var(--color-brown); color: var(--color-beige); }
 .chip-row-quiet button { min-height: 2.25rem; font-size: 0.9375rem; }
 .shop-catalog .shop-search { margin-inline: auto; }
@@ -455,7 +456,8 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 /* ---------- Boutons principaux : la forme « déformée » du bouton « Découvrir les soins » du héros ----------
    Coins inégaux (jamais un rectangle arrondi régulier ni une pilule parfaite) : --radius-blob, défini dans tokens.css. Les boutons
    à peine plus bas (3 rem) gardent la même silhouette, un peu moins marquée (le navigateur réduit les rayons à la hauteur du bouton).
-   Seul le bouton du héros (.btn-pill) est aussi penché de 2° ; les boutons des formulaires, du panier et de la fiche restent droits. */
+   Seuls le bouton du héros (.btn-pill) et celui du bandeau de promotion (.promo-banner-cta) sont aussi penchés de 2° ; les boutons des formulaires, du panier et de la fiche restent droits.
+   TOUS les boutons à contour (.btn-quiet, boutons « ghost » du jeu, pastilles de filtre, de zone, de recherche) prennent cette même forme : ne pas y remettre de pilule (999px). */
 .btn,
 .purchase-add,
 .sticky-buy-add,

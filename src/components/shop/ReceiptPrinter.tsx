@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RECEIPT_TEXT } from '@/content/receipt';
+import { RECEIPT_PAID_TEXT, RECEIPT_TEXT } from '@/content/receipt';
 import { formatFcfa } from '@/lib/money';
 import type { OrderRecap } from '@/lib/shop/order-types';
-import { clearFreshReceipt, isFreshReceipt } from '@/lib/shop/receipt-flag';
+import { clearFreshReceipt, isFreshReceipt, isPaidReceiptDelivered, markPaidReceiptDelivered } from '@/lib/shop/receipt-flag';
 import { buildTicketModel, downloadBlob, receiptFilename, renderReceipt, ticketAltText, type RenderedReceipt } from '@/lib/shop/receipt-ticket';
+import { useReceivedAmount } from './PaymentReceivedProvider';
 
 type Stage = 'processing' | 'printing' | 'complete';
 
@@ -24,6 +25,8 @@ interface ReceiptPrinterProps {
   issuedAt?: string | undefined;
   /** Lien wa.me avec le message déjà rédigé : ouvert automatiquement 2 s après le téléchargement du reçu, sans bouton. */
   whatsappUrl?: string | null | undefined;
+  /** Page : le client revient du paiement en ligne. Le reçu « paiement reçu » se télécharge alors tout seul, une fois, dès que le paiement est vérifié. */
+  autoDownloadPaid?: boolean | undefined;
 }
 
 function SpinnerIcon() {
@@ -45,24 +48,31 @@ function CheckIcon() {
 /**
  * Reçu de commande façon ticket de caisse : l'imprimante « sort » le ticket, qui est aussi téléchargé en PNG.
  * Juste après l'enregistrement de la commande, le téléchargement démarre tout seul, dès que l'image est prête ;
- * ensuite, le bouton permet de le retélécharger. Le reçu ne dit jamais qu'un paiement est reçu (RM-10).
+ * ensuite, le bouton permet de le retélécharger. Le reçu ne dit « paiement reçu » qu'après un paiement en ligne VÉRIFIÉ et enregistré (RM-10) :
+ * il se redessine alors (tampon vert, montant reçu, reste à régler) et se télécharge une fois au retour du paiement.
  */
-export function ReceiptPrinter({ order, shopName, issuedAt, whatsappUrl }: ReceiptPrinterProps) {
+export function ReceiptPrinter({ order, shopName, issuedAt, whatsappUrl, autoDownloadPaid = false }: ReceiptPrinterProps) {
   const [stage, setStage] = useState<Stage>('processing');
   const [preview, setPreview] = useState<{ url: string; width: number; height: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [autoDownloaded, setAutoDownloaded] = useState(false);
+  const [paidDownloaded, setPaidDownloaded] = useState(false);
+  // Montant d'un paiement VÉRIFIÉ et enregistré (null tant qu'il n'y en a pas) : c'est lui qui fait passer le reçu à « PAIEMENT REÇU ».
+  const paidAmount = useReceivedAmount();
+  const autoPaidRef = useRef(autoDownloadPaid);
+  autoPaidRef.current = autoDownloadPaid;
   const rendered = useRef<RenderedReceipt | null>(null);
   // Minuteur de la redirection : gardé hors de l'effet du reçu (qui peut être rejoué) et arrêté seulement au démontage.
   const redirectTimer = useRef<number | null>(null);
   const whatsappRef = useRef(whatsappUrl);
   whatsappRef.current = whatsappUrl;
   const { reference } = order;
-  const filename = receiptFilename(reference);
+  const filename = receiptFilename(reference, false, paidAmount !== null);
 
   useEffect(() => {
     // Aucun article : pas de reçu, et surtout pas de téléchargement d'un reçu vide.
     if (order.lines.length === 0) return;
+    setStage('processing');
     let cancelled = false;
     let previewUrl: string | null = null;
     const timers: number[] = [];
@@ -73,7 +83,7 @@ export function ReceiptPrinter({ order, shopName, issuedAt, whatsappUrl }: Recei
       try {
         const parsed = issuedAt ? new Date(issuedAt) : new Date();
         const issued = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-        const result = await renderReceipt(buildTicketModel(order, { shopName, issuedAt: issued }));
+        const result = await renderReceipt(buildTicketModel(order, { shopName, issuedAt: issued, paidAmount }));
         if (cancelled) return;
         rendered.current = result;
         previewUrl = URL.createObjectURL(result.preview);
@@ -90,6 +100,14 @@ export function ReceiptPrinter({ order, shopName, issuedAt, whatsappUrl }: Recei
               if (whatsappRef.current) window.location.assign(whatsappRef.current);
             }, WHATSAPP_REDIRECT_MS);
           }
+        }
+
+        // Paiement vérifié au retour du prestataire : le reçu « paiement reçu » est remis une seule fois (pas de WhatsApp cette fois).
+        if (paidAmount !== null && autoPaidRef.current && !alreadyDownloaded.has(`${reference}:paid`) && !isPaidReceiptDelivered(reference)) {
+          alreadyDownloaded.add(`${reference}:paid`);
+          markPaidReceiptDelivered(reference);
+          downloadBlob(result.download, filename);
+          setPaidDownloaded(true);
         }
 
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -112,7 +130,7 @@ export function ReceiptPrinter({ order, shopName, issuedAt, whatsappUrl }: Recei
       timers.forEach((timer) => window.clearTimeout(timer));
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
-  }, [order, reference, shopName, issuedAt, filename]);
+  }, [order, reference, shopName, issuedAt, filename, paidAmount]);
 
   useEffect(
     () => () => {
@@ -136,6 +154,16 @@ export function ReceiptPrinter({ order, shopName, issuedAt, whatsappUrl }: Recei
   }
 
   const amount = order.total === null ? `${formatFcfa(order.subtotal)} + livraison` : formatFcfa(order.total);
+  const helpText =
+    paidAmount !== null
+      ? paidDownloaded
+        ? RECEIPT_TEXT.downloaded
+        : RECEIPT_PAID_TEXT.hint
+      : autoDownloaded
+        ? whatsappUrl
+          ? RECEIPT_TEXT.redirecting
+          : RECEIPT_TEXT.downloaded
+        : RECEIPT_TEXT.downloadHint;
 
   return (
     <section className="receipt-printer" aria-label={RECEIPT_TEXT.section} data-stage={stage}>
@@ -169,7 +197,7 @@ export function ReceiptPrinter({ order, shopName, issuedAt, whatsappUrl }: Recei
         <div className="paper-motion-wrapper">
           {preview && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="receipt-paper" src={preview.url} width={preview.width} height={preview.height} alt={ticketAltText(order)} />
+            <img className="receipt-paper" src={preview.url} width={preview.width} height={preview.height} alt={ticketAltText(order, paidAmount)} />
           )}
         </div>
       </div>
@@ -178,7 +206,7 @@ export function ReceiptPrinter({ order, shopName, issuedAt, whatsappUrl }: Recei
         <button type="button" className="btn btn-quiet" onClick={handleDownload} disabled={!preview}>
           {RECEIPT_TEXT.downloadCta}
         </button>
-        <p className="help-text">{autoDownloaded ? (whatsappUrl ? RECEIPT_TEXT.redirecting : RECEIPT_TEXT.downloaded) : RECEIPT_TEXT.downloadHint}</p>
+        <p className="help-text">{helpText}</p>
         {whatsappUrl && (
           <p className="help-text receipt-whatsapp">
             <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">

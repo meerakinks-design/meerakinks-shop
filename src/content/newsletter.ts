@@ -72,6 +72,11 @@ export const NEWSLETTER_TEXT = {
     until: (endsAt: Date) => `Jusqu’au ${formatPromoMoment(endsAt)}`,
     scope: (scopeLabel: string) => `Sur : ${scopeLabel}`,
     button: 'Voir les offres',
+    /** Les produits en promotion, sous le bandeau : une carte par produit (photo, prix barré, prix promotionnel). */
+    productsTitle: 'Nos offres du moment',
+    productButton: 'J’en profite',
+    /** Bouton de fin d'e-mail (il y a des produits au-dessus) : la liste complète sur le site. */
+    moreButton: 'Voir toutes les offres',
     footer: (storeName: string) => `Vous recevez cet e-mail parce que vous vous êtes inscrite aux offres de ${storeName}.`,
     unsubscribe: 'Se désinscrire',
   },

@@ -18,11 +18,13 @@ import { seedCatalogue } from './catalogue-seeder';
 
 const prisma = new PrismaClient();
 
-// Les 13 communes du district d'Abidjan. Frais à null = « à confirmer ».
+// Les 13 communes du district d'Abidjan, plus Grand-Bassam, Williamsville et Abatta (ajoutées le 5 décembre 2026, à la suite : les positions
+// existantes ne bougent pas). Même ajout pour une base en service : migration 20261205000000_abidjan_extra_zones. Frais à null = « à confirmer ».
 // À ajuster selon la réponse C1 du questionnaire (communes réellement desservies).
 const ABIDJAN_COMMUNES = [
   'Abobo', 'Adjamé', 'Anyama', 'Attécoubé', 'Bingerville', 'Cocody', 'Koumassi',
   'Marcory', 'Plateau', 'Port-Bouët', 'Songon', 'Treichville', 'Yopougon',
+  'Grand-Bassam', 'Williamsville', 'Abatta',
 ];
 
 /** Adresse https facultative : une valeur invalide fait échouer le seed plutôt que d'afficher un lien cassé. */

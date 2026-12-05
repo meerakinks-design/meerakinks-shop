@@ -1,14 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatFcfa } from '@/lib/money';
 import {
   buildCustomerReceivedEmail,
   buildNewVisitorEmail,
   buildNewsletterConfirmEmail,
+  buildPaymentAlertEmail,
+  buildPaymentReceivedEmail,
   buildPromoAnnouncementEmail,
   buildSellerNewOrderEmail,
   buildStatusChangedEmail,
   escapeHtml,
   toSubject,
+  type PromoEmailProduct,
 } from '@/server/services/email-templates';
 import { buildReceiptData, type ReceiptData } from '@/server/services/receipt.service';
 
@@ -158,7 +161,7 @@ describe('changement de statut', () => {
 });
 
 describe('forme des emails', () => {
-  it('sont des documents HTML autonomes (aucune image distante, aucun script) avec alternative texte', () => {
+  it('sont des documents HTML autonomes (sans logo configuré : aucune image ; jamais de script) avec alternative texte', () => {
     for (const email of [seller(), customer()]) {
       expect(email.html).toMatch(/^<!doctype html><html lang="fr">/);
       expect(email.html).not.toMatch(/<script|<img|<link|src="http/i);
@@ -253,7 +256,7 @@ describe('newsletter : confirmation d’inscription', () => {
     expect(email.text).toContain('ignorez simplement cet e-mail');
   });
 
-  it('dit que, sans confirmation, rien n’est envoyé ; aucune image distante, aucun script', () => {
+  it('dit que, sans confirmation, rien n’est envoyé ; aucun script (et aucune image sans adresse du site)', () => {
     expect(email.html).toContain('sans votre confirmation, vous ne recevrez rien');
     expect(email.html).not.toMatch(/<img|<script|https?:\/\/[^"' ]+\.(png|jpg|gif|svg)/i);
   });
@@ -296,12 +299,113 @@ describe('newsletter : annonce de promotion', () => {
     expect(email.html).not.toContain('Email envoyé automatiquement');
   });
 
-  it('aucune image distante, aucun script ; tout contenu variable est échappé', () => {
+  it('sans produits ni adresse du site : aucune image, aucun script ; tout contenu variable est échappé', () => {
     expect(email.html).not.toMatch(/<img|<script/i);
     const hostile = buildPromoAnnouncementEmail({ ...input, scopeLabel: '<b onmouseover=x>soins</b>', unsubscribeUrl: 'https://meerakinks.com/x?a=1&b="2"' });
     expect(hostile.html).not.toContain('<b onmouseover');
     expect(hostile.html).toContain('&lt;b onmouseover=x&gt;');
     expect(hostile.html).toContain('a=1&amp;b=&quot;2&quot;');
+  });
+});
+
+describe('newsletter : annonce de promotion avec les produits en promotion', () => {
+  const base = {
+    storeName: 'Meëra Kinks',
+    percent: 20,
+    scopeLabel: 'Nos soins',
+    endsAt: new Date('2026-12-15T23:59:00Z'),
+    shopUrl: 'https://meerakinks.com/?filtre=offres#boutique',
+    unsubscribeUrl: 'https://meerakinks.com/newsletter/desabonnement?token=' + 'U'.repeat(43),
+  };
+  const product = (overrides: Partial<PromoEmailProduct> = {}): PromoEmailProduct => ({
+    name: 'Sérum éclat',
+    url: 'https://meerakinks.com/produit/serum-eclat',
+    imageUrl: 'https://res.cloudinary.com/demo/image/upload/c_fill,g_auto,w_520,h_520,f_jpg,q_auto/meera/serum.jpg',
+    imageAlt: 'Flacon de sérum éclat',
+    regularPrice: 12000,
+    promoPrice: 9600,
+    ...overrides,
+  });
+  const email = buildPromoAnnouncementEmail({ ...base, products: [product(), product({ name: 'Huile nourrissante', url: 'https://meerakinks.com/produit/huile', imageUrl: null, regularPrice: 7000, promoPrice: 5600 })] });
+
+  it('une carte par produit : photo (texte alternatif), pastille de réduction, PRIX BARRÉ puis prix promotionnel, bouton vers la fiche', () => {
+    expect(email.html).toContain('<img src="https://res.cloudinary.com/demo/image/upload/c_fill,g_auto,w_520,h_520,f_jpg,q_auto/meera/serum.jpg" alt="Flacon de sérum éclat"');
+    expect(email.html).toContain('−20&nbsp;%');
+    expect(email.html).toMatch(/<s [^>]*line-through[^>]*>[^<]*<\/s>/);
+    expect(email.html).toContain(`${formatFcfa(12000)}</s>`);
+    expect(email.html).toContain(formatFcfa(9600));
+    expect(email.html).toContain('href="https://meerakinks.com/produit/serum-eclat"');
+    expect(email.html).toContain('J’en profite');
+    expect(email.html).toContain('Nos offres du moment');
+    expect(email.html.match(/class="pcard"/g)).toHaveLength(2);
+  });
+
+  it('un produit sans photo garde sa carte (sans image) ; la version texte liste chaque produit avec son ancien et son nouveau prix', () => {
+    expect(email.html.match(/<img /g)).toHaveLength(1);
+    expect(email.text).toContain(`- Sérum éclat : ${formatFcfa(9600)} au lieu de ${formatFcfa(12000)}`);
+    expect(email.text).toContain('https://meerakinks.com/produit/huile');
+  });
+
+  it('le bouton du héros a la forme ET l’inclinaison de « Découvrir les soins » ; un second bouton clôt la liste', () => {
+    expect(email.html).toContain('border-radius:32px 22px 35px 24px / 26px 32px 22px 35px');
+    expect(email.html).toContain('transform:rotate(-2deg)');
+    expect(email.html.match(/>Voir les offres</g)).toHaveLength(1);
+    expect(email.html).toContain('>Voir toutes les offres<');
+  });
+
+  it('s’adapte au téléphone (une carte par ligne) ; sans produits : ni cartes, ni titre de liste, ni second bouton', () => {
+    expect(email.html).toContain('@media only screen and (max-width:520px)');
+    const bare = buildPromoAnnouncementEmail({ ...base, products: [] });
+    expect(bare.html).not.toContain('pcard"');
+    expect(bare.html).not.toContain('Nos offres du moment');
+    expect(bare.html).not.toContain('Voir toutes les offres');
+    expect(bare.html).toContain('>Voir les offres<');
+  });
+
+  it('nom, texte alternatif et adresses des produits sont échappés', () => {
+    const hostile = buildPromoAnnouncementEmail({ ...base, products: [product({ name: '<script>x</script>', imageAlt: '"><img src=x>', url: 'https://meerakinks.com/produit/a?b=1&c="2"' })] });
+    expect(hostile.html).not.toContain('<script>');
+    expect(hostile.html).not.toContain('alt=""><img');
+    expect(hostile.html).toContain('&lt;script&gt;');
+    expect(hostile.html).toContain('b=1&amp;c=&quot;2&quot;');
+  });
+});
+
+describe('logo de l’en-tête (la même image que le header de la landing) dans TOUS les e-mails', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const STORE = 'Meëra Kinks';
+  const everyEmail = () => [
+    buildSellerNewOrderEmail({ reference: 'CMD-7K3M9QXP', receipt: receipt(), customerNote: null, storeName: STORE, adminUrl: null }),
+    buildCustomerReceivedEmail({ reference: 'CMD-7K3M9QXP', receipt: receipt(), storeName: STORE }),
+    buildStatusChangedEmail({ reference: 'CMD-7K3M9QXP', receipt: receipt(), storeName: STORE, deliveryStatus: 'CONFIRMED' }),
+    buildNewVisitorEmail({ storeName: STORE, sourceLabel: 'Instagram', landingPath: '/', country: 'Côte d’Ivoire', region: 'Abidjan', city: 'Cocody', device: 'Mobile', browser: 'Chrome', arrivedAt: '4 déc. 2026 à 10:00' }),
+    buildNewsletterConfirmEmail({ storeName: STORE, confirmUrl: 'https://meerakinks.com/newsletter/confirmation?token=' + 'C'.repeat(43) }),
+    buildPromoAnnouncementEmail({ storeName: STORE, percent: 10, scopeLabel: 'Nos soins', endsAt: new Date('2026-12-11T23:59:00Z'), shopUrl: 'https://meerakinks.com/?filtre=offres#boutique', unsubscribeUrl: 'https://meerakinks.com/x' }),
+    buildPaymentReceivedEmail({ reference: 'CMD-7K3M9QXP', receipt: receipt(), storeName: STORE, amount: 5000, remaining: 15000 }),
+    buildPaymentAlertEmail({ reference: 'CMD-7K3M9QXP', storeName: STORE, customerName: 'Awa Koné', outcome: 'RECEIVED', amount: 5000, reason: null }),
+  ];
+
+  it('sans adresse du site : le nom de la boutique en lettres espacées (aucune image fabriquée)', () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', '');
+    for (const content of everyEmail()) expect(content.html).not.toContain('<img');
+  });
+
+  it('avec l’adresse du site : le logo en adresse ABSOLUE, texte alternatif = nom de la boutique, proportions de la landing', () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://meerakinks.com/');
+    vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '');
+    for (const content of everyEmail()) {
+      expect(content.html).toContain('<img src="https://meerakinks.com/brand/logo-meera-kinks.png" alt="Meëra Kinks" width="168" height="66"');
+      expect(content.html.match(/<img /g)).toHaveLength(1);
+    }
+  });
+
+  it('avec Cloudinary : le logo est servi en PNG (le format automatique peut être du WebP/AVIF, illisible dans plusieurs messageries)', () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://meerakinks.com');
+    vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', 'demo');
+    for (const content of everyEmail()) {
+      expect(content.html).toContain('https://res.cloudinary.com/demo/image/upload/f_png,q_auto,w_400/');
+      expect(content.html).not.toContain('f_auto');
+    }
   });
 });
 

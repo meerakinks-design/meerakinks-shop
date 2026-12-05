@@ -7,7 +7,7 @@
 // Le reçu ne contient aucune donnée personnelle du client (ni nom, ni téléphone, ni adresse précise).
 
 import { ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_THANKS, deliveryFeeText } from '@/content/livraison';
-import { RECEIPT_TEXT, upfrontLabel } from '@/content/receipt';
+import { RECEIPT_PAID_TEXT, RECEIPT_TEXT, upfrontLabel } from '@/content/receipt';
 import { formatFcfa } from '@/lib/money';
 import type { OrderRecap } from '@/lib/shop/order-types';
 
@@ -39,8 +39,8 @@ export interface TicketModel {
   totals: TicketTotal[];
   stamp: string;
   stampNote: string;
-  /** « pending » : tampon d'alerte (commande enregistrée) ; « confirmed » : tampon de la marque (commande prise en charge). */
-  stampTone: 'pending' | 'confirmed';
+  /** « pending » : tampon d'alerte (commande enregistrée) ; « confirmed » : tampon de la marque (commande prise en charge) ; « paid » : paiement vérifié et enregistré. */
+  stampTone: 'pending' | 'confirmed' | 'paid';
   stepsIntro: string;
   steps: string[];
   thanks: string;
@@ -70,14 +70,30 @@ export function formatIssuedAt(date: Date): string {
   return `${part('day')} ${part('month')} ${part('year')} · ${part('hour')}:${part('minute')}`;
 }
 
-export function buildTicketModel(order: OrderRecap, options: { shopName?: string | undefined; issuedAt: Date; confirmed?: boolean | undefined }): TicketModel {
+/** Montant reçu valide (FCFA entier > 0) ou null : le reçu « paiement reçu » ne se dessine que sur un montant réellement enregistré. */
+const validPaidAmount = (value: number | null | undefined): number | null => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null);
+
+export function buildTicketModel(
+  order: OrderRecap,
+  options: { shopName?: string | undefined; issuedAt: Date; confirmed?: boolean | undefined; paidAmount?: number | null | undefined },
+): TicketModel {
   const confirmed = options.confirmed === true;
+  const paidAmount = validPaidAmount(options.paidAmount);
+  const paidText = paidAmount === null ? null : money(paidAmount);
+  const remaining = paidAmount === null || order.total === null ? null : Math.max(order.total - paidAmount, 0);
+  const remainingText = remaining !== null && remaining > 0 ? money(remaining) : null;
   const totals: TicketTotal[] = [
     { label: RECEIPT_TEXT.subtotalLabel, value: money(order.subtotal), emphasis: false },
     { label: RECEIPT_TEXT.deliveryFeeLabel, value: plain(deliveryFeeText(order.zoneType, order.deliveryFee, RECEIPT_TEXT.toConfirm)), emphasis: false },
     { label: RECEIPT_TEXT.totalLabel, value: moneyOrPending(order.total), emphasis: true },
     { label: upfrontLabel(order.zoneType), value: moneyOrPending(order.upfrontAmount), emphasis: false },
   ];
+  if (paidText !== null) {
+    totals.push({ label: RECEIPT_PAID_TEXT.receivedLabel, value: paidText, emphasis: false });
+    if (remaining !== null) totals.push({ label: RECEIPT_PAID_TEXT.remainingLabel, value: money(remaining), emphasis: true });
+  }
+  const paidSteps = [...RECEIPT_PAID_TEXT.steps];
+  if (order.zoneType === 'ABIDJAN' && remainingText !== null) paidSteps.splice(1, 0, RECEIPT_PAID_TEXT.balanceStep(remainingText));
   return {
     shopName: plain(options.shopName?.trim() || RECEIPT_TEXT.fallbackShopName),
     title: RECEIPT_TEXT.title,
@@ -90,11 +106,11 @@ export function buildTicketModel(order: OrderRecap, options: { shopName?: string
       unitNote: `${money(line.unitPrice)} l’unité`,
     })),
     totals,
-    stamp: confirmed ? RECEIPT_TEXT.confirmedStamp : RECEIPT_TEXT.stamp,
-    stampNote: confirmed ? RECEIPT_TEXT.confirmedStampNote : RECEIPT_TEXT.stampNote,
-    stampTone: confirmed ? 'confirmed' : 'pending',
-    stepsIntro: confirmed ? RECEIPT_TEXT.confirmedStepsIntro : ORDER_NOTICE_CONFIRMATION_INTRO,
-    steps: confirmed ? [...RECEIPT_TEXT.confirmedSteps] : [...ORDER_NOTICE_CONFIRMATION_STEPS],
+    stamp: paidText !== null ? RECEIPT_PAID_TEXT.stamp : confirmed ? RECEIPT_TEXT.confirmedStamp : RECEIPT_TEXT.stamp,
+    stampNote: paidText !== null ? RECEIPT_PAID_TEXT.note(paidText, remainingText, remaining === 0) : confirmed ? RECEIPT_TEXT.confirmedStampNote : RECEIPT_TEXT.stampNote,
+    stampTone: paidText !== null ? 'paid' : confirmed ? 'confirmed' : 'pending',
+    stepsIntro: paidText !== null ? RECEIPT_PAID_TEXT.stepsIntro : confirmed ? RECEIPT_TEXT.confirmedStepsIntro : ORDER_NOTICE_CONFIRMATION_INTRO,
+    steps: paidText !== null ? paidSteps : confirmed ? [...RECEIPT_TEXT.confirmedSteps] : [...ORDER_NOTICE_CONFIRMATION_STEPS],
     thanks: ORDER_THANKS,
     footer: RECEIPT_TEXT.footer,
     barcodeText: order.reference,
@@ -102,12 +118,14 @@ export function buildTicketModel(order: OrderRecap, options: { shopName?: string
 }
 
 /** Nom du fichier téléchargé. La référence est déjà au format sûr CMD-XXXXXXXX. */
-export const receiptFilename = (reference: string, confirmed = false): string => `recu-${reference}${confirmed ? '-confirme' : ''}.png`;
+export const receiptFilename = (reference: string, confirmed = false, paid = false): string =>
+  `recu-${reference}${paid ? '-paye' : confirmed ? '-confirme' : ''}.png`;
 
-/** Texte alternatif de l'image du ticket (jamais « paiement reçu »). */
-export function ticketAltText(order: OrderRecap): string {
+/** Texte alternatif de l'image du ticket : « paiement reçu » seulement si un paiement vérifié est enregistré. */
+export function ticketAltText(order: OrderRecap, paidAmount?: number | null): string {
   const total = order.total === null ? `sous-total ${money(order.subtotal)}, frais et total à confirmer` : `total ${money(order.total)}`;
-  return `Reçu de commande ${order.reference} : ${total}. Paiement non reçu à ce stade.`;
+  const paid = validPaidAmount(paidAmount);
+  return `Reçu de commande ${order.reference} : ${total}. ${paid === null ? 'Paiement non reçu à ce stade.' : RECEIPT_PAID_TEXT.alt(money(paid))}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -371,8 +389,8 @@ function paintTicket(p: Painter, model: TicketModel, theme: TicketTheme): number
   paintDashed(p, y, theme.muted);
   y += 26;
 
-  // --- Tampon : « paiement non reçu » (RM-10, RM-25) ou, après confirmation par l'équipe, « commande confirmée » ---
-  const stampColor = model.stampTone === 'confirmed' ? theme.success : theme.accent;
+  // --- Tampon : « paiement non reçu » (RM-10, RM-25) ; vert après confirmation par l'équipe (« commande confirmée ») ou après un paiement vérifié (« paiement reçu ») ---
+  const stampColor = model.stampTone === 'pending' ? theme.accent : theme.success;
   const stampWidth = inner - 28;
   const stampHeight = 66;
   if (p.draw) {

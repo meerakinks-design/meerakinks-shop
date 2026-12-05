@@ -38,3 +38,25 @@ export function clearFreshReceipt(reference: string, storage: FlagStorage | null
     /* idem */
   }
 }
+
+// « Reçu payé déjà remis » : le reçu « paiement reçu » se télécharge tout seul une fois, au retour du paiement en ligne ; ensuite, seulement
+// par le bouton. Même règle de prudence que ci-dessus : stockage indisponible → pas de téléchargement automatique, jamais d'erreur.
+const PAID_PREFIX = 'receipt-paid:';
+
+export function markPaidReceiptDelivered(reference: string, storage: FlagStorage | null = defaultStorage()): void {
+  try {
+    storage?.setItem(`${PAID_PREFIX}${reference}`, '1');
+  } catch {
+    /* idem */
+  }
+}
+
+export function isPaidReceiptDelivered(reference: string, storage: FlagStorage | null = defaultStorage()): boolean {
+  // Sans stockage, on ne peut pas savoir : on considère le reçu comme déjà remis plutôt que de le retélécharger à chaque visite.
+  if (storage === null) return true;
+  try {
+    return storage.getItem(`${PAID_PREFIX}${reference}`) === '1';
+  } catch {
+    return true;
+  }
+}
