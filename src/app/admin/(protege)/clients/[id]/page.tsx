@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { DeliveryBadge, PaymentBadge } from '@/components/admin/OrderBadges';
+import { DeliveryBadge, NextMove, PaymentBadge } from '@/components/admin/OrderBadges';
 import { formatDateTime, formatDay } from '@/lib/admin-format';
 import { ADMIN_CUSTOMERS_PATH, adminOrderPath } from '@/lib/constants/admin-orders';
 import { ADMIN_CUSTOMER_DATA_PATH } from '@/lib/constants/retention';
@@ -80,6 +80,7 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
                   </span>
                   <span className="order-row-meta">
                     <span className="badge-row">
+                      <NextMove deliveryStatus={order.deliveryStatus} paymentStatus={order.paymentStatus} />
                       <DeliveryBadge status={order.deliveryStatus} />
                       <PaymentBadge status={order.paymentStatus} />
                     </span>

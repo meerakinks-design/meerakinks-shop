@@ -18,8 +18,9 @@ export const paymentReminder = (depositAmount: number) => `${paymentAbidjan(depo
 // Frais de livraison selon la zone choisie. Ils sont calculés par le serveur à partir du type de zone, affichés à côté du choix de la
 // zone dans le formulaire de commande, ajoutés au total, repris dans le message WhatsApp et le reçu. C'est cette table, et elle seule,
 // qui fait foi. À Abidjan, le prix va de 1 000 à 2 500 FCFA selon la commune : 1 000 FCFA est le MINIMUM (celui qui entre dans le total estimé),
-// 2 500 FCFA le MAXIMUM (DELIVERY_FEE_MAX) ; l'équipe confirme le montant définitif avec le client. Intérieur du pays et international : tarifs fixes.
-// (Le 5 déc. 2026, un essai à « à partir de 1 500 FCFA » était une erreur : la bonne annonce est « de 1 000 à 2 500 FCFA ».)
+// 2 500 FCFA le MAXIMUM (DELIVERY_FEE_MAX) ; l'équipe confirme le montant définitif avec le client. À l'international, 6 000 FCFA est aussi un
+// MINIMUM (« à partir de », selon le poids), sans maximum annoncé. Seul l'intérieur du pays a un tarif fixe.
+// (Le 5 déc. 2026, un essai à « à partir de 1 500 FCFA » pour Abidjan était une erreur : la bonne annonce est « de 1 000 à 2 500 FCFA ».)
 export const DELIVERY_FEES: Record<ZoneTypeValue, number> = { ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 };
 
 /** Plafond des zones à tarif variable (fourchette « de … à … ») : 2 500 FCFA à Abidjan. Absent = tarif fixe. */
@@ -28,13 +29,16 @@ export const DELIVERY_FEE_MAX: Partial<Record<ZoneTypeValue, number>> = { ABIDJA
 /** Le tarif le plus bas, toutes zones confondues (1 000 FCFA à Abidjan) : « livraison et expédition à partir de… » (chiffres clés de la landing). */
 export const DELIVERY_FEE_MIN: number = Math.min(...Object.values(DELIVERY_FEES));
 
-/** Zones à tarif VARIABLE (une fourchette selon la commune), pas un forfait. */
-export const DELIVERY_FEE_IS_MINIMUM: Record<ZoneTypeValue, boolean> = { ABIDJAN: true, INTERIOR: false, INTERNATIONAL: false };
+/** Zones à tarif VARIABLE, pas un forfait : une fourchette selon la commune (Abidjan), un minimum selon le poids (international). */
+export const DELIVERY_FEE_IS_MINIMUM: Record<ZoneTypeValue, boolean> = { ABIDJAN: true, INTERIOR: false, INTERNATIONAL: true };
+
+/** Ce dont dépend le montant quand il est variable : la commune à Abidjan, le poids à l'international. */
+export const DELIVERY_FEE_DEPENDS_ON: Partial<Record<ZoneTypeValue, string>> = { ABIDJAN: 'la commune', INTERNATIONAL: 'le poids' };
 
 /** « à partir de » : à écrire devant le montant quand un tarif n'a qu'un minimum (chiffres clés de la landing : le plus bas de toutes les zones). */
 export const DELIVERY_FEE_FROM = 'à partir de';
 
-/** Fourchette d'une zone à tarif variable ({ min, max } en FCFA) ; null pour un tarif fixe. */
+/** Fourchette d'une zone à tarif variable avec plafond ({ min, max } en FCFA, Abidjan) ; null pour un tarif fixe ou un simple minimum (international). */
 export const deliveryFeeRange = (zoneType: ZoneTypeValue): { min: number; max: number } | null => {
   const max = DELIVERY_FEE_MAX[zoneType];
   return DELIVERY_FEE_IS_MINIMUM[zoneType] && max !== undefined ? { min: DELIVERY_FEES[zoneType], max } : null;
@@ -57,34 +61,40 @@ export const DELIVERY_FEE_LABELS: Record<ZoneTypeValue, string> = {
 /** « 1 000 FCFA » (le montant seul : le minimum d'une zone à tarif variable). */
 export const deliveryFeeAmount = (zoneType: ZoneTypeValue) => formatFcfa(DELIVERY_FEES[zoneType]);
 
-/** « de 1 000 à 2 500 FCFA » à Abidjan, « 2 500 FCFA » ailleurs : à utiliser partout où le tarif est ANNONCÉ au client. */
+/** « de 1 000 à 2 500 FCFA » à Abidjan, « à partir de 6 000 FCFA » à l'international, « 2 500 FCFA » à l'intérieur du pays : à utiliser partout où le tarif est ANNONCÉ au client. */
 export const deliveryFeeDisplay = (zoneType: ZoneTypeValue) => {
   const range = deliveryFeeRange(zoneType);
-  return range ? rangeText(range) : deliveryFeeAmount(zoneType);
+  if (range) return rangeText(range);
+  return DELIVERY_FEE_IS_MINIMUM[zoneType] ? `${DELIVERY_FEE_FROM} ${deliveryFeeAmount(zoneType)}` : deliveryFeeAmount(zoneType);
 };
 
 /**
  * Frais tels qu'écrits sur une commande, un reçu ou un message : « de 1 000 à 2 500 FCFA » à Abidjan tant que la commande porte le minimum
- * (le montant définitif n'est pas encore confirmé), le montant exact si l'équipe l'a fixé autrement ; « 2 500 FCFA » ailleurs ;
- * frais pas encore connus → `pending`.
+ * (le montant définitif n'est pas encore confirmé), « à partir de 6 000 FCFA » à l'international tant qu'elle porte le minimum (selon le poids),
+ * le montant exact si l'équipe l'a fixé autrement ; « 2 500 FCFA » à l'intérieur du pays ; frais pas encore connus → `pending`.
  */
 export const deliveryFeeText = (zoneType: ZoneTypeValue, fee: number | null, pending = 'à confirmer') => {
   if (fee === null) return pending;
   const range = deliveryFeeRange(zoneType);
-  return range && fee === range.min ? rangeText(range) : formatFcfa(fee);
+  if (range && fee === range.min) return rangeText(range);
+  if (!range && DELIVERY_FEE_IS_MINIMUM[zoneType] && fee === DELIVERY_FEES[zoneType]) return `${DELIVERY_FEE_FROM} ${formatFcfa(fee)}`;
+  return formatFcfa(fee);
 };
 
 /**
  * Prix affiché à côté du choix de la zone : « de 1 000 à 2 500 FCFA » à Abidjan (selon la commune ; le solde se règle à la livraison),
- * « 2 500 FCFA + commande » ailleurs (le paiement intégral, livraison comprise, est demandé avant l'expédition).
+ * « 2 500 FCFA + commande » à l'intérieur du pays, « à partir de 6 000 FCFA + commande » à l'international (le paiement intégral,
+ * livraison comprise, est demandé avant l'expédition).
  */
 export const deliveryFeeTag = (zoneType: ZoneTypeValue) => (zoneType === 'ABIDJAN' ? deliveryFeeDisplay(zoneType) : `${deliveryFeeDisplay(zoneType)} + commande`);
 
-/** « Livraison à Abidjan : de 1 000 à 2 500 FCFA, selon la commune. » / « Expédition à l’intérieur du pays : 2 500 FCFA. » */
-export const deliveryFeeLine = (zoneType: ZoneTypeValue) =>
-  `${DELIVERY_FEE_LABELS[zoneType]} : ${deliveryFeeDisplay(zoneType)}${DELIVERY_FEE_IS_MINIMUM[zoneType] ? ', selon la commune' : ''}.`;
+/** « Livraison à Abidjan : de 1 000 à 2 500 FCFA, selon la commune. » / « Expédition internationale … : à partir de 6 000 FCFA, selon le poids. » / « Expédition à l’intérieur du pays : 2 500 FCFA. » */
+export const deliveryFeeLine = (zoneType: ZoneTypeValue) => {
+  const dependsOn = DELIVERY_FEE_DEPENDS_ON[zoneType];
+  return `${DELIVERY_FEE_LABELS[zoneType]} : ${deliveryFeeDisplay(zoneType)}${DELIVERY_FEE_IS_MINIMUM[zoneType] && dependsOn ? `, selon ${dependsOn}` : ''}.`;
+};
 
-export const DELIVERY_FEES_NOTE = `À Abidjan, la livraison est ${deliveryFeeDisplay('ABIDJAN')} selon la commune : notre équipe vous communique le montant définitif après avoir vérifié votre commande. À l’intérieur du pays et à l’international, les frais sont fixes selon la zone choisie. Les frais s’ajoutent au total de votre commande.`;
+export const DELIVERY_FEES_NOTE = `À Abidjan, la livraison est ${deliveryFeeDisplay('ABIDJAN')} selon la commune : notre équipe vous communique le montant définitif après avoir vérifié votre commande. À l’intérieur du pays, les frais sont fixes (${deliveryFeeAmount('INTERIOR')}). À l’international, ils sont ${deliveryFeeDisplay('INTERNATIONAL')} selon le poids de la commande : notre équipe vous confirme le montant exact. Les frais s’ajoutent au total de votre commande.`;
 
 /** Noms courts des zones (pastilles du panier, grille, ligne des frais). */
 export const ZONE_SHORT_LABELS: Record<ZoneTypeValue, string> = { ABIDJAN: 'Abidjan', INTERIOR: 'Intérieur du pays', INTERNATIONAL: 'International' };
@@ -106,6 +116,13 @@ export const DELIVERY_INFO_TITLE = 'Infos livraison et expéditions';
 
 /** Transporteur des livraisons à Abidjan. */
 export const DELIVERY_PARTNER = 'Licy Express';
+
+/**
+ * Moyens de paiement du site (FAQ, conditions de vente) : SasPay pour la Côte d'Ivoire et l'Afrique, TapTap Send (ou autre moyen proposé
+ * par l'équipe) hors d'Afrique, pas de carte bancaire pour l'instant. Même texte que la rubrique « Moyens de paiement » de l'accordéon.
+ */
+export const PAYMENT_METHODS_TEXT =
+  'SasPay pour les paiements en Côte d’Ivoire et en Afrique ; TapTap Send, ou un autre moyen proposé par notre équipe, pour les commandes hors d’Afrique. Les paiements par carte bancaire ne sont pas disponibles actuellement sur le site.';
 
 export interface DeliveryInfoSection {
   title: string;
@@ -135,7 +152,7 @@ export const deliveryZoneInfo = (zoneType: ZoneTypeValue, depositAmount: number)
       return {
         title: 'À l’international',
         paragraphs: [
-          `Frais d’expédition : ${deliveryFeeAmount('INTERNATIONAL')}, ajoutés au montant de la commande. Hors Afrique, notre équipe vous confirme les frais et les modalités d’expédition après validation de votre commande.`,
+          `Frais d’expédition : ${deliveryFeeDisplay('INTERNATIONAL')}, selon le poids de la commande, ajoutés au montant de la commande. Notre équipe vous confirme le montant exact et les modalités d’expédition après validation de votre commande.`,
           'Le paiement intégral est demandé avant l’expédition. En Afrique, il se fait en ligne via SasPay. Hors Afrique, il se fait par TapTap Send ou par un autre moyen proposé par notre équipe, qui vous contacte après validation de votre commande pour le processus.',
         ],
       };
@@ -153,7 +170,7 @@ export const DELIVERY_INFO_COMMON: readonly DeliveryInfoSection[] = [
   {
     title: 'Moyens de paiement',
     paragraphs: [
-      'SasPay pour les paiements locaux et en Afrique ; TapTap Send pour les commandes hors Afrique. Les paiements par carte bancaire ne sont pas disponibles actuellement sur le site.',
+      PAYMENT_METHODS_TEXT,
     ],
   },
 ];
@@ -193,7 +210,7 @@ export const orderNoticeAbidjan = (depositAmount: number) =>
   `Pour les commandes dans les communes d’Abidjan : le paiement s’effectue à la livraison ; un acompte de ${formatFcfa(depositAmount)} est demandé pour confirmer la commande ; le solde est réglé à la réception de la commande.`;
 
 export const ORDER_NOTICE_OUTSIDE =
-  'Pour les commandes provenant de l’intérieur du pays ou de l’étranger : le paiement intégral de la commande est requis avant l’expédition ; les frais d’expédition sont inclus dans le montant à régler ; le paiement s’effectue par Wave (ou par TapTapSend depuis l’étranger) au numéro communiqué par notre équipe après confirmation de la commande.';
+  'Pour les commandes provenant de l’intérieur du pays ou de l’étranger : le paiement intégral de la commande est requis avant l’expédition ; les frais d’expédition sont inclus dans le montant à régler ; le paiement s’effectue en ligne via SasPay en Côte d’Ivoire et en Afrique, ou par TapTap Send (ou un autre moyen proposé par notre équipe) hors d’Afrique.';
 
 // Contact (5 déc. 2026) : le formulaire demande DEUX coordonnées, toutes deux obligatoires. L'e-mail reçoit la confirmation et le suivi de la commande ;
 // le numéro WhatsApp ne sert qu'à l'équipe pour joindre le client en cas de souci. Plus aucun « premier contact par WhatsApp ».
@@ -203,6 +220,17 @@ export const ORDER_NOTICE_CONFIRMATION_STEPS = [
   'confirmer la disponibilité des produits',
   'communiquer les modalités de paiement',
 ] as const;
+/** Champ « Quartier » du formulaire de commande (commune choisie → liste de quartiers, ou « Autre » pour saisir son quartier ou sa rue). */
+export const CHECKOUT_ADDRESS = {
+  neighborhoodLabel: 'Quartier',
+  chooseCommuneFirst: 'Choisissez d’abord votre commune',
+  chooseNeighborhood: 'Choisissez votre quartier, ou « Autre » pour le saisir.',
+  otherOption: 'Autre (je saisis mon quartier ou ma rue)',
+  otherLabel: 'Votre quartier ou votre rue',
+  otherHelp: 'Quartier, rue, repère connu…',
+  detailsHelp: 'Rue, numéro, repère connu : tout ce qui aide le livreur.',
+} as const;
+
 /** Aide sous chacun des deux champs du formulaire de commande (aucun des deux n'est facultatif). */
 export const CHECKOUT_CONTACT_HELP = {
   phone: 'Obligatoire : notre équipe vous écrit sur WhatsApp, à ce numéro, seulement en cas de souci avec votre commande.',

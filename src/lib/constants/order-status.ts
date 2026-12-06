@@ -27,6 +27,20 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatusValue, string> = {
 };
 
 /**
+ * Emoji devant chaque statut de paiement (back-office) : ⏳ on attend l'argent, 💰 l'argent est là (acompte, paiement partiel ou intégral),
+ * ❌ paiement annulé, 💸 argent rendu. Caractères Unicode : l'iPhone les dessine à sa façon (iOS 17), les autres appareils avec leur propre police.
+ */
+export const PAYMENT_STATUS_EMOJI: Record<PaymentStatusValue, string> = {
+  TO_CONFIRM: '⏳',
+  DEPOSIT_DUE: '⏳',
+  DEPOSIT_PAID: '💰',
+  PARTIALLY_PAID: '💰',
+  PAID: '💰',
+  REFUNDED: '💸',
+  CANCELLED: '❌',
+};
+
+/**
  * Passages autorisés pour la livraison. On avance d'une étape à la fois ; on peut annuler tant que
  * la commande n'est pas livrée. Une commande livrée ou annulée est définitive : une erreur se
  * corrige par une nouvelle commande, pas en rouvrant l'ancienne.

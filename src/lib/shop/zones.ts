@@ -1,5 +1,6 @@
 import { ZONE_TYPES, type ZoneTypeValue } from '@/lib/constants/order';
 import { delaySentence, effectiveDelay, formatDelay, type DelayRange } from '@/lib/shop/delivery-delay';
+import type { PublicNeighborhood } from '@/lib/shop/neighborhoods';
 
 /** Zone desservie telle que le formulaire la voit (jamais le numéro Wave ni d'information interne). */
 export interface PublicZone {
@@ -8,6 +9,8 @@ export interface PublicZone {
   /** Délai propre à la zone (heures), null = celui de son type (RM-47). */
   deliveryMinHours?: number | null;
   deliveryMaxHours?: number | null;
+  /** Quartiers actifs de la commune (liste de départ + ceux ajoutés par la vendeuse). Absent ou vide = adresse saisie à la main. */
+  neighborhoods?: PublicNeighborhood[];
 }
 
 export type PublicZones = Record<ZoneTypeValue, PublicZone[]>;

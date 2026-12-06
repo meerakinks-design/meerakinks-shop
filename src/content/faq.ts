@@ -1,6 +1,6 @@
 import { DEFAULT_DELAYS, NO_DELIVERY_NOTES, faqDelayAnswer, type DelaySummary, type DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { formatFcfa } from '@/lib/money';
-import { deliveryFeeAmount, deliveryFeeDisplay } from '@/content/livraison';
+import { PAYMENT_METHODS_TEXT, deliveryFeeAmount, deliveryFeeDisplay } from '@/content/livraison';
 
 export interface FaqItem {
   question: string;
@@ -24,7 +24,7 @@ export function faqItems(depositAmount: number, storeName = 'Meëra Kinks', dela
     },
     {
       question: 'Quels sont les moyens de paiement ?',
-      answer: `À Abidjan, un acompte de ${deposit} est demandé pour confirmer la commande. Le solde est réglé à la livraison. Hors d’Abidjan (ailleurs en Côte d’Ivoire) et à l’international (hors Côte d’Ivoire), le paiement intégral est requis avant expédition. Le paiement s’effectue par Wave (ou par TapTapSend depuis l’étranger) au numéro communiqué par notre équipe après confirmation.`,
+      answer: `À Abidjan, un acompte de ${deposit} est demandé pour confirmer la commande. Le solde est réglé à la livraison. Hors d’Abidjan (ailleurs en Côte d’Ivoire) et à l’international (hors Côte d’Ivoire), le paiement intégral est requis avant expédition. ${PAYMENT_METHODS_TEXT} Notre équipe vous communique les modalités après avoir confirmé votre commande.`,
     },
     {
       question: 'Pourquoi dois-je verser un acompte à Abidjan ?',
@@ -38,7 +38,7 @@ export function faqItems(depositAmount: number, storeName = 'Meëra Kinks', dela
     {
       question: 'Quels sont les frais de livraison ?',
       answer:
-        `Les frais dépendent de votre zone : ${deliveryFeeDisplay('ABIDJAN')} à Abidjan (selon la commune ; notre équipe vous communique le montant définitif après avoir vérifié votre commande), ${deliveryFeeAmount('INTERIOR')} à l’intérieur du pays et ${deliveryFeeAmount('INTERNATIONAL')} à l’international (Afrique et Europe), ces deux derniers tarifs étant fixes. Ils s’ajoutent au total dès que vous choisissez votre zone. Pour les commandes hors d’Abidjan, les frais d’expédition sont inclus dans le montant à régler avant l’envoi.`,
+        `Les frais dépendent de votre zone : ${deliveryFeeDisplay('ABIDJAN')} à Abidjan (selon la commune ; notre équipe vous communique le montant définitif après avoir vérifié votre commande), ${deliveryFeeAmount('INTERIOR')} à l’intérieur du pays (tarif fixe) et ${deliveryFeeDisplay('INTERNATIONAL')} à l’international (selon le poids de la commande ; notre équipe vous confirme le montant exact). Ils s’ajoutent au total dès que vous choisissez votre zone. Pour les commandes hors d’Abidjan, les frais d’expédition sont inclus dans le montant à régler avant l’envoi.`,
     },
     {
       question: 'Quels sont les délais de livraison ?',

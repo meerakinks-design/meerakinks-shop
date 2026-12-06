@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DeliveryZonesManager } from '@/components/admin/DeliveryZonesManager';
+import { NeighborhoodsManager } from '@/components/admin/NeighborhoodsManager';
 import { ADMIN_HOME_PATH } from '@/lib/constants/auth';
 import { requireAdminPage } from '@/server/auth/guards';
 import { getDeliveryNotes, listDeliveryZones } from '@/server/services/delivery-zones.service';
+import { listCommunesWithNeighborhoods } from '@/server/services/neighborhoods.service';
 
 export const metadata: Metadata = { title: 'Livraison' };
 export const dynamic = 'force-dynamic';
@@ -23,7 +25,7 @@ export default async function DeliveryPage() {
       </main>
     );
   }
-  const [zones, notes] = await Promise.all([listDeliveryZones(), getDeliveryNotes()]);
+  const [zones, notes, communes] = await Promise.all([listDeliveryZones(), getDeliveryNotes(), listCommunesWithNeighborhoods()]);
 
   return (
     <main>
@@ -46,6 +48,7 @@ export default async function DeliveryPage() {
           orderCount: zone._count.orders,
         }))}
       />
+      <NeighborhoodsManager communes={communes} />
     </main>
   );
 }

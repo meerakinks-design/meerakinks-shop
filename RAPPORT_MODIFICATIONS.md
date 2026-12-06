@@ -1,3 +1,58 @@
+# Rapport des modifications : FUSION dans boutique-13 (6 décembre 2026) — emoji de paiement, « prochain mouvement », demande de réception, selects habillés (sans le rappel de paiement à 2 h)
+
+Base : **boutique-13.zip**, tel que reçu. Fusionné dedans : **boutique-MAJ-2026-12-06-paiement.zip** (zip différentiel, 33 fichiers, fait sur l'ancienne base `boutique.zip`, donc sans les quartiers de boutique-13), **moins sa partie « paiement non reçu »**, retirée à ta demande (plan Vercel Hobby). **Rien à migrer, aucun fichier à supprimer** : redéployer suffit.
+
+## Ce qui est repris
+- **Back-office, paiement** : emoji devant le statut de paiement (⏳ attente, 💰 payé : acompte, partiel ou intégral, ❌ annulé, 💸 remboursé). `PAYMENT_STATUS_EMOJI` dans `order-status.ts`, `OrderBadges.tsx`, styles dans `admin.css`.
+- **« Prochain mouvement »** devant les badges de statut : liste des commandes, tableau de bord, fiche commande, fiche client, recherche (`order-next-move.ts`, composant `NextMove`). Rien n'est affiché quand la commande est terminée.
+- **Demande de réception** : une fois la commande partie (statut « expédiée »), la fiche commande propose « Demander par WhatsApp » et « Demander par e-mail » avec un message déjà rédigé (absent si le client est anonymisé), puis la vendeuse confirme la livraison sur le site. La confirmation « livrée » rappelle de s'assurer que le client a bien reçu.
+- **Boutique** : tous les `<select>` habillés en CSS (flèche maison, liste ouverte aux couleurs de la boutique, choix d'option de la fiche produit) dans `ui.css`.
+- **Tests** : `order-next-move.test.ts` et `select-style.test.ts` (nouveaux).
+
+## Retiré du zip (« paiement non reçu »)
+Rappel e-mail au client 2 h après la commande, puis annulation automatique 30 min plus tard. Ne sont PAS dans boutique-14 : la route `api/cron/unpaid-orders`, les trois fichiers `payment-deadline*` (délais, calculs, service), la migration `20261206000000_payment_deadline` (deux valeurs d'enum `EmailType`), l'étape correspondante de la tâche quotidienne, les deux e-mails (`email-templates.ts`, `notifications.service.ts`), l'annulation « par le système » de `orders-admin.service.ts`, la ligne du `README.md`, l'entrée de `vercel.json` et les 5 fichiers de tests qui s'y rapportent. Ces fichiers sont revenus à l'état exact de boutique-13.
+- **Pourquoi** : la tâche passait toutes les 10 minutes, ce que le plan Hobby refuse. Le rattrapage quotidien seul aurait été presque inopérant : une commande de plus de 12 h jamais relancée n'était ni relancée ni annulée, donc une commande passée à 14 h, vue à 6 h le lendemain, aurait été ignorée.
+- **Conséquence** : une commande dont le paiement n'arrive pas reste « en attente » jusqu'à ce que la vendeuse la relance ou l'annule elle-même (le « prochain mouvement » le lui indique).
+- **Si cette migration avait déjà été appliquée sur une base** : sans effet, les deux valeurs d'enum restent inutilisées. Rien à défaire.
+- **Pour la remettre un jour** (plan Pro, ou planificateur externe qui appelle la route toutes les 10 minutes avec `Authorization: Bearer <CRON_SECRET>`) : redemander le zip paiement d'origine, qui contient tout.
+
+## Méthode de fusion
+Les fichiers repris ont été comparés un par un à boutique-13 : toute différence vient du zip paiement, rien de boutique-13 n'est perdu, et aucun fichier lié aux quartiers, à l'expédition internationale ou aux moyens de paiement n'est touché. `A_LIRE.txt` : nouvelle entrée en tête. Vérification faite ici : les imports des fichiers repris pointent tous vers des fichiers et des exports qui existent. **Non lancés** (pas de `node_modules` ni de réseau ici) : `npm run typecheck`, `npm test`, `npm run build`.
+
+---
+
+# Rapport des modifications : FUSION dans boutique-12 (6 décembre 2026) — quartiers, frais internationaux, moyens de paiement
+
+Base : **boutique-12.zip** (le plus gros zip, version de référence), tel que reçu. Fusionné dedans : **boutique-maj-livraison-whatsapp** (nouvelle version, 45 fichiers, qui remplace celle déjà fusionnée plus bas). **À appliquer : `npx prisma migrate deploy` (migration `20261206000000_quartiers`), puis `npx prisma generate`, puis déploiement.** Aucun fichier à supprimer.
+
+Le petit zip avait été fait sur l'ancien contact (au choix « WhatsApp ou e-mail ») ; boutique-12 l'a remplacé par deux champs obligatoires. Les fichiers touchés des deux côtés ont donc été fusionnés à la main, **boutique-12 l'emportant sur tout ce qui touche au contact et à la mise en page**.
+
+## Repris du petit zip
+- **Quartiers par commune** : nouveau modèle `Neighborhood` + `Order.neighborhoodId` (migration, `schema.prisma`, `seed.ts`), liste de départ `src/content/quartiers.ts` (157 quartiers, 15 communes), sélecteur « Quartier » du formulaire (avec « Autre » : le texte saisi est gardé, jamais public tant que la vendeuse ne l'a pas validé), validation serveur (`neighborhoods.service.ts`, routes `api/v1/admin/neighborhoods`), gestion dans l'admin Livraison (`NeighborhoodsManager`). Williamsville et Abatta ne sont plus des communes ; Brodofoumé est ajoutée.
+- **Adresse** : obligatoire seulement si aucun quartier de la liste n'est choisi (`order.schema.ts`, `checkout-form.ts`, `orders.service.ts` : l'adresse figée sur la commande est le nom du quartier choisi, ou la saisie).
+- **Expédition internationale** : « à partir de 6 000 FCFA, selon le poids » (n'est plus un forfait) : choix de zone, grille, accordéon, aide, FAQ, CGV, `llms.txt`, admin Livraison, reçus, e-mails et message WhatsApp (tous passent par `deliveryFeeText`). Un montant différent fixé par l'équipe s'écrit tel quel.
+- **Moyens de paiement** : texte unique `PAYMENT_METHODS_TEXT` (SasPay en Côte d'Ivoire et en Afrique ; TapTap Send ou autre moyen proposé hors d'Afrique ; pas de carte bancaire) dans la FAQ, les CGV et l'accordéon ; `ORDER_NOTICE_OUTSIDE` (e-mails, reçus, `llms.txt`) remplace « Wave (ou TapTapSend) au numéro communiqué ». Politique de confidentialité : SasPay ajouté, « TapTap Send » orthographié ainsi (**à faire relire**).
+
+## Conservé de boutique-12 (non repris du petit zip)
+- Contact en **deux champs obligatoires** (numéro WhatsApp + e-mail) : le choix « WhatsApp ou e-mail », `contactChannel` et ses textes (confirmation, aide, FAQ, CGV, confidentialité, « Et maintenant ? ») ne sont pas repris.
+- Pied collant du formulaire, bloc « Livraison » de la confirmation, « Total estimé » à Abidjan, logo de l'en-tête du modal, barre de défilement du panier.
+- L'API des frais de `livraison.ts` : `deliveryFeeRange` renvoie `{ min, max }` (ou `null`), comme l'attendent `CartModal` et `OrderSummary` ; le petit zip la redéfinissait en texte. Le plafond reste `DELIVERY_FEE_MAX` (et non `DELIVERY_FEE_CEILING`). Ajouts : `DELIVERY_FEE_DEPENDS_ON` (« la commune » / « le poids »), `PAYMENT_METHODS_TEXT`, `CHECKOUT_ADDRESS`.
+
+## Tests
+- Mis à jour : `delivery-fees`, `aide-page`, `legal-pages`, `llms-txt`, `shop-content`, `checkout-render` (+ bloc « quartier de la commune »). Nouveau : `neighborhoods.test.ts` (adapté au contact de boutique-12 : numéro **et** e-mail).
+- Suite complète, client Prisma **simulé** (la génération du vrai client n'est pas possible dans l'environnement de fusion) : **boutique-12 : 2 493 réussis, 59 échecs ; fusion : 2 514 réussis, 59 échecs, les mêmes**. Aucun nouvel échec. Les 59 existaient déjà dans boutique-12 (dossier `public/` absent, tests périmés).
+- `tsc` : 7 erreurs de plus que boutique-12, toutes dues au client Prisma non généré (« no exported member », types implicites) ; à confirmer par `npm run typecheck` après `npx prisma generate`.
+- **Non fait ici** : migration rejouée sur Postgres, rendu dans un navigateur. À passer : `npm ci && npx prisma migrate deploy && npx prisma generate && npm run typecheck && npm test && npm run build`, puis à regarder à l'écran (sélecteur Quartier avec « Autre », admin Livraison).
+
+## Points à décider
+- **« Total estimé » à l'international** : le total compte 6 000 FCFA (le minimum) mais s'écrit encore « Total » (seul Abidjan passe en « Total estimé »). Si le poids coûte plus, un complément est à encaisser (paiement « solde » côté admin). Étendre « Total estimé » à l'international se fait dans `OrderSummary.tsx`.
+- **Frais exacts par commune** : le total d'une commande à Abidjan utilise encore le minimum (1 000 FCFA) ; la grille se contredit (« minimum 1 500 hors Yopougon » dans le texte, 2 000 dans le tableau).
+- Libellé « Expédition internationale (Afrique et Europe) » : à revoir (hors Afrique = aussi Amérique, Asie…).
+- Date « dernière mise à jour » des pages légales (`LEGAL_LAST_UPDATED`, 5 décembre 2026) : inchangée alors que les CGV et la confidentialité ont changé (paiements).
+- **Sécurité** : boutique-12.zip contenait un fichier `.env` (adresses de base de données avec identifiants, clé API SasPay, réglages d'accès admin). Il n'est **pas repris** dans boutique-13 (le MANIFEST et le `.gitignore` l'excluent) : garder votre `.env` local. Si ce zip a circulé ou été déposé ailleurs (y compris dans une conversation), changer le mot de passe Neon, la clé SasPay et `ADMIN_PASSWORD`. Un fichier parasite `jjé` (commandes git collées, deux entrées identiques dans le zip) n'est pas repris non plus.
+
+---
+
 # Rapport des modifications : landing (chiffres clés avant le guide, textes larges) + commande (UI/UX) + barres de défilement (6 décembre 2026)
 
 Base : **boutique.zip** tel que reçu. Aucune migration, aucune dépendance, aucun fichier à supprimer. **Fait à partir de la lecture du code ; non lancé ni testé dans un navigateur** (pas de `node_modules` ni de réseau ici) : à passer par `npm run typecheck && npm test && npm run build`, puis à regarder à l'écran (ordinateur + téléphone).

@@ -5,7 +5,7 @@ import { InternalNoteForm } from '@/components/admin/OrderSideForms';
 import { OrderActions } from '@/components/admin/OrderActions';
 import { OrderReceipt } from '@/components/admin/OrderReceipt';
 import { OrderEmails, type OrderEmailView } from '@/components/admin/OrderEmails';
-import { DeliveryBadge, PaymentBadge } from '@/components/admin/OrderBadges';
+import { DeliveryBadge, NextMove, PaymentBadge } from '@/components/admin/OrderBadges';
 import { PaymentPanel, type PaymentLineView } from '@/components/admin/PaymentPanel';
 import { deliveryFeeText } from '@/content/livraison';
 import { formatDateTime } from '@/lib/admin-format';
@@ -84,6 +84,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
           </p>
         </div>
         <div className="badge-row">
+          <NextMove deliveryStatus={order.deliveryStatus} paymentStatus={order.paymentStatus} />
           <DeliveryBadge status={order.deliveryStatus} />
           <PaymentBadge status={order.paymentStatus} />
         </div>
@@ -101,7 +102,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
       )}
 
       <div className="stack">
-        <OrderActions orderId={order.id} status={order.deliveryStatus} paid={paid} remaining={remaining} receipt={{ recap, shopName: settings?.storeName }} />
+        <OrderActions orderId={order.id} status={order.deliveryStatus} paid={paid} remaining={remaining} receipt={{ recap, shopName: settings?.storeName }} contact={customer.anonymizedAt ? undefined : { reference: order.reference, name: customer.fullName, phone: customer.phone, email: customer.email, shopName: settings?.storeName }} />
 
         <div className="detail-grid">
           <section className="card detail-card" aria-labelledby="client-title">

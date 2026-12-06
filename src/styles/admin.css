@@ -759,3 +759,15 @@
 .admin-root .player-pseudo { overflow-wrap: anywhere; }
 .admin-root .player-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 @media (min-width: 40rem) { .admin-root .player-row { grid-template-columns: 1fr auto; align-items: center; } .admin-root .player-row > .field-error { grid-column: 1 / -1; } }
+
+/* ---------- Commandes : emoji de paiement et « prochain mouvement » de la vendeuse ---------- */
+/* ⏳ en attente de paiement, 💰 payé (acompte, partiel ou intégral), ❌ paiement annulé, 💸 remboursé. L'emoji remplace le petit point du badge. */
+.admin-root .status-emoji { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; font-size: 1em; font-weight: 400; line-height: 1; }
+.admin-root .badge:has(> .status-emoji)::before { display: none; }
+.admin-root .next-move { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.45rem; max-width: 100%; padding: 0.2rem 0.75rem; border: 1.5px dashed var(--color-brown); border-radius: 999px; background: color-mix(in srgb, var(--color-orange) 14%, #fff); color: var(--color-brown); font-size: 0.8125rem; line-height: 1.3; }
+.admin-root .next-move-tag { color: var(--a-muted); font-weight: 600; }
+.admin-root .next-move-tag::after { content: ' ›'; }
+.admin-root .next-step-ask { margin-bottom: var(--space-2); }
+/* Listes déroulantes : liste ouverte aux couleurs du back-office, et état désactivé lisible. */
+.admin-root select option { background: #fff; color: var(--color-brown); }
+.admin-root select { color-scheme: light; text-overflow: ellipsis; }

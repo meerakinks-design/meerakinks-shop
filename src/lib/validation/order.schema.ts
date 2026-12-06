@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { IDEMPOTENCY_KEY_PATTERN, ORDER_LIMITS, ZONE_TYPES, type ZoneTypeValue } from '@/lib/constants/order';
 import { MAX_CART_LINES } from '@/lib/shop/cart';
+import { OTHER_NEIGHBORHOOD } from '@/lib/shop/neighborhoods';
 import { DEFAULT_DIAL_CODE, normalizePhone } from '@/lib/shop/phone';
 import { cartItemSchema } from '@/lib/validation/cart.schema';
 
@@ -86,7 +87,10 @@ const baseOrderSchema = z.object({
   placeName: optionalLine(ORDER_LIMITS.place),
   /** Ville, pour une commande hors du pays (le pays est la destination). */
   city: optionalLine(ORDER_LIMITS.place),
-  address: requiredLine(5, ORDER_LIMITS.address, 'Indiquez votre adresse de livraison.', 'Précisez votre adresse (quartier, rue, repère).'),
+  /** Quartier choisi dans la liste de la commune, ou « OTHER » : le client saisit alors son quartier ou sa rue dans `address`. */
+  neighborhoodId: optionalLine(64),
+  /** Adresse saisie (quartier, rue, repère). Facultative quand un quartier de la liste est choisi : le serveur prend alors le nom du quartier. */
+  address: optionalLine(ORDER_LIMITS.address),
   addressDetails: optionalLine(ORDER_LIMITS.addressDetails),
   customerNote: optionalParagraph(ORDER_LIMITS.note),
 
@@ -110,6 +114,12 @@ export const orderInputSchema = baseOrderSchema
         break;
       }
       seen.add(lineKey);
+    }
+    // Une adresse saisie est exigée sauf si le client a choisi un quartier de la liste (le serveur en vérifie l'existence).
+    const pickedFromList = Boolean(value.neighborhoodId) && value.neighborhoodId !== OTHER_NEIGHBORHOOD;
+    if (!pickedFromList) {
+      if (!value.address) context.addIssue({ code: z.ZodIssueCode.custom, path: ['address'], message: 'Indiquez votre adresse de livraison.' });
+      else if (value.address.length < 5) context.addIssue({ code: z.ZodIssueCode.custom, path: ['address'], message: 'Précisez votre adresse (quartier, rue, repère).' });
     }
     if (!value.deliveryZoneId && !value.placeName) {
       context.addIssue({ code: z.ZodIssueCode.custom, path: ['placeName'], message: PLACE_REQUIRED_MESSAGES[value.zoneType] });

@@ -9,6 +9,7 @@ import { formatFcfa } from '@/lib/money';
 import type { OrderRecap } from '@/lib/shop/order-types';
 import { DELIVERY_ADVANCE_LABELS, deliveryActions } from '@/lib/shop/order-admin';
 import { downloadAdminReceipt } from '@/lib/shop/receipt-download';
+import { whatsappLink } from '@/lib/shop/whatsapp';
 
 interface OrderActionsProps {
   orderId: string;
@@ -19,12 +20,14 @@ interface OrderActionsProps {
   remaining: number | null;
   /** Pour télécharger tout de suite le reçu « confirmé » quand la vendeuse confirme la commande. */
   receipt?: { recap: OrderRecap; shopName?: string | undefined } | undefined;
+  /** Pour demander au client, une fois la commande partie, s'il l'a bien reçue (WhatsApp ou e-mail). Absent : client anonymisé. */
+  contact?: { reference: string; name: string; phone: string; email: string | null; shopName?: string | undefined } | undefined;
 }
 
 type Pending = 'advance' | 'cancel' | null;
 
 /** Le prochain geste de la vendeuse, et l'annulation (avec retour du stock). Livrée ou annulée : définitif (RM-16). */
-export function OrderActions({ orderId, status, paid, remaining, receipt }: OrderActionsProps) {
+export function OrderActions({ orderId, status, paid, remaining, receipt, contact }: OrderActionsProps) {
   const router = useRouter();
   const { next, canCancel } = deliveryActions(status);
   const [confirming, setConfirming] = useState<'advance' | 'cancel' | null>(null);
@@ -86,6 +89,11 @@ export function OrderActions({ orderId, status, paid, remaining, receipt }: Orde
 
   const needsConfirm = next === 'DELIVERED';
 
+  // Commande partie : la vendeuse demande au client s'il a bien reçu (message déjà rédigé), puis confirme la livraison sur le site.
+  const askText = contact ? `Bonjour ${contact.name}, c’est ${contact.shopName ?? 'la boutique'}. Votre commande ${contact.reference} est partie : l’avez-vous bien reçue ? Merci de nous le confirmer.` : null;
+  const askWhatsapp = contact && askText ? whatsappLink(contact.phone, askText) : null;
+  const askEmail = contact?.email && askText ? `mailto:${contact.email}?subject=${encodeURIComponent(`Votre commande ${contact.reference} : bien reçue ?`)}&body=${encodeURIComponent(askText)}` : null;
+
   return (
     <section className="card action-panel" aria-label="Traiter la commande">
       <h2 style={{ fontSize: '1.125rem' }}>Que faire maintenant ?</h2>
@@ -93,6 +101,27 @@ export function OrderActions({ orderId, status, paid, remaining, receipt }: Orde
         <p className="help-text" style={{ marginTop: 0 }}>
           Les articles de cette commande sont déjà retirés du stock. Quand tu l’as vue et que tu t’en occupes avec la cliente, confirme-la : le statut est mis à jour sur le site et la cliente est prévenue par e-mail si elle en a donné un. Si elle ne donne pas suite, annule-la : le stock est remis en rayon.
         </p>
+      )}
+      {status === 'SHIPPED' && (
+        <div className="next-step-ask">
+          <p className="help-text" style={{ marginTop: 0 }}>
+            Prochain mouvement : <strong>confirmer la livraison ou l’expédition</strong>. Demande d’abord au client s’il a bien reçu sa commande ; s’il répond oui, confirme-le sur le site.
+          </p>
+          {(askWhatsapp || askEmail) && (
+            <div className="form-actions" style={{ marginBottom: 'var(--space-3)' }}>
+              {askWhatsapp && (
+                <a className="btn btn-quiet" href={askWhatsapp} target="_blank" rel="noopener noreferrer">
+                  Demander par WhatsApp
+                </a>
+              )}
+              {askEmail && (
+                <a className="btn btn-quiet" href={askEmail}>
+                  Demander par e-mail
+                </a>
+              )}
+            </div>
+          )}
+        </div>
       )}
       {error && (
         <p className="alert-error" role="alert">
@@ -128,7 +157,7 @@ export function OrderActions({ orderId, status, paid, remaining, receipt }: Orde
       {confirming === 'advance' && next && (
         <div className="confirm-box">
           <p style={{ margin: 0 }}>
-            Marquer cette commande comme <strong>livrée</strong> ? Ce statut est définitif.
+            Le client t’a-t-il confirmé qu’il a bien reçu sa commande (e-mail ou WhatsApp) ? Alors marque-la comme <strong>livrée</strong>. Ce statut est définitif.
             {remaining !== null && remaining > 0 && <> Il reste encore <strong>{formatFcfa(remaining)}</strong> à encaisser : enregistre le paiement ci-dessous.</>}
           </p>
           <div className="form-actions">

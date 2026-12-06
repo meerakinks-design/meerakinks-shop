@@ -165,10 +165,24 @@ export async function getPublicZones(): Promise<PublicZones> {
   const rows = await prisma.deliveryZone.findMany({
     where: { isActive: true },
     orderBy: [{ position: 'asc' }, { name: 'asc' }],
-    select: { id: true, name: true, type: true, deliveryMinHours: true, deliveryMaxHours: true },
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      deliveryMinHours: true,
+      deliveryMaxHours: true,
+      // Quartiers ACTIFS seulement : une saisie de client non validée par la vendeuse n'est jamais publique.
+      neighborhoods: { where: { isActive: true }, orderBy: [{ position: 'asc' }, { name: 'asc' }], select: { id: true, name: true } },
+    },
   });
   for (const row of rows) {
-    zones[row.type].push({ id: row.id, name: row.name, deliveryMinHours: row.deliveryMinHours, deliveryMaxHours: row.deliveryMaxHours });
+    zones[row.type].push({
+      id: row.id,
+      name: row.name,
+      deliveryMinHours: row.deliveryMinHours,
+      deliveryMaxHours: row.deliveryMaxHours,
+      neighborhoods: row.neighborhoods,
+    });
   }
   return zones;
 }

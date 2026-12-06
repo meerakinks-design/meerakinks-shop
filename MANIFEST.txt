@@ -1,13 +1,14 @@
-livraison: boutique-11-complet.zip — projet complet du 5 décembre 2026
-base: boutique_1.zip (boutique-10 + lot e-mails, boutons, classement)
-modifs: guide et chiffres clés de la landing, contact, à propos, logo du pied de page sur toutes les pages, page Aide (parcours avec paiement en ligne), titres des modals commande et confirmation
+livraison: boutique-14.zip — projet complet du 6 décembre 2026
+base: boutique-13.zip + fusion de boutique-MAJ-2026-12-06-paiement (zip différentiel) SANS le rappel de paiement à 2 h / annulation automatique (plan Vercel Hobby)
+modifs: emoji de paiement et « prochain mouvement » dans le back-office, demande de réception WhatsApp / e-mail, <select> habillés en CSS
 
 [contenu]
 Projet complet, prêt à remplacer le dossier du projet. Exclus par sécurité : node_modules, .next, .git, .env et tout fichier .env.* (sauf .env.example).
 
 [after_unzip]
 npm ci
-npx prisma migrate deploy
+npx prisma generate   # aucune nouvelle migration (la dernière reste 20261206000000_quartiers, déjà dans boutique-13)
 npm run typecheck && npm test && npm run build
 Lire RAPPORT_MODIFICATIONS.md (premier chapitre) et docs/PAIEMENT-EN-LIGNE.md.
+vercel.json : une seule tâche quotidienne (compatible plan Hobby).
 Résultat attendu avec les assets complets (public/ du projet réel) : aucun échec nouveau. Avec le zip tel quel, les tests qui lisent public/ échouent déjà dans boutique-9.

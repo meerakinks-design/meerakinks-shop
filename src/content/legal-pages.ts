@@ -3,7 +3,7 @@ import { formatFcfa } from '@/lib/money';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { AKATECH_NAME } from '@/lib/constants/credits';
 import { AIDE } from '@/content/aide';
-import { DELIVERY_FEES_NOTE, PAYMENT_OUTSIDE, deliveryFeeLine, paymentAbidjan } from '@/content/livraison';
+import { DELIVERY_FEES_NOTE, PAYMENT_METHODS_TEXT, PAYMENT_OUTSIDE, deliveryFeeLine, paymentAbidjan } from '@/content/livraison';
 import { HOST, LEGAL_DETAILS } from '@/content/legal-details';
 import { COOKIES_TITLE, type LegalSection } from '@/content/cookies';
 import { PRIVACY_TITLE } from '@/content/privacy';
@@ -92,7 +92,7 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
         paymentAbidjan(depositAmount),
         'L’acompte est une première partie du prix, payée pour confirmer la commande.',
         PAYMENT_OUTSIDE,
-        'Le paiement se fait par Wave (ou par TapTapSend depuis l’étranger), au numéro que notre équipe vous communique après la confirmation de la commande. Le site ne demande jamais de numéro de carte bancaire.',
+        `${PAYMENT_METHODS_TEXT} Notre équipe vous communique les modalités de paiement après la confirmation de la commande. Le site ne demande jamais de numéro de carte bancaire.`,
       ],
     },
     {

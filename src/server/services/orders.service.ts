@@ -19,6 +19,7 @@ import { HttpError } from '@/server/http';
 import { logInfo } from '@/server/logger';
 import { generateOrderReference, randomCode, receiptNumberFor } from '@/server/services/order-reference';
 import { computeSubtotal, computeTotal, lineTotal } from '@/server/services/pricing';
+import { resolveOrderNeighborhood } from '@/server/services/neighborhoods.service';
 import { loadActivePromotions } from '@/server/services/promotions.service';
 import { buildReceiptData } from '@/server/services/receipt.service';
 import { loadComponents, refreshStockPagesById, withBundleStock } from '@/server/services/stock.service';
@@ -203,6 +204,10 @@ interface Destination {
   fee: number;
   /** Délai indicatif annoncé (celui de la zone, sinon celui de son type) : figé dans le reçu. */
   delay: DelayRange;
+  /** Quartier choisi (ou saisie « Autre » gardée en base) ; null si la commune n'a pas de liste ou si rien n'a été choisi. */
+  neighborhoodId: string | null;
+  /** Adresse figée : nom du quartier choisi, ou texte saisi par le client. */
+  address: string;
 }
 
 async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Promise<OrderCreated> {
@@ -226,7 +231,8 @@ async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Pro
   });
 
   const reference = generateOrderReference();
-  const shippingAddress = input.addressDetails ? `${input.address}\n${input.addressDetails}` : input.address;
+  // Adresse = le quartier choisi dans la liste, sinon ce que le client a saisi ; les précisions (rue, repère) s'y ajoutent.
+  const shippingAddress = input.addressDetails ? `${destination.address}\n${input.addressDetails}` : destination.address;
   const receipt = buildReceiptData({
     issuedAt: new Date(),
     shop: { name: settings.storeName, legalName: settings.legalName, address: settings.address, contactPhone: settings.contactPhone, contactEmail: settings.contactEmail },
@@ -258,6 +264,7 @@ async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Pro
       paymentStatus,
       zoneType: input.zoneType,
       deliveryZoneId: destination.zoneId,
+      neighborhoodId: destination.neighborhoodId,
       shippingCountry: destination.country,
       shippingCity: destination.city,
       shippingAddress,
@@ -395,9 +402,10 @@ async function resolveDestination(tx: Prisma.TransactionClient, input: OrderInpu
     });
     if (!zone) throw invalidDestination('deliveryZoneId', 'Cette destination n’est plus desservie. Choisissez-en une autre.');
     const delay = effectiveDelay(input.zoneType, zone.deliveryMinHours, zone.deliveryMaxHours);
+    const place = await resolveOrderNeighborhood(tx, zone.id, input);
     return input.zoneType === 'INTERNATIONAL'
-      ? { zoneId: zone.id, country: zone.name, city: input.city ?? '', fee, delay }
-      : { zoneId: zone.id, country: HOME_COUNTRY, city: zone.name, fee, delay };
+      ? { zoneId: zone.id, country: zone.name, city: input.city ?? '', fee, delay, ...place }
+      : { zoneId: zone.id, country: HOME_COUNTRY, city: zone.name, fee, delay, ...place };
   }
 
   const served = await tx.deliveryZone.count({ where: { type: input.zoneType, isActive: true } });
@@ -405,9 +413,10 @@ async function resolveDestination(tx: Prisma.TransactionClient, input: OrderInpu
 
   const place = input.placeName ?? '';
   const delay = effectiveDelay(input.zoneType, null, null);
+  const typed = { neighborhoodId: null, address: input.address ?? '' };
   return input.zoneType === 'INTERNATIONAL'
-    ? { zoneId: null, country: place, city: input.city ?? '', fee, delay }
-    : { zoneId: null, country: HOME_COUNTRY, city: place, fee, delay };
+    ? { zoneId: null, country: place, city: input.city ?? '', fee, delay, ...typed }
+    : { zoneId: null, country: HOME_COUNTRY, city: place, fee, delay, ...typed };
 }
 
 function uniqueViolationTargets(error: unknown): string[] | null {

@@ -567,3 +567,19 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 .order-delivery-place { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
 .order-delivery-place span { color: var(--color-text-muted); }
 .order-delivery-place strong { font-weight: 700; text-align: right; }
+
+/* ---------- Listes déroulantes (<select>) de la boutique : une seule présentation, sans flèche native ----------
+   Les champs ci-dessus remettent `background: transparent` (raccourci qui efface la flèche) : on la pose ici, avec une spécificité plus forte. */
+:root { --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9' fill='none' stroke='%237F3F20' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 7 7l5.5-5.5'/%3E%3C/svg%3E"); }
+:is(.field, .contact-form, .checkout-form, .contact-input, .menu-lang, .menu-currency, .currency-select-page, .purchase-row, .inline-fields) select:not([multiple]):not([size]):not([hidden]) {
+  appearance: none; -webkit-appearance: none; -moz-appearance: none;
+  background-image: var(--select-chevron); background-repeat: no-repeat; background-position: right 1.1rem center; background-size: 0.875rem auto;
+  padding-inline-end: 2.9rem; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; color-scheme: light;
+}
+:is(.field, .contact-form, .checkout-form, .contact-input, .menu-lang, .menu-currency, .currency-select-page, .purchase-row, .inline-fields) select:not([multiple]):not([size]):not([hidden]):disabled { opacity: 0.6; cursor: not-allowed; }
+.menu-lang-select:hover, .contact-form select:hover, .field select:hover { border-color: var(--color-brown); }
+/* Liste ouverte : mêmes couleurs que la boutique (le navigateur la dessine, mais honore ces deux propriétés). */
+select option { background: var(--color-beige); color: var(--color-brown); font-weight: 600; }
+/* Choix de l'option d'un produit (fiche produit), jusqu'ici sans aucun style. */
+.purchase-row select { flex: 1 1 10rem; min-width: 0; max-width: 16rem; min-height: 2.75rem; padding-inline-start: 1rem; border: 1.5px solid var(--color-brown); border-radius: 12px; background-color: var(--color-beige); color: var(--color-brown); font: inherit; font-weight: 700; }
+.purchase-row select:focus-visible { outline: 3px solid var(--color-orange); outline-offset: 2px; }

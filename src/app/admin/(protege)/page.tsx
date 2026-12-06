@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KpiTrends, type KpiItem } from '@/components/admin/charts/KpiTrends';
-import { DeliveryBadge, PaymentBadge } from '@/components/admin/OrderBadges';
+import { DeliveryBadge, NextMove, PaymentBadge } from '@/components/admin/OrderBadges';
 import { ADMIN_ORDERS_PATH, adminOrderPath } from '@/lib/constants/admin-orders';
 import { formatDay } from '@/lib/admin-format';
 import { formatFcfa } from '@/lib/money';
@@ -118,6 +118,7 @@ export default async function AdminDashboardPage() {
                       </span>
                       <span className="order-row-meta">
                         <span className="badge-row">
+                          <NextMove deliveryStatus={order.deliveryStatus} paymentStatus={order.paymentStatus} />
                           <DeliveryBadge status={order.deliveryStatus} />
                           <PaymentBadge status={order.paymentStatus} />
                         </span>

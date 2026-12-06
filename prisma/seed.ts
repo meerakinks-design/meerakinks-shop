@@ -11,20 +11,22 @@
  * L'environnement fait foi : si le compte existe déjà avec un autre mot de passe, il est réaligné sur ADMIN_PASSWORD
  * et les sessions ouvertes sont fermées. Seul le hash bcrypt est enregistré en base.
  */
-import { PrismaClient, ZoneType } from '@prisma/client';
+import { NeighborhoodSource, PrismaClient, ZoneType } from '@prisma/client';
 import { BRAND_CONTACTS } from '../src/content/brand-contacts';
+import { QUARTIERS_BY_COMMUNE } from '../src/content/quartiers';
+import { neighborhoodKey } from '../src/lib/shop/neighborhoods';
 import { readEnvAdminConfig, syncEnvAdmin } from '../src/server/auth/env-admin';
 import { seedCatalogue } from './catalogue-seeder';
 
 const prisma = new PrismaClient();
 
-// Les 13 communes du district d'Abidjan, plus Grand-Bassam, Williamsville et Abatta (ajoutées le 5 décembre 2026, à la suite : les positions
-// existantes ne bougent pas). Même ajout pour une base en service : migration 20261205000000_abidjan_extra_zones. Frais à null = « à confirmer ».
-// À ajuster selon la réponse C1 du questionnaire (communes réellement desservies).
+// Les communes desservies à Abidjan et alentours, d'après la grille tarifaire du 5 décembre 2026. Williamsville et Abatta sont des QUARTIERS
+// (d'Adjamé et de Cocody) : ils ne sont plus des communes. Les quartiers de chaque commune viennent de src/content/quartiers.ts. Même changement
+// pour une base en service : migration 20261206000000_quartiers. Frais à null = « à confirmer ».
 const ABIDJAN_COMMUNES = [
   'Abobo', 'Adjamé', 'Anyama', 'Attécoubé', 'Bingerville', 'Cocody', 'Koumassi',
   'Marcory', 'Plateau', 'Port-Bouët', 'Songon', 'Treichville', 'Yopougon',
-  'Grand-Bassam', 'Williamsville', 'Abatta',
+  'Grand-Bassam', 'Brodofoumé',
 ];
 
 /** Adresse https facultative : une valeur invalide fait échouer le seed plutôt que d'afficher un lien cassé. */
@@ -87,6 +89,22 @@ async function seedZones() {
       update: {},
       create: { type: ZoneType.ABIDJAN, name, position, fee: null },
     });
+  }
+  await seedNeighborhoods();
+}
+
+/** Quartiers de départ de chaque commune : créés s'ils manquent, jamais modifiés (la vendeuse peut les archiver). */
+async function seedNeighborhoods() {
+  for (const [commune, names] of Object.entries(QUARTIERS_BY_COMMUNE)) {
+    const zone = await prisma.deliveryZone.findUnique({ where: { type_name: { type: ZoneType.ABIDJAN, name: commune } }, select: { id: true } });
+    if (!zone) continue;
+    for (const [position, name] of names.entries()) {
+      await prisma.neighborhood.upsert({
+        where: { zoneId_nameKey: { zoneId: zone.id, nameKey: neighborhoodKey(name) } },
+        update: {},
+        create: { zoneId: zone.id, name, nameKey: neighborhoodKey(name), position, source: NeighborhoodSource.CATALOGUE },
+      });
+    }
   }
 }
 

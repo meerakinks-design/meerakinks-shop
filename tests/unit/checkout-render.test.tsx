@@ -198,13 +198,13 @@ describe('formulaire de commande — destination', () => {
 });
 
 describe('formulaire de commande — prix de la livraison et accordéon', () => {
-  it('affiche le prix de chaque zone à côté de son choix : de 1 000 à 2 500 (Abidjan), 2 500 + commande, 6 000 + commande', () => {
+  it('affiche le prix de chaque zone à côté de son choix : de 1 000 à 2 500 (Abidjan), 2 500 + commande, à partir de 6 000 + commande', () => {
     const html = form();
     expect(html).toContain(`de ${new Intl.NumberFormat('fr-FR').format(1000)} à ${formatFcfa(2500)}</span>`); // Abidjan : une fourchette, selon la commune
-    expect(html).not.toContain('à partir de'); // plus de « à partir de » nulle part dans le choix de zone
+    expect(html).not.toContain(`à partir de ${formatFcfa(1000)}`); // Abidjan : une fourchette, jamais « à partir de »
     expect(html.replace(/[\u202f\u00a0]/g, ' ')).not.toMatch(/(?<!\d)1 500 FCFA/); // une erreur d'un instant
     expect(html).toContain(`${formatFcfa(2500)} + commande`);
-    expect(html).toContain(`${formatFcfa(6000)} + commande`);
+    expect(html).toContain(`à partir de ${formatFcfa(6000)} + commande`); // international : un minimum, selon le poids
   });
 
   it('remplace l’ancienne note par l’accordéon « Infos livraison et expéditions », ouvert, qui suit la zone choisie', () => {
@@ -243,7 +243,66 @@ describe('formulaire de commande — prix de la livraison et accordéon', () => 
     expect(html).toContain('À l’international');
     expect(html).toContain('TapTap Send');
     expect(html).toContain('SasPay');
-    expect(html).toContain('notre équipe vous confirme les frais et les modalités d’expédition après validation de votre commande');
+    expect(html).toContain('selon le poids de la commande');
+    expect(html).toContain('Notre équipe vous confirme le montant exact et les modalités d’expédition après validation de votre commande');
+    expect(html).toContain(`à partir de ${formatFcfa(6000)}`);
+  });
+});
+
+describe('formulaire de commande — quartier de la commune', () => {
+  const withQuartiers = (): PublicZones => ({
+    ...emptyZones(),
+    ABIDJAN: [
+      { id: 'zone_cocody', name: 'Cocody', neighborhoods: [{ id: 'nbh_angre', name: 'Angré 7e, 8e et 9e tranche' }, { id: 'nbh_abatta', name: 'Abatta' }] },
+      { id: 'zone_plateau', name: 'Plateau' },
+    ],
+  });
+
+  it('avant le choix de la commune : le sélecteur « Quartier » est présent mais fermé', () => {
+    const html = form({ zones: withQuartiers() });
+    expect(html).toContain('>Quartier</label>');
+    expect(html).toContain('Choisissez d’abord votre commune');
+    expect(html).toMatch(/<select name="neighborhoodId"[^>]*disabled/);
+    expect(html).not.toContain('Adresse précise');
+  });
+
+  it('commune choisie : ses quartiers, puis « Autre (je saisis mon quartier ou ma rue) » en dernier', () => {
+    const html = form({ zones: withQuartiers() }, { deliveryZoneId: 'zone_cocody' });
+    expect(html).toContain('<option value="nbh_angre">Angré 7e, 8e et 9e tranche</option>');
+    expect(html).toContain('<option value="nbh_abatta">Abatta</option>');
+    expect(html.indexOf('nbh_abatta')).toBeLessThan(html.indexOf('value="OTHER"'));
+    expect(html).toContain('Autre (je saisis mon quartier ou ma rue)');
+    expect(html).not.toMatch(/<select name="neighborhoodId"[^>]*disabled/);
+    expect(html).not.toContain('Votre quartier ou votre rue'); // la saisie n'apparaît qu'avec « Autre »
+    expect(html).toContain('Rue, numéro, repère connu'); // l'aide du champ « Précisions »
+  });
+
+  it('« Autre » : un champ « Votre quartier ou votre rue » apparaît, et il porte l’identifiant « adresse »', () => {
+    const html = form({ zones: withQuartiers() }, { deliveryZoneId: 'zone_cocody', neighborhoodId: 'OTHER', address: 'Cité Rouge' });
+    expect(html).toContain('Votre quartier ou votre rue');
+    expect(html).toMatch(/<input type="text"[^>]*name="address"[^>]*id="t-address"[^>]*value="Cité Rouge"/);
+    expect(html).toContain('id="t-neighborhood"'); // le sélecteur garde un autre identifiant
+  });
+
+  it('commune sans liste de quartiers : l’adresse se saisit comme avant', () => {
+    const html = form({ zones: withQuartiers() }, { deliveryZoneId: 'zone_plateau' });
+    expect(html).toContain('Adresse précise');
+    expect(html).not.toContain('name="neighborhoodId"');
+  });
+
+  it('intérieur du pays et international : jamais de sélecteur de quartier', () => {
+    for (const zoneType of ['INTERIOR', 'INTERNATIONAL'] as const) {
+      const html = form({ zones: withQuartiers() }, { zoneType });
+      expect(html).not.toContain('name="neighborhoodId"');
+      expect(html).toContain('Adresse précise');
+    }
+  });
+
+  it('sans quartier choisi, l’erreur d’adresse devient « Choisissez votre quartier, ou « Autre » » sous le sélecteur', () => {
+    const html = form({ zones: withQuartiers(), errors: { address: 'Indiquez votre adresse de livraison.' } }, { deliveryZoneId: 'zone_cocody' });
+    expect(html).toContain('Choisissez votre quartier, ou « Autre » pour le saisir.');
+    expect(html).not.toContain('Indiquez votre adresse de livraison.');
+    expect(html).toContain('aria-describedby="t-address-error"');
   });
 });
 

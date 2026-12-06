@@ -1,5 +1,6 @@
 import { type ZoneTypeValue } from '@/lib/constants/order';
 import { computeTotal, computeUpfrontAmount } from '@/lib/shop/order-amounts';
+import { OTHER_NEIGHBORHOOD } from '@/lib/shop/neighborhoods';
 import { DEFAULT_DIAL_CODE } from '@/lib/shop/phone';
 import { deliveryFeeFor } from '@/content/livraison';
 import type { OrderPayload } from '@/lib/validation/order.schema';
@@ -20,6 +21,8 @@ export interface CheckoutValues {
   deliveryZoneId: string;
   placeName: string;
   city: string;
+  /** Quartier choisi dans la liste de la commune (identifiant), « OTHER » pour une saisie libre, vide tant que rien n'est choisi. */
+  neighborhoodId: string;
   address: string;
   addressDetails: string;
   customerNote: string;
@@ -40,6 +43,7 @@ export const CHECKOUT_FIELDS = [
   'deliveryZoneId',
   'placeName',
   'city',
+  'neighborhoodId',
   'address',
   'addressDetails',
   'customerNote',
@@ -57,6 +61,7 @@ export const emptyCheckoutValues = (): CheckoutValues => ({
   deliveryZoneId: '',
   placeName: '',
   city: '',
+  neighborhoodId: '',
   address: '',
   addressDetails: '',
   customerNote: '',
@@ -119,7 +124,9 @@ export function buildOrderPayload(values: CheckoutValues, items: readonly Payloa
     deliveryZoneId: values.deliveryZoneId,
     placeName: values.placeName,
     city: values.city,
-    address: values.address,
+    neighborhoodId: values.neighborhoodId,
+    // Un quartier de la liste est choisi : son nom devient l'adresse côté serveur, rien à envoyer ici.
+    address: values.neighborhoodId !== '' && values.neighborhoodId !== OTHER_NEIGHBORHOOD ? '' : values.address,
     addressDetails: values.addressDetails,
     customerNote: values.customerNote,
     infoConfirmed: values.infoConfirmed,
@@ -154,7 +161,8 @@ export function firstInvalidField(errors: CheckoutErrors): CheckoutField | null 
  * dans les deux cas, c'est le même identifiant.
  */
 export function controlIdFor(prefix: string, field: CheckoutField): string {
-  const name = field === 'deliveryZoneId' || field === 'placeName' ? 'destination' : field;
+  // Le quartier choisi dans la liste et la saisie libre partagent l'identifiant « adresse » : l'erreur place le focus sur celui qui est affiché.
+  const name = field === 'deliveryZoneId' || field === 'placeName' ? 'destination' : field === 'neighborhoodId' ? 'address' : field;
   return `${prefix}-${name}`;
 }
 

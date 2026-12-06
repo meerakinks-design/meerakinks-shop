@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LegalSection } from '@/content/cookies';
 import { HOST, LEGAL_DETAILS } from '@/content/legal-details';
 import { LEGAL_LAST_UPDATED, PRIVACY_TEXTS_VALIDATED } from '@/content/legal-status';
-import { PAYMENT_OUTSIDE, paymentAbidjan } from '@/content/livraison';
+import { PAYMENT_METHODS_TEXT, PAYMENT_OUTSIDE, paymentAbidjan } from '@/content/livraison';
 import { cgvIntro, cgvSections, cguIntro, cguSections, legalNoticeIntro, legalNoticeSections } from '@/content/legal-pages';
 import { privacySections } from '@/content/privacy';
 import { DEFAULT_DELAYS, faqDelayAnswer } from '@/lib/shop/delivery-delay';
@@ -22,9 +22,9 @@ describe('CGV, CGU et mentions légales', () => {
     expect(LEGAL_LAST_UPDATED).toBe('5 décembre 2026');
   });
 
-  it('reflètent le site actuel : stock, frais par zone (de 1 000 à 2 500 FCFA à Abidjan), services de livraison, devise, langue, assistance, retours de clientes', () => {
+  it('reflètent le site actuel : stock, frais par zone (de 1 000 à 2 500 FCFA à Abidjan, à partir de 6 000 FCFA à l’international), services de livraison, devise, langue, assistance, retours de clientes', () => {
     const sale = flatten(cgv);
-    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'Livraison à Abidjan : de 1 000 à 2 500 FCFA, selon la commune', 'Expédition à l’intérieur du pays : 2 500 FCFA', 'Expédition internationale (Afrique et Europe) : 6 000 FCFA', 'la livraison est de 1 000 à 2 500 FCFA selon la commune', 'les frais sont fixes selon la zone choisie', 'Afrique et Europe', 'Licy Express', 'Yango', 'Zoliv Express', 'un livreur personnel', 'toujours en FCFA', 'prise en charge']) {
+    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'Livraison à Abidjan : de 1 000 à 2 500 FCFA, selon la commune', 'Expédition à l’intérieur du pays : 2 500 FCFA', 'Expédition internationale (Afrique et Europe) : à partir de 6 000 FCFA, selon le poids', 'la livraison est de 1 000 à 2 500 FCFA selon la commune', 'les frais sont fixes (2 500 FCFA)', 'selon le poids de la commande', 'Afrique et Europe', 'Licy Express', 'Yango', 'Zoliv Express', 'un livreur personnel', 'toujours en FCFA', 'prise en charge']) {
       expect(sale.replace(/[\u202f\u00a0]/g, ' '), expected).toContain(expected);
     }
     expect(cgv.find((section) => section.id === 'livraison')?.link?.href).toBe('/aide#organisation-des-livraisons');
@@ -61,8 +61,10 @@ describe('CGV, CGU et mentions légales', () => {
     const text = flatten(cgv);
     expect(text).toContain(paymentAbidjan(2000));
     expect(text).toContain(PAYMENT_OUTSIDE);
-    expect(text).toContain('Wave');
-    expect(text).toContain('TapTapSend');
+    expect(text).toContain(PAYMENT_METHODS_TEXT);
+    expect(text).toContain('SasPay');
+    expect(text).toContain('TapTap Send');
+    expect(text).not.toContain('TapTapSend depuis l’étranger'); // l'ancien texte « Wave ou TapTapSend » est remplacé : TapTap Send = hors Afrique
     expect(flatten(cgvSections({ storeName: STORE, depositAmount: 3500 }))).toContain(paymentAbidjan(3500));
   });
 
@@ -91,6 +93,13 @@ describe('CGV, CGU et mentions légales', () => {
     expect(text).toContain('qu’en cas de souci avec votre commande');
     expect(text).not.toContain('Notre équipe vous écrit ensuite sur WhatsApp');
     expect(text).not.toContain('Si vous avez donné votre adresse email');
+  });
+
+  it('la politique de confidentialité nomme SasPay (paiement en ligne) et TapTap Send (paiement depuis l’étranger)', () => {
+    const text = flatten(privacySections({ homeAnalytics: true }));
+    expect(text).toContain('SasPay : si vous payez en ligne');
+    expect(text).toContain('TapTap Send : si vous payez depuis l’étranger avec TapTap Send');
+    expect(text).not.toContain('TapTapSend');
   });
 
   it('la politique de confidentialité dit que le numéro WhatsApp ET l’e-mail sont demandés à la commande, et pourquoi', () => {

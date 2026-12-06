@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AIDE, deliveryZonesHelp } from '@/content/aide';
-import { DELIVERY_FEES, deliveryFeeLine } from '@/content/livraison';
+import { DELIVERY_FEES, DELIVERY_FEE_IS_MINIMUM, DELIVERY_FEE_MAX, deliveryFeeLine, deliveryFeeTag } from '@/content/livraison';
 import { SEO } from '@/content/seo';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 
@@ -69,17 +69,24 @@ describe('page Aide : parcours d’une commande et organisation des livraisons',
     expect(info).toContain('<details');
   });
 
-  it('annonce « de 1 000 à 2 500 FCFA » à Abidjan (selon la commune), puis 2 500 FCFA à l’intérieur et 6 000 FCFA à l’international (fixes)', () => {
+  it('annonce de 1 000 à 2 500 FCFA à Abidjan (selon la commune), 2 500 FCFA fixes à l’intérieur et « à partir de 6 000 FCFA » à l’international (selon le poids)', () => {
     expect(DELIVERY_FEES).toEqual({ ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 });
     expect(deliveryFeeLine('ABIDJAN')).toMatch(/Livraison à Abidjan : de 1.000 à 2.500 FCFA, selon la commune\./);
+    expect(DELIVERY_FEE_IS_MINIMUM).toEqual({ ABIDJAN: true, INTERIOR: false, INTERNATIONAL: true });
+    expect(DELIVERY_FEE_MAX).toEqual({ ABIDJAN: 2500 });
+    expect(deliveryFeeTag('ABIDJAN')).toMatch(/^de 1.000 à 2.500 FCFA$/);
+    expect(deliveryFeeTag('INTERIOR')).toMatch(/^2.500 FCFA \+ commande$/);
+    expect(deliveryFeeTag('INTERNATIONAL')).toMatch(/^à partir de 6.000 FCFA \+ commande$/);
     expect(deliveryFeeLine('INTERIOR')).toMatch(/2.500 FCFA/);
     expect(deliveryFeeLine('INTERIOR')).not.toContain('à partir de');
-    expect(deliveryFeeLine('INTERNATIONAL')).toMatch(/Afrique et Europe\) : 6.000 FCFA/);
+    expect(deliveryFeeLine('INTERNATIONAL')).toMatch(/Afrique et Europe\) : à partir de 6.000 FCFA, selon le poids\./);
     const [abidjan, interior, international] = deliveryZonesHelp(2000);
     expect(abidjan?.fee).toMatch(/de 1.000 à 2.500 FCFA, selon votre commune/);
     expect(abidjan?.fee).not.toMatch(/quelle que soit/);
     expect(interior?.fee).toMatch(/2.500 FCFA/);
-    expect(international?.fee).toMatch(/6.000 FCFA.*Afrique et d’Europe/);
+    expect(international?.fee).toMatch(/à partir de 6.000 FCFA, selon le poids/);
+    expect(international?.steps.join(' ')).toContain('SasPay');
+    expect(international?.steps.join(' ')).toContain('TapTap Send');
   });
 
   it('le bouton Assistance est une icône qui se déplie au survol', () => {

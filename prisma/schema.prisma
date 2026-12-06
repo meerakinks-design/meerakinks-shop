@@ -367,9 +367,39 @@ model DeliveryZone {
   isActive Boolean  @default(true)
   position Int      @default(0)
   orders   Order[]
+  neighborhoods Neighborhood[]
 
   @@unique([type, name])
   @@index([type, isActive])
+}
+
+// Quartier d'une commune (sélecteur « Quartier » du formulaire de commande). Liste de départ : src/content/quartiers.ts (source CATALOGUE).
+// Quand un client choisit « Autre » et saisit son quartier ou sa rue, la saisie est GARDÉE ici (source CUSTOMER, isActive = false) pour être
+// réutilisée : la vendeuse la passe en « active » depuis l'espace admin, et elle apparaît alors dans la liste de tous les clients. Une saisie
+// n'est jamais publique sans validation (elle peut contenir un nom ou un numéro de maison).
+// nameKey = nom sans accents ni ponctuation, en minuscules : empêche les doublons (« Biétry » = « biétry »).
+model Neighborhood {
+  id         String             @id @default(cuid())
+  zoneId     String
+  zone       DeliveryZone       @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  name       String
+  nameKey    String
+  source     NeighborhoodSource @default(CATALOGUE)
+  isActive   Boolean            @default(true)
+  position   Int                @default(0)
+  /// Nombre de commandes où un client a saisi ce nom à la main (aide la vendeuse à décider de l'ajouter à la liste).
+  timesTyped Int                @default(0)
+  createdAt  DateTime           @default(now())
+  orders     Order[]
+
+  @@unique([zoneId, nameKey])
+  @@index([zoneId, isActive])
+  @@index([source, isActive])
+}
+
+enum NeighborhoodSource {
+  CATALOGUE
+  CUSTOMER
 }
 
 // ----------------------------------------------------------------------------
@@ -415,6 +445,9 @@ model Order {
   zoneType        ZoneType
   deliveryZoneId  String?
   deliveryZone    DeliveryZone? @relation(fields: [deliveryZoneId], references: [id], onDelete: SetNull)
+  /// Quartier choisi dans la liste, ou saisie « Autre » gardée en base (adresse figée dans shippingAddress dans tous les cas).
+  neighborhoodId  String?
+  neighborhood    Neighborhood? @relation(fields: [neighborhoodId], references: [id], onDelete: SetNull)
   shippingCountry String
   shippingCity    String
   shippingAddress String        @db.Text
@@ -446,6 +479,7 @@ model Order {
   @@index([customerId])
   @@index([paymentStatus])
   @@index([zoneType])
+  @@index([neighborhoodId])
 }
 
 model OrderItem {

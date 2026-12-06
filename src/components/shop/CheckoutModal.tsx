@@ -72,13 +72,21 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }
   const canSubmit = quoteIsCurrent && !hasProblems && subtotal > 0;
 
   function changeField(field: keyof CheckoutValues, value: string | boolean) {
-    setValues((current) => ({ ...current, [field]: value }));
-    if (field in errors || (field === 'deliveryZoneId' && errors.placeName) || (field === 'placeName' && errors.deliveryZoneId)) {
+    // Les quartiers dépendent de la commune : en changer vide le quartier choisi (et le texte saisi pour « Autre »).
+    setValues((current) => ({ ...current, [field]: value, ...(field === 'deliveryZoneId' ? { neighborhoodId: '', address: '' } : {}) }));
+    // Le quartier choisi dans la liste et la saisie libre partagent l'erreur « adresse » : corriger l'un efface l'autre.
+    const linked = field === 'neighborhoodId' ? 'address' : field === 'address' ? 'neighborhoodId' : null;
+    if (field in errors || (field === 'deliveryZoneId' && (errors.placeName || errors.address || errors.neighborhoodId)) || (field === 'placeName' && errors.deliveryZoneId) || (linked && errors[linked])) {
       setErrors((current) => {
         const next = { ...current };
         delete next[field as keyof CheckoutErrors];
-        if (field === 'deliveryZoneId') delete next.placeName;
+        if (field === 'deliveryZoneId') {
+          delete next.placeName;
+          delete next.neighborhoodId;
+          delete next.address;
+        }
         if (field === 'placeName') delete next.deliveryZoneId;
+        if (linked) delete next[linked];
         return next;
       });
     }
@@ -86,8 +94,8 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }
 
   function changeZoneType(zoneType: ZoneTypeValue) {
     // La destination n'a pas le même sens d'une zone à l'autre (commune, ville, pays) : on la ressaisit.
-    setValues((current) => ({ ...current, zoneType, deliveryZoneId: '', placeName: '', city: '' }));
-    setErrors((current) => ({ ...current, deliveryZoneId: undefined, placeName: undefined, city: undefined }));
+    setValues((current) => ({ ...current, zoneType, deliveryZoneId: '', placeName: '', city: '', neighborhoodId: '' }));
+    setErrors((current) => ({ ...current, deliveryZoneId: undefined, placeName: undefined, city: undefined, neighborhoodId: undefined }));
   }
 
   function showErrors(found: CheckoutErrors, general?: string | null) {

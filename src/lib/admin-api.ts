@@ -9,6 +9,7 @@ import type { ManualVercelMetric, ServiceKey } from '@/lib/monitoring/metrics';
 import type { StockSignal } from '@/lib/shop/stock';
 import type { CategoryFormInput } from '@/lib/validation/category.schema';
 import type { DeliveryNotesFormInput, DeliveryZoneFormInput } from '@/lib/validation/delivery-zone.schema';
+import type { NeighborhoodCreateInput, NeighborhoodUpdateInput } from '@/lib/validation/neighborhood.schema';
 import type { ProductFormInput } from '@/lib/validation/product.schema';
 import type { PromotionCreateInput, PromotionUpdateInput } from '@/lib/validation/promotion.schema';
 import type { BatchSummary } from '@/server/services/newsletter-campaign.service';
@@ -78,6 +79,12 @@ export const adminApi = {
     create: (input: DeliveryZoneFormInput) => postJson<{ id: string }>(`${BASE}/delivery-zones`, input),
     update: (id: string, input: DeliveryZoneFormInput) => putJson<{ id: string }>(`${BASE}/delivery-zones/${encodeURIComponent(id)}`, input),
     remove: (id: string) => deleteJson<Record<string, never>>(`${BASE}/delivery-zones/${encodeURIComponent(id)}`),
+  },
+  // Quartiers des communes d'Abidjan : ajouter, valider une saisie de cliente (isActive: true), retirer ou supprimer.
+  neighborhoods: {
+    create: (input: NeighborhoodCreateInput) => postJson<{ id: string }>(`${BASE}/neighborhoods`, input),
+    update: (id: string, input: NeighborhoodUpdateInput) => putJson<{ id: string }>(`${BASE}/neighborhoods/${encodeURIComponent(id)}`, input),
+    remove: (id: string) => deleteJson<Record<string, never>>(`${BASE}/neighborhoods/${encodeURIComponent(id)}`),
   },
   deliveryNotes: {
     update: (input: DeliveryNotesFormInput) => putJson<Record<string, never>>(`${BASE}/delivery-notes`, input),

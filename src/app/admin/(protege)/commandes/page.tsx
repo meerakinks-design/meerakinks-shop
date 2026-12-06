@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { DeliveryBadge, PaymentBadge } from '@/components/admin/OrderBadges';
+import { DeliveryBadge, NextMove, PaymentBadge } from '@/components/admin/OrderBadges';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { Pagination } from '@/components/admin/Pagination';
 import { TrashPanel } from '@/components/admin/TrashPanel';
@@ -119,6 +119,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
                 </span>
                 <span className="order-row-meta">
                   <span className="badge-row">
+                    <NextMove deliveryStatus={order.deliveryStatus} paymentStatus={order.paymentStatus} />
                     <DeliveryBadge status={order.deliveryStatus} />
                     <PaymentBadge status={order.paymentStatus} />
                   </span>

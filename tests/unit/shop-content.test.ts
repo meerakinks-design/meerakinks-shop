@@ -5,7 +5,7 @@ import { REVIEWS } from '@/content/avis';
 import { faqItems } from '@/content/faq';
 import { INSTAGRAM_POSTS } from '@/content/instagram';
 import { LANDING } from '@/content/landing';
-import { PAYMENT_FOLLOW_UP, PAYMENT_OUTSIDE, paymentAbidjan, paymentReminder } from '@/content/livraison';
+import { PAYMENT_FOLLOW_UP, PAYMENT_METHODS_TEXT, PAYMENT_OUTSIDE, paymentAbidjan, paymentReminder } from '@/content/livraison';
 import { fill } from '@/lib/shop/template';
 
 const CONTENT_DIR = path.resolve(__dirname, '../../src/content');
@@ -78,7 +78,8 @@ describe('règles de paiement : source unique (RM-41)', () => {
   it('la FAQ n’affiche jamais un numéro de téléphone ou de paiement', () => {
     const text = faqItems(2000).map((item) => item.answer).join(' ');
     expect(text).not.toMatch(/\+?\d[\d\s]{7,}\d/);
-    expect(text).toContain('au numéro communiqué par notre équipe après confirmation');
+    expect(text).toContain(PAYMENT_METHODS_TEXT);
+    expect(text).not.toContain('Wave ou TapTapSend');
   });
   it('la FAQ couvre les neuf questions des textes v1.0', () => {
     expect(faqItems(2000)).toHaveLength(9);

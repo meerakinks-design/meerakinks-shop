@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { ORDER_LIMITS, PLACE_LABELS, ZONE_TYPES, ZONE_TYPE_LABELS, type ZoneTypeValue } from '@/lib/constants/order';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
-import { CHECKOUT_CONTACT_HELP, deliveryFeeTag } from '@/content/livraison';
+import { CHECKOUT_ADDRESS, CHECKOUT_CONTACT_HELP, deliveryFeeTag } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import { controlIdFor, type CheckoutAmounts, type CheckoutErrors, type CheckoutValues } from '@/lib/shop/checkout-form';
 import { deliveryNoticeLines, type DeliveryNotes } from '@/lib/shop/delivery-delay';
@@ -13,6 +13,7 @@ import { DeliveryInfo } from './DeliveryInfo';
 import { OrderTotals } from './OrderSummary';
 import { PhoneInput } from './PhoneInput';
 import { NEWSLETTER_TEXT } from '@/content/newsletter';
+import { OTHER_NEIGHBORHOOD } from '@/lib/shop/neighborhoods';
 import { shouldHandOffToWhatsapp } from '@/lib/shop/whatsapp';
 
 export type CheckoutStatus = 'idle' | 'sending' | 'done';
@@ -110,6 +111,13 @@ export function CheckoutForm(props: CheckoutFormProps) {
   // Pays de destination : le nom de la zone choisie dans la liste, sinon le pays tapé. Hors d'Afrique, WhatsApp s'ouvre vers la vendeuse après la commande.
   const destinationCountry = international ? (zoneOptions.length > 0 ? (chosenZone?.name ?? '') : values.placeName) : '';
   const handOffToSeller = shouldHandOffToWhatsapp({ zoneType: values.zoneType, country: destinationCountry, emailOnly: false });
+  // Adresse : si la commune choisie a une liste de quartiers, le client CHOISIT son quartier (ou « Autre » pour saisir son quartier ou sa rue) ;
+  // tant qu'aucune commune n'est choisie, la liste reste visible mais fermée ; sans liste (intérieur, international, commune sans quartier), c'est la saisie libre.
+  const neighborhoods = chosenZone?.neighborhoods ?? [];
+  const usesNeighborhoodList = zoneOptions.some((zone) => (zone.neighborhoods?.length ?? 0) > 0) && (chosenZone === null || neighborhoods.length > 0);
+  const otherNeighborhood = values.neighborhoodId === OTHER_NEIGHBORHOOD;
+  const neighborhoodControlId = otherNeighborhood ? id('neighborhood') : id('address');
+  const neighborhoodError = errors.neighborhoodId ?? (!otherNeighborhood && errors.address ? CHECKOUT_ADDRESS.chooseNeighborhood : undefined);
   const phoneError = errors.phone;
   const emailError = errors.email;
   // Deux coordonnées OBLIGATOIRES, plus aucun choix : le numéro WhatsApp (l'équipe s'en sert pour joindre le client en cas de souci) et
@@ -238,11 +246,32 @@ export function CheckoutForm(props: CheckoutFormProps) {
           </Field>
         )}
 
-        <Field id={id('address')} label="Adresse précise" error={errors.address} help="Quartier, rue, repère connu…">
-          <input type="text" autoComplete="street-address" maxLength={ORDER_LIMITS.address} {...text('address')} {...a11y(id('address'), errors.address, true)} />
-        </Field>
-        <Field id={id('addressDetails')} label="Précisions" optional error={errors.addressDetails}>
-          <input type="text" maxLength={ORDER_LIMITS.addressDetails} {...text('addressDetails')} {...a11y(id('addressDetails'), errors.addressDetails)} />
+        {usesNeighborhoodList ? (
+          <>
+            <Field id={neighborhoodControlId} label={CHECKOUT_ADDRESS.neighborhoodLabel} error={neighborhoodError}>
+              <select name="neighborhoodId" value={values.neighborhoodId} disabled={chosenZone === null} onChange={(event) => onChange('neighborhoodId', event.target.value)} {...a11y(neighborhoodControlId, neighborhoodError)}>
+                <option value="">{chosenZone === null ? CHECKOUT_ADDRESS.chooseCommuneFirst : 'Choisir…'}</option>
+                {neighborhoods.map((neighborhood) => (
+                  <option key={neighborhood.id} value={neighborhood.id}>
+                    {neighborhood.name}
+                  </option>
+                ))}
+                {chosenZone !== null && <option value={OTHER_NEIGHBORHOOD}>{CHECKOUT_ADDRESS.otherOption}</option>}
+              </select>
+            </Field>
+            {otherNeighborhood && (
+              <Field id={id('address')} label={CHECKOUT_ADDRESS.otherLabel} error={errors.address} help={CHECKOUT_ADDRESS.otherHelp}>
+                <input type="text" autoComplete="street-address" maxLength={ORDER_LIMITS.address} {...text('address')} {...a11y(id('address'), errors.address, true)} />
+              </Field>
+            )}
+          </>
+        ) : (
+          <Field id={id('address')} label="Adresse précise" error={errors.address} help="Quartier, rue, repère connu…">
+            <input type="text" autoComplete="street-address" maxLength={ORDER_LIMITS.address} {...text('address')} {...a11y(id('address'), errors.address, true)} />
+          </Field>
+        )}
+        <Field id={id('addressDetails')} label="Précisions" optional error={errors.addressDetails} help={usesNeighborhoodList ? CHECKOUT_ADDRESS.detailsHelp : undefined}>
+          <input type="text" maxLength={ORDER_LIMITS.addressDetails} {...text('addressDetails')} {...a11y(id('addressDetails'), errors.addressDetails, usesNeighborhoodList)} />
         </Field>
       </fieldset>
 
