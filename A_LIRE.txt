@@ -1,3 +1,5 @@
+MAJ du 6 décembre 2026 (zip différentiel, base : boutique.zip) : chiffres clés avant le guide sur la landing, textes d'accroche (guide, boutique, retours) aussi larges que les pages légales, formulaire de commande et confirmation retravaillés (rythme, rubriques, cartes de livraison, pied collant avec total, acompte mis en avant), barres de défilement des modals identiques à celle de la landing. Aucune migration. Non testé dans un navigateur : voir RAPPORT_MODIFICATIONS.md (premier chapitre).
+
 FUSION du 6 décembre 2026 dans boutique-9 : MAJ livraison/WhatsApp hors Afrique + boutique-12 (contact en deux champs obligatoires, Abidjan de 1 000 à 2 500 FCFA, cookies par catégories). Aucune migration. Détail et décisions à confirmer : RAPPORT_MODIFICATIONS.md (premier chapitre).
 
 MAJ du 5 décembre 2026 (zip différentiel) : confirmation sans la boîte « Paiement et livraison », accordéon « Infos livraison et expéditions » refait (grille puis texte), WhatsApp ouvert seulement pour une livraison hors d'Afrique. Aucune migration. Détail : RAPPORT_MODIFICATIONS.md (premier chapitre).

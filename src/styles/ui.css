@@ -13,6 +13,10 @@
 .section > .container > :is(h2, .lead), .section-head :is(h2, .lead) { text-align: center; margin-inline: auto; }
 .section > .container > h2, .section-head h2 { max-width: 20ch; margin-bottom: var(--space-4); text-wrap: balance; }
 .section > .container > .lead, .section-head > .lead { max-width: 52rem; margin-bottom: clamp(2rem, 5vw, 3.5rem); text-wrap: balance; }
+/* Textes d'accroche larges (6 déc. 2026 : guide, boutique, retours de clientes) : mêmes marges que le texte des pages légales (reading.css), de la gouttière
+   gauche à la gouttière droite, sans colonne étroite au centre. Seul le texte change : le titre au-dessus garde sa taille, sa police et son centrage.
+   `pretty` remplit les lignes jusqu'aux marges (`balance` les raccourcirait toutes à la même longueur) ; le texte reste centré comme le titre. */
+.section > .container > .lead.lead-wide, .section-head > .lead.lead-wide { max-width: none; margin-inline: 0; text-wrap: pretty; }
 
 /* ---------- Mots-clés « ghost » des titres : contour sans remplissage (réf. capture « The BBQ sauce… ») ---------- */
 .is-ghost { -webkit-text-fill-color: transparent; -webkit-text-stroke: clamp(1.25px, 0.028em, 3px) currentColor; paint-order: stroke fill; letter-spacing: 0.015em; }
@@ -497,3 +501,69 @@ li:nth-child(5n + 5) > .product-card { --card-bg: var(--color-terracotta); --car
 @media (max-width: 479px) { .consent-row { flex-direction: column; gap: var(--space-2); } .consent-switch { min-width: 0; } }
 .consent-prompt p { margin: 0 0 var(--space-2); }
 .consent-prompt .cookie-banner-actions .btn { min-height: 2.75rem; font-size: 0.9375rem; }
+
+/* ---------- Commande et confirmation : lecture plus claire (6 déc. 2026) ----------
+   Même famille que le reste du site (champs à contour pointillé, marron sur beige), mais :
+   - un rythme régulier : l'ancien cumulait la marge de chaque champ ET l'écart de la grille (≈ 32 px entre deux champs) ;
+   - des rubriques qui se repèrent d'un coup d'œil (titre en gras + filet pointillé) ;
+   - un placeholder dans la charte (plus de gris système) et le pays détecté du numéro mis en valeur ;
+   - des choix de livraison en cartes : la carte choisie est cerclée de marron et teintée d'orange ;
+   - un pied collant (total estimé + bouton « Confirmer ») qui reste sous le pouce pendant la saisie ;
+   - la confirmation : articles, livraison et totaux en trois blocs distincts, l'acompte à régler mis en avant. */
+.checkout-form { --field-h: 3.375rem; gap: 1.75rem; }
+.checkout-form .field { gap: 0.4rem; margin-bottom: 0; }
+.checkout-form .checkout-group { gap: 1rem; margin: 0; }
+.checkout-form .field > label:not(.check-row, .radio-row) { font-size: 0.9375rem; font-weight: 700; }
+.checkout-form .checkout-group > legend { width: 100%; margin: 0 0 0.25rem; padding: 0 0 0.5rem; border-bottom: 1px dashed var(--form-line); font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
+.checkout-form .field :is(input:not([type='radio'], [type='checkbox'], [type='hidden']), select, textarea) { padding-inline: 1.25rem; }
+.checkout-form .field textarea { min-height: 6rem; padding: 1rem 1.25rem; }
+.checkout-form .field .dial-group .dial-input { min-height: calc(var(--field-h) - 2px); }
+.checkout-form ::placeholder { color: color-mix(in srgb, var(--color-brown) 82%, var(--color-bg)); opacity: 1; }
+.checkout-form :is(input[type='radio'], input[type='checkbox']) { accent-color: var(--color-brown); }
+.checkout-form .dial-hint { color: var(--color-brown); font-weight: 600; }
+.checkout-form .checkout-newsletter { align-items: flex-start; padding-block: 0.25rem; }
+.checkout-form .checkout-newsletter input { margin-top: 0.15rem; flex: none; }
+
+/* Choix de livraison : trois cartes, la carte choisie se voit sans lire le point du bouton radio. */
+.checkout-form .checkout-zones { gap: 0.5rem; }
+.checkout-form .zone-choice { padding: 0.7rem 1rem; border: 1px dashed var(--form-line); border-radius: 1.1rem; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
+.checkout-form .zone-choice input { margin-top: 0; }
+.checkout-form .zone-choice:has(input:checked) { border-style: solid; border-color: var(--color-brown); background: color-mix(in srgb, var(--color-orange) 14%, transparent); }
+
+/* Rappel de la commande en tête du formulaire. */
+.checkout-recap { gap: 0.6rem; padding: 1rem 1.25rem; border: 1px dashed var(--form-line); border-radius: 1.1rem; }
+.checkout-recap h3 { font-size: 1.125rem; font-weight: 800; }
+.checkout-recap li span:last-child { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.checkout-recap .link-button { min-height: 2.5rem; font-size: 0.9375rem; font-weight: 700; }
+
+/* Totaux (formulaire et confirmation) : le total en grand entre deux filets pointillés, l'acompte à régler dans une pastille orange. */
+.order-totals { gap: 0.5rem; }
+.order-totals dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.order-totals-main { margin-block: 0.25rem; padding-block: 0.75rem; border-block: 1px dashed var(--form-line); font-size: 1.25rem; }
+.order-totals-main dd { font-weight: 800; }
+.order-totals .order-totals-upfront { align-items: center; padding: 0.7rem 1rem; border-radius: 1.1rem; background: color-mix(in srgb, var(--color-orange) 16%, transparent); }
+.order-totals .order-totals-upfront dt { color: var(--color-brown); font-weight: 700; }
+.order-totals .order-totals-upfront dd { color: var(--color-brown); font-weight: 800; }
+
+/* Pied collant du formulaire : total estimé à gauche, bouton à droite. Quand un champ a le focus (clavier ouvert sur téléphone), il reprend sa
+   place en bas du formulaire pour ne pas écraser la zone de saisie. `scroll-padding-bottom` : un champ en erreur qui reçoit le focus
+   n'est jamais caché derrière le pied. */
+.modal-checkout .curtain-body { padding-bottom: 0; scroll-padding-bottom: 6.5rem; }
+.checkout-submit { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 0.75rem 1rem; margin: 0.25rem -1.25rem 0; padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom, 0px)); border-top: 1px dashed var(--form-line); background: var(--color-beige); }
+.checkout-submit-total { display: grid; flex: none; margin: 0; line-height: 1.15; }
+.checkout-submit-total span { font-size: 0.8125rem; color: var(--color-text-muted); }
+.checkout-submit-total strong { font-size: 1.125rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.checkout-submit .btn { flex: 1 1 auto; width: auto; min-width: 0; min-height: 3.25rem; padding-inline: 1rem; font-size: 1.0625rem; line-height: 1.2; }
+.checkout-form:has(:is(input:not([type='radio'], [type='checkbox']), select, textarea):focus) .checkout-submit { position: static; }
+
+/* Confirmation : articles (une ligne pointillée entre chaque), livraison dans son bloc, totaux. */
+.order-recap { gap: 1rem; }
+.order-lines { gap: 0; }
+.order-lines li { padding-block: 0.6rem; border-bottom: 1px dashed color-mix(in srgb, var(--color-brown) 30%, transparent); font-weight: 600; }
+.order-lines li:first-child { padding-top: 0; }
+.order-lines li span:last-child { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.order-delivery { display: grid; gap: 0.25rem; padding: 0.75rem 1rem; border: 1px dashed var(--form-line); border-radius: 1.1rem; }
+.order-delivery p { margin: 0; }
+.order-delivery-place { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
+.order-delivery-place span { color: var(--color-text-muted); }
+.order-delivery-place strong { font-weight: 700; text-align: right; }

@@ -78,13 +78,19 @@ export function OrderConfirmation({
               </li>
             ))}
           </ul>
-          <p className="help-text">Livraison : {order.placeLabel}</p>
-          {order.deliveryDelay &&
-            deliveryNoticeLines(order.deliveryDelay, deliveryNotes).map((line) => (
-              <p key={line} className="help-text">
-                {line}
-              </p>
-            ))}
+          {/* Destination et délai dans un bloc à part : ils ne s'intercalent plus entre les articles et les totaux. */}
+          <div className="order-delivery">
+            <p className="order-delivery-place">
+              <span>Livraison</span>
+              <strong>{order.placeLabel}</strong>
+            </p>
+            {order.deliveryDelay &&
+              deliveryNoticeLines(order.deliveryDelay, deliveryNotes).map((line) => (
+                <p key={line} className="help-text">
+                  {line}
+                </p>
+              ))}
+          </div>
           <OrderTotals subtotal={order.subtotal} deliveryFee={order.deliveryFee} total={order.total} upfrontAmount={order.upfrontAmount} zoneType={order.zoneType} />
         </section>
 

@@ -8,17 +8,23 @@ html { -webkit-text-size-adjust: 100%; }
 
 /* Barre de défilement de la page : piste marron (le marron du pied de page), curseur beige (le beige du fond des pages).
    Chrome, Edge, Safari : barre stylée (curseur arrondi, détaché des bords par un liseré marron). Firefox : couleurs seulement (il ne permet pas plus).
-   Les défilements internes (panier, menu, galeries…) gardent leur propre style. */
+   Les défilements des modals (menu, panier, commande, confirmation) reprennent exactement la même barre ; les galeries horizontales gardent la leur (masquée). */
 @supports selector(::-webkit-scrollbar) {
   html::-webkit-scrollbar { width: 14px; height: 14px; background: var(--color-brown); }
   html::-webkit-scrollbar-track { background: var(--color-brown); }
   html::-webkit-scrollbar-thumb { min-height: 3rem; border: 3px solid var(--color-brown); border-radius: 999px; background: var(--color-beige); }
   html::-webkit-scrollbar-thumb:hover { background: var(--color-border); }
   html::-webkit-scrollbar-corner { background: var(--color-brown); }
+  :is(.curtain-body, .cart-scroll)::-webkit-scrollbar { width: 14px; height: 14px; background: var(--color-brown); }
+  :is(.curtain-body, .cart-scroll)::-webkit-scrollbar-track { background: var(--color-brown); }
+  :is(.curtain-body, .cart-scroll)::-webkit-scrollbar-thumb { min-height: 3rem; border: 3px solid var(--color-brown); border-radius: 999px; background: var(--color-beige); }
+  :is(.curtain-body, .cart-scroll)::-webkit-scrollbar-thumb:hover { background: var(--color-border); }
+  :is(.curtain-body, .cart-scroll)::-webkit-scrollbar-corner { background: var(--color-brown); }
 }
 @supports not selector(::-webkit-scrollbar) {
   html { scrollbar-width: auto; scrollbar-color: var(--color-beige) var(--color-brown); }
   html * { scrollbar-color: auto; }
+  .curtain-body, .cart-scroll { scrollbar-width: auto; scrollbar-color: var(--color-beige) var(--color-brown); }
 }
 body {
   margin: 0;

@@ -1,3 +1,28 @@
+# Rapport des modifications : landing (chiffres clés avant le guide, textes larges) + commande (UI/UX) + barres de défilement (6 décembre 2026)
+
+Base : **boutique.zip** tel que reçu. Aucune migration, aucune dépendance, aucun fichier à supprimer. **Fait à partir de la lecture du code ; non lancé ni testé dans un navigateur** (pas de `node_modules` ni de réseau ici) : à passer par `npm run typecheck && npm test && npm run build`, puis à regarder à l'écran (ordinateur + téléphone).
+
+## 1. Landing
+- **Chiffres clés avant le guide.** Le bloc « La confiance se tisse avec le temps » sort de la section guide : c'est maintenant sa propre section (`Trust`, `id="chiffres-cles"`, titre en `h2`), placée juste après le bandeau défilant et **avant** « Vos cheveux ont des besoins. Notre gamme vous guide. ». Même mise en page qu'avant (titre et texte fixes à gauche, chiffres qui défilent à droite). Le CSS retire la marge haute propre du bloc et le padding bas de la section pour que l'écart avec le guide ne double pas. `#pourquoi-nous .why-steps` n'a pas bougé (test `guide-stack`).
+- **Textes d'accroche aussi larges que les pages légales.** Les trois textes (guide « Choisir un soin ne devrait pas être compliqué… », boutique « Parcourez les soins disponibles… », retours « Quelques-uns de leurs messages… ») prennent la classe `lead-wide` : de la gouttière gauche à la gouttière droite, comme le texte des pages légales. Les titres ne sont pas touchés. Le texte reste centré comme son titre ; la taille de police n'a pas changé. Sur téléphone, rien ne change (la colonne était déjà pleine largeur).
+
+## 2. Commande (formulaire) et confirmation
+- **Rythme régulier** : l'ancien cumulait la marge de chaque champ et l'écart de la grille (≈ 32 px entre deux champs) ; champs un peu moins hauts (3,375 rem au lieu de 3,75 rem), écart de 1 rem dans une rubrique.
+- **Rubriques lisibles** : « Vos coordonnées » et « Livraison » en titre gras avec un filet pointillé dessous.
+- **Placeholder dans la charte** (marron) au lieu du gris système ; le pays détecté sous l'indicatif (« Pays : Côte d'Ivoire ») est en marron semi-gras, l'obligation WhatsApp reste en texte discret.
+- **Choix de livraison en cartes** : la carte choisie est cerclée de marron et teintée d'orange (`:has(input:checked)`), plus facile à toucher.
+- **Pied collant** (`.checkout-submit`) : le total estimé et « Confirmer ma commande » restent visibles pendant la saisie. Quand un champ a le focus (clavier ouvert sur téléphone), le pied reprend sa place normale en bas du formulaire. `scroll-padding-bottom` empêche un champ en erreur d'être caché derrière.
+- **Confirmation** : articles séparés par des filets pointillés, **bloc « Livraison »** à part (destination + délai) au lieu de deux lignes de texte coincées entre les articles et les totaux, total entre deux filets, **acompte à régler dans une pastille orange**.
+- **« Total estimé »** dans la confirmation quand les frais sont la fourchette d'Abidjan (« de 1 000 à 2 500 FCFA ») : le total n'inclut que le minimum, un simple « Total » laissait croire que la livraison était fixée. **À confirmer** ; pour revenir en arrière, retirer `totalIsEstimate` dans `OrderSummary.tsx`. Le reçu PNG, le PDF et l'e-mail disent encore « Total » (non touchés).
+
+## 3. Barres de défilement des modals
+Menu, panier, commande et confirmation reprennent **exactement la barre de la landing** (piste marron, curseur beige arrondi détaché par un liseré marron, 14 px ; Firefox : couleurs seulement). Le panier avait son propre réglage (`scrollbar-width: thin`) qui, dans Chrome récent, annule tout style `::-webkit-scrollbar` : retiré.
+
+## Fichiers modifiés
+`src/app/(boutique)/page.tsx` · `src/components/shop/LandingSections.tsx` (nouveau `Trust`, `lead-wide`) · `CheckoutForm.tsx` · `OrderConfirmation.tsx` · `OrderSummary.tsx` · `src/styles/ui.css` · `stage.css` · `shop.css` · `globals.css` · `A_LIRE.txt` · ce rapport.
+
+---
+
 # Rapport des modifications : FUSION dans boutique-9 (6 décembre 2026) — « livraison / WhatsApp hors Afrique » + boutique-12
 
 Base : **boutique-9.zip** tel que reçu (contenu = boutique-11). Deux zips partiels, tous deux faits sur cette même base, sont fusionnés dedans :

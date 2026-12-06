@@ -301,9 +301,18 @@ export function CheckoutForm(props: CheckoutFormProps) {
         </div>
       )}
 
-      <button type="submit" className="btn btn-block" disabled={!canSubmit || status !== 'idle'}>
-        {SENDING_LABELS[status]}
-      </button>
+      {/* Pied collant : le total estimé et le bouton restent visibles pendant que le client remplit les champs (plus de défilement jusqu'en bas pour valider). */}
+      <div className="checkout-submit">
+        {amounts.total !== null && (
+          <p className="checkout-submit-total">
+            <span>Total estimé</span>
+            <strong>{formatFcfa(amounts.total)}</strong>
+          </p>
+        )}
+        <button type="submit" className="btn btn-block" disabled={!canSubmit || status !== 'idle'}>
+          {SENDING_LABELS[status]}
+        </button>
+      </div>
     </form>
   );
 }

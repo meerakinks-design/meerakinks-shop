@@ -224,6 +224,28 @@ export function Focus({ product }: { product: FocusProduct }) {
 }
 
 /**
+ * Chiffres clés (6 déc. 2026 : désormais AVANT le guide, juste après le bandeau défilant). La preuve sociale ouvre le parcours, puis le guide
+ * (« Vos cheveux ont des besoins… ») explique la gamme. Titre et texte fixes à gauche (sticky sur ordinateur), chiffres à droite qui défilent :
+ * même mise en page que le Contact et la FAQ. Les chiffres finaux sont dans le HTML ; les compteurs se jouent au défilement.
+ */
+export function Trust() {
+  const copy = LANDING.why.trust;
+  return (
+    <section id="chiffres-cles" className="section trust-section" aria-labelledby="trust-title">
+      <div className="container">
+        <div className="trust">
+          <div className="trust-intro">
+            <Spaghetti as="h2" id="trust-title" mode="chars" className="trust-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
+            <p className="trust-text">{copy.text}</p>
+          </div>
+          <TrustStats copy={{ ...copy, fees: { label: copy.fees.label, amount: DELIVERY_FEE_MIN } }} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
  * « Le soin en toute simplicité » : de vraies étapes. Chaque étape est une carte à onglet ; en défilant, les cartes se
  * posent les unes sur les autres (sticky, légèrement inclinées) et seuls les onglets des étapes précédentes restent
  * visibles, comme sur la capture de référence. Tout le texte est dans le HTML ; l'empilement est du CSS pur (ui.css).
@@ -234,7 +256,7 @@ export function Why({ storeName }: { storeName: string }) {
     <section id="pourquoi-nous" className="section" aria-labelledby="why-title">
       <div className="container">
         <Spaghetti as="h2" id="why-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
-        <p className="lead">{fill(copy.intro, { storeName })}</p>
+        <p className="lead lead-wide">{fill(copy.intro, { storeName })}</p>
         <ol className="why-steps" role="list">
           {copy.items.map((item, index) => (
             <li key={item.title} className="why-step" style={{ '--i': index } as CSSProperties}>
@@ -250,15 +272,6 @@ export function Why({ storeName }: { storeName: string }) {
             </li>
           ))}
         </ol>
-        {/* Chiffres clés (2 déc. 2026) : la preuve sociale juste après les étapes, avant les produits. Les chiffres finaux sont dans le HTML ; les compteurs se jouent au défilement. */}
-        <div className="trust">
-          {/* Titre et texte fixes à gauche (sticky sur ordinateur), chiffres à droite qui défilent : même mise en page que le Contact et la FAQ. */}
-          <div className="trust-intro">
-            <Spaghetti as="h3" mode="chars" className="trust-title" ghost={copy.trust.titleGhost}>{copy.trust.title}</Spaghetti>
-            <p className="trust-text">{copy.trust.text}</p>
-          </div>
-          <TrustStats copy={{ ...copy.trust, fees: { label: copy.trust.fees.label, amount: DELIVERY_FEE_MIN } }} />
-        </div>
       </div>
     </section>
   );
@@ -354,7 +367,7 @@ export function Testimonials({ items, feedback = CLIENT_FEEDBACK }: { items: rea
     <section id="temoignages" className="section testimonials" aria-labelledby="temoignages-title">
       <div className="container">
         <Spaghetti as="h2" id="temoignages-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
-        <p className="lead">{hasFeedback ? copy.textWritten : copy.text}</p>
+        <p className="lead lead-wide">{hasFeedback ? copy.textWritten : copy.text}</p>
       </div>
       {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} />}
       {hasCaptures && (
