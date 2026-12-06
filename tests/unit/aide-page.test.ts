@@ -26,8 +26,11 @@ describe('page Aide : parcours d’une commande et organisation des livraisons',
     expect(journey).not.toContain('Nous vous contactons sur WhatsApp');
     expect(journey).not.toContain('contacte, principalement sur WhatsApp');
     expect(journey).toContain('en ligne');
-    // Les e-mails de suivi ne partent que si l’e-mail est le moyen de contact choisi : le texte le dit, il ne promet pas un e-mail à tous.
-    expect(AIDE.journey.steps[3]?.text).toContain('par e-mail si vous avez choisi ce moyen de contact');
+    // L'e-mail est obligatoire à la commande (5 déc. 2026) : un e-mail part à CHAQUE étape, pour toute commande, sans condition de « moyen de contact ».
+    expect(AIDE.journey.steps[3]?.text).toContain('Un e-mail vous informe de chaque étape');
+    expect(JSON.stringify(AIDE.journey)).not.toContain('si vous avez choisi ce moyen de contact');
+    expect(JSON.stringify(AIDE.journey.steps[0])).toContain('Numéro WhatsApp et adresse e-mail (les deux sont obligatoires)');
+    expect(JSON.stringify(AIDE.journey.steps[0])).not.toContain('Numéro WhatsApp ou adresse e-mail');
     // Aucun montant écrit ici : l’acompte vient des réglages.
     expect(JSON.stringify(AIDE.journey.steps)).not.toMatch(/\d\s?\d{3}\s?FCFA/);
   });
@@ -66,14 +69,14 @@ describe('page Aide : parcours d’une commande et organisation des livraisons',
     expect(info).toContain('<details');
   });
 
-  it('annonce « à partir de 1 000 FCFA » à Abidjan (selon la commune), puis 2 500 FCFA à l’intérieur et 6 000 FCFA à l’international (fixes)', () => {
+  it('annonce « de 1 000 à 2 500 FCFA » à Abidjan (selon la commune), puis 2 500 FCFA à l’intérieur et 6 000 FCFA à l’international (fixes)', () => {
     expect(DELIVERY_FEES).toEqual({ ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 });
-    expect(deliveryFeeLine('ABIDJAN')).toMatch(/Livraison à Abidjan : à partir de 1.000 FCFA, selon la commune\./);
+    expect(deliveryFeeLine('ABIDJAN')).toMatch(/Livraison à Abidjan : de 1.000 à 2.500 FCFA, selon la commune\./);
     expect(deliveryFeeLine('INTERIOR')).toMatch(/2.500 FCFA/);
     expect(deliveryFeeLine('INTERIOR')).not.toContain('à partir de');
     expect(deliveryFeeLine('INTERNATIONAL')).toMatch(/Afrique et Europe\) : 6.000 FCFA/);
     const [abidjan, interior, international] = deliveryZonesHelp(2000);
-    expect(abidjan?.fee).toMatch(/à partir de 1.000 FCFA, selon votre commune/);
+    expect(abidjan?.fee).toMatch(/de 1.000 à 2.500 FCFA, selon votre commune/);
     expect(abidjan?.fee).not.toMatch(/quelle que soit/);
     expect(interior?.fee).toMatch(/2.500 FCFA/);
     expect(international?.fee).toMatch(/6.000 FCFA.*Afrique et d’Europe/);

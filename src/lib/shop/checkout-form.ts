@@ -12,9 +12,9 @@ export interface CheckoutValues {
   fullName: string;
   /** Indicatif du pays, TAPÉ librement par le client (chiffres seulement ; 225 par défaut). */
   dialCode: string;
-  /** Moyen de contact, À CHOISIR : « WHATSAPP » (numéro obligatoire, redirection vers la vendeuse) ou « EMAIL » (adresse obligatoire, pas de WhatsApp). */
-  contactChannel: '' | 'WHATSAPP' | 'EMAIL';
+  /** Numéro WhatsApp, OBLIGATOIRE : l'équipe s'en sert pour joindre le client en cas de souci avec sa commande. */
   phone: string;
+  /** Adresse e-mail, OBLIGATOIRE : elle reçoit la confirmation de la commande puis un e-mail à chaque étape. */
   email: string;
   zoneType: ZoneTypeValue;
   deliveryZoneId: string;
@@ -34,7 +34,6 @@ export interface CheckoutValues {
 /** Champs affichables, dans l'ordre de la page (sert à placer le focus sur le premier champ invalide). */
 export const CHECKOUT_FIELDS = [
   'fullName',
-  'contactChannel',
   'phone',
   'email',
   'zoneType',
@@ -52,7 +51,6 @@ export type CheckoutErrors = Partial<Record<CheckoutField, string>>;
 export const emptyCheckoutValues = (): CheckoutValues => ({
   fullName: '',
   dialCode: DEFAULT_DIAL_CODE,
-  contactChannel: '',
   phone: '',
   email: '',
   zoneType: 'ABIDJAN',
@@ -114,11 +112,9 @@ export function buildOrderPayload(values: CheckoutValues, items: readonly Payloa
     items: items.map(({ productId, quantity }) => ({ productId, quantity })),
     fullName: values.fullName,
     phoneDialCode: values.dialCode,
-    // Valeur '' (aucun choix) volontairement envoyée telle quelle : le schéma la refuse et renvoie « Choisissez comment être contacté ».
-    contactChannel: values.contactChannel as OrderPayload['contactChannel'],
-    // Un seul moyen part au serveur : l'autre champ (resté rempli si le client a changé d'avis) est vidé.
-    phone: values.contactChannel === 'WHATSAPP' ? values.phone : '',
-    email: values.contactChannel === 'EMAIL' ? values.email : '',
+    // Les DEUX coordonnées partent au serveur, telles quelles : un champ vide est refusé par le schéma, avec son propre message.
+    phone: values.phone,
+    email: values.email,
     zoneType: values.zoneType,
     deliveryZoneId: values.deliveryZoneId,
     placeName: values.placeName,
@@ -127,8 +123,8 @@ export function buildOrderPayload(values: CheckoutValues, items: readonly Payloa
     addressDetails: values.addressDetails,
     customerNote: values.customerNote,
     infoConfirmed: values.infoConfirmed,
-    // La case n'existe que pour le canal e-mail et n'a de sens qu'avec une adresse : sinon on ne l'envoie pas cochée.
-    newsletterOptIn: values.contactChannel === 'EMAIL' && values.newsletterOptIn && values.email.trim() !== '',
+    // La case « offres par e-mail » n'a de sens qu'avec une adresse : sans adresse, on ne l'envoie pas cochée.
+    newsletterOptIn: values.newsletterOptIn && values.email.trim() !== '',
     companyFax: values.companyFax,
   };
 }

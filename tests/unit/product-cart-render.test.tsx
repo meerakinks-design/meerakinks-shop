@@ -109,7 +109,7 @@ describe('pastilles de réassurance', () => {
   it('une pastille par règle validée, sans promesse inventée', () => {
     const html = renderToStaticMarkup(<ProductBadges />);
     expect(html.match(/<li>/g)).toHaveLength(PRODUCT_BADGES.length);
-    expect(html).toContain('Confirmation sur WhatsApp');
+    expect(html).toContain('Confirmation par e-mail');
     const text = html.toLowerCase();
     for (const invented of ['garantie', 'sous 24', 'gratuit', 'remboursé', 'satisfait']) expect(text).not.toContain(invented);
   });

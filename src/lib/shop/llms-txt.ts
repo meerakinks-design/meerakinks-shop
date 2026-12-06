@@ -1,7 +1,7 @@
 import { ABOUT, BRAND_FACTS } from '@/content/about';
 import { BUNDLES, COMMON, GAMMES, PRODUCTS, type CatalogueBundle, type CatalogueProduct, type GammeKey } from '@/content/catalogue';
 import { AIDE } from '@/content/aide';
-import { DELIVERY_FEE_LABELS, DELIVERY_FEES_NOTE, ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, deliveryFeeDisplay, paymentAbidjan } from '@/content/livraison';
+import { DELIVERY_FEE_LABELS, DELIVERY_FEES_NOTE, ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_CONTACT, ORDER_NOTICE_OUTSIDE, deliveryFeeDisplay, paymentAbidjan } from '@/content/livraison';
 import { STOCK_LABELS } from '@/lib/shop/stock';
 import { AKATECH_NAME, AKATECH_URL } from '@/lib/constants/credits';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
@@ -117,7 +117,7 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     '## Commander, payer, être livré',
     '',
     '- **Commande** : on choisit ses produits, on les ajoute au panier, puis on remplit le formulaire de commande. La commande est enregistrée sur le site.',
-    `- **Confirmation** : ${ORDER_NOTICE_CONFIRMATION_INTRO.replace(/\s*:$/, '')} ${ORDER_NOTICE_CONFIRMATION_STEPS.join(', ')}.`,
+    `- **Confirmation** : ${ORDER_NOTICE_CONFIRMATION_INTRO.replace(/\s*:$/, '')} ${ORDER_NOTICE_CONFIRMATION_STEPS.join(', ')}. ${ORDER_NOTICE_CONTACT}`,
     `- **Paiement à Abidjan** : ${paymentAbidjan(depositAmount).replace(/^À Abidjan : /, '')}`,
     `- **Paiement hors d’Abidjan (ailleurs en Côte d’Ivoire) et à l’international (hors Côte d’Ivoire)** : ${ORDER_NOTICE_OUTSIDE.replace(/^Pour les commandes provenant de l’intérieur du pays ou de l’étranger : /, '')}`,
     `- **Frais de livraison** : selon la zone (et la commune à Abidjan) — ${feeLine('ABIDJAN')} ; ${feeLine('INTERIOR')} ; ${feeLine('INTERNATIONAL')}. ${DELIVERY_FEES_NOTE}`,
@@ -156,7 +156,7 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     '',
     'Les prix ci-dessus sont ceux du catalogue au moment de la publication de ce fichier, en FCFA ; ils peuvent évoluer, la fiche produit fait foi, y compris pour la disponibilité. Ne rien affirmer sur un soin au-delà de ce qui est écrit sur sa fiche.',
     '',
-    'La commande se fait sur le site ; l’équipe confirme ensuite par WhatsApp. Ne jamais donner de numéro de paiement : il est communiqué uniquement par l’équipe après confirmation de la commande. Les délais de livraison sont indicatifs, et les frais de livraison donnés « à partir de » sont des repères : le montant définitif est confirmé par l’équipe.',
+    'La commande se fait sur le site ; la confirmation et le suivi arrivent par e-mail, et l’équipe n’écrit sur WhatsApp qu’en cas de souci. Ne jamais donner de numéro de paiement : il est communiqué uniquement par l’équipe après confirmation de la commande. Les délais de livraison sont indicatifs, et les frais de livraison donnés « à partir de » sont des repères : le montant définitif est confirmé par l’équipe.',
     '',
     `Écrire la marque « ${COMMON.brand} », avec le tréma.`,
   ];

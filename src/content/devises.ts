@@ -32,8 +32,8 @@ export function checkoutCurrencyNote(reference: string | null): string {
 
 export const CURRENCY_CHOICE_TITLE = 'Votre devise d’affichage';
 
-export function currencyChoiceStatus(code: CurrencyCode): string {
-  return code === 'XOF'
-    ? 'Les prix sont affichés en FCFA, la devise de paiement.'
-    : `Les prix sont affichés en ${CURRENCIES[code].plural}, à titre indicatif. Le paiement se fait en FCFA.`;
+export function currencyChoiceStatus(code: CurrencyCode, remembered = true): string {
+  if (code === 'XOF') return 'Les prix sont affichés en FCFA, la devise de paiement.';
+  const base = `Les prix sont affichés en ${CURRENCIES[code].plural}, à titre indicatif. Le paiement se fait en FCFA.`;
+  return remembered ? base : `${base} Ce choix vaut pour cette visite seulement : activez les préférences pour le garder.`;
 }

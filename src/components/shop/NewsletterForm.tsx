@@ -12,7 +12,7 @@ type State = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind:
  * Inscription aux offres (pied de page). Double opt-in : la personne reçoit un e-mail et doit CONFIRMER ; rien n'est actif avant.
  * La réponse est la même que l'adresse soit déjà connue ou non. Un champ piège invisible attrape les robots.
  */
-export function NewsletterForm() {
+export function NewsletterForm({ hideHeading = false }: { hideHeading?: boolean } = {}) {
   const id = useId();
   const [email, setEmail] = useState('');
   const [trap, setTrap] = useState('');
@@ -39,9 +39,15 @@ export function NewsletterForm() {
 
   return (
     <section className="footer-newsletter" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="footer-heading">
-        {t.title}
-      </h2>
+      {hideHeading ? (
+        <span id={`${id}-title`} className="visually-hidden">
+          {t.title}
+        </span>
+      ) : (
+        <h2 id={`${id}-title`} className="footer-heading">
+          {t.title}
+        </h2>
+      )}
       <p className="footer-newsletter-intro">{t.intro}</p>
       <form onSubmit={handleSubmit} noValidate className="newsletter-form">
         <label htmlFor={`${id}-email`} className="visually-hidden">

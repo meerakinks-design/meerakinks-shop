@@ -19,12 +19,12 @@ describe('CGV, CGU et mentions légales', () => {
   it('sont publiés sans mention « provisoire », avec la date de mise à jour du 1er décembre 2026', () => {
     expect(PRIVACY_TEXTS_VALIDATED).toBe(true);
     expect(LEGAL_LAST_UPDATED).toMatch(/^\d{1,2}(er)? \p{L}+ \d{4}$/u);
-    expect(LEGAL_LAST_UPDATED).toBe('1er décembre 2026');
+    expect(LEGAL_LAST_UPDATED).toBe('5 décembre 2026');
   });
 
-  it('reflètent le site actuel : stock, frais par zone (à partir de 1 000 FCFA à Abidjan), services de livraison, devise, langue, assistance, retours de clientes', () => {
+  it('reflètent le site actuel : stock, frais par zone (de 1 000 à 2 500 FCFA à Abidjan), services de livraison, devise, langue, assistance, retours de clientes', () => {
     const sale = flatten(cgv);
-    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'Livraison à Abidjan : à partir de 1 000 FCFA, selon la commune', 'Expédition à l’intérieur du pays : 2 500 FCFA', 'Expédition internationale (Afrique et Europe) : 6 000 FCFA', 'la livraison est à partir de 1 000 FCFA selon la commune', 'les frais sont fixes selon la zone choisie', 'Afrique et Europe', 'Licy Express', 'Yango', 'Zoliv Express', 'un livreur personnel', 'toujours en FCFA', 'prise en charge']) {
+    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'Livraison à Abidjan : de 1 000 à 2 500 FCFA, selon la commune', 'Expédition à l’intérieur du pays : 2 500 FCFA', 'Expédition internationale (Afrique et Europe) : 6 000 FCFA', 'la livraison est de 1 000 à 2 500 FCFA selon la commune', 'les frais sont fixes selon la zone choisie', 'Afrique et Europe', 'Licy Express', 'Yango', 'Zoliv Express', 'un livreur personnel', 'toujours en FCFA', 'prise en charge']) {
       expect(sale.replace(/[\u202f\u00a0]/g, ' '), expected).toContain(expected);
     }
     expect(cgv.find((section) => section.id === 'livraison')?.link?.href).toBe('/aide#organisation-des-livraisons');
@@ -83,9 +83,22 @@ describe('CGV, CGU et mentions légales', () => {
     expect(text).not.toMatch(/\b\d+ jours? pour (retourner|vous rétracter|être remboursé)|droit de rétractation|tribunal de commerce d’/i);
   });
 
-  it('la commande décrit les étapes réelles (formulaire, référence, reçu, contact WhatsApp, paiement)', () => {
-    const text = flatten(cgv);
-    for (const expected of ['référence', 'reçu', 'WhatsApp', 'vérifier les informations', 'disponibilité', 'modifier votre panier']) expect(text).toContain(expected);
+  it('la commande décrit les étapes réelles (formulaire, référence, reçu, e-mail de confirmation, WhatsApp en cas de souci, paiement)', () => {
+    const text = flatten(cgv).replace(/[\u202f\u00a0]/g, ' ');
+    for (const expected of ['référence', 'reçu', 'WhatsApp', 'vérifie ensuite les informations', 'disponibilité', 'modifier votre panier']) expect(text).toContain(expected);
+    // Les deux coordonnées sont obligatoires : l'e-mail porte la confirmation et le suivi, WhatsApp ne sert qu'en cas de souci.
+    expect(text).toContain('message de confirmation à l’adresse e-mail que vous avez donnée (elle est obligatoire), puis un e-mail à chaque étape');
+    expect(text).toContain('qu’en cas de souci avec votre commande');
+    expect(text).not.toContain('Notre équipe vous écrit ensuite sur WhatsApp');
+    expect(text).not.toContain('Si vous avez donné votre adresse email');
+  });
+
+  it('la politique de confidentialité dit que le numéro WhatsApp ET l’e-mail sont demandés à la commande, et pourquoi', () => {
+    const text = flatten(privacySections({ homeAnalytics: true }));
+    expect(text).toContain('votre numéro WhatsApp et votre adresse email (tous deux obligatoires)');
+    expect(text).not.toContain('adresse email (facultative)');
+    expect(text).toContain('Vous envoyer par email la confirmation et le suivi de votre commande, vous contacter sur WhatsApp en cas de souci');
+    expect(text).toContain('confirmation et suivi de votre commande, à l’adresse email que vous avez donnée');
   });
 
   it('la section « Produits et informations affichées » ne parle plus de disponibilité et garde la mention sur l’avis médical', () => {

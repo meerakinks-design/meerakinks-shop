@@ -112,9 +112,11 @@ describe('/llms.txt', () => {
     expect(none).not.toMatch(/instagram\.com|tiktok\.com|facebook\.com/);
   });
 
-  it('frais par zone (à partir de 1 000 FCFA à Abidjan), services de livraison, disponibilité et monnaie reflètent l’état réel du site', () => {
+  it('frais par zone (de 1 000 à 2 500 FCFA à Abidjan), services de livraison, disponibilité et monnaie reflètent l’état réel du site', () => {
     const flat = norm(text);
-    expect(flat).toContain('Livraison à Abidjan : à partir de 1 000 FCFA');
+    expect(flat).toContain('Livraison à Abidjan : de 1 000 à 2 500 FCFA');
+    expect(flat).not.toMatch(/(?<!\d)1 500 FCFA/); // une erreur d'un instant : ce n'est ni un minimum ni un maximum (« 11 500 FCFA » d'un produit reste permis)
+    expect(flat).not.toContain('à partir de 1 000 FCFA');
     expect(flat).not.toContain('fixes selon la zone —');
     expect(flat).toContain('Expédition à l’intérieur du pays : 2 500 FCFA');
     expect(flat).toContain('Expédition internationale (Afrique et Europe) : 6 000 FCFA');

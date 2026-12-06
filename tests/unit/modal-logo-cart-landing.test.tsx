@@ -46,11 +46,34 @@ describe('menu et panier : le logo est à gauche de l’en-tête, le ✕ à droi
     expect(plain(cart)).toContain('Votre panier');
   });
 
-  it('commande et confirmation gardent leur titre : pas de logo', () => {
-    const checkout = wrap(<CheckoutModal depositAmount={2000} zones={emptyZones()} />);
+  it('commande et confirmation (5 déc. 2026) : le MÊME en-tête que le panier (logo à gauche, ✕ à droite), le titre d’affichage ouvre le contenu', () => {
+    const checkout = wrap(<CheckoutModal depositAmount={2000} zones={emptyZones()} storeName="Awa Beauty" />);
     const confirmation = wrap(<ConfirmationModal depositAmount={2000} storeName="Awa Beauty" />);
-    expect(checkout).not.toContain('curtain-logo');
-    expect(confirmation).not.toContain('curtain-logo');
+    for (const [name, html, closeLabel, title] of [
+      ['commande', checkout, 'Fermer la commande', 'Vos informations de livraison'],
+      ['confirmation', confirmation, 'Fermer la confirmation', 'Merci pour votre confiance !'],
+    ] as const) {
+      expect(html, name).toContain('class="curtain-logo"');
+      expect(html, name).toContain('logo-meera-kinks');
+      expect(html, name).toContain('alt="Awa Beauty"');
+      expect(html.indexOf('class="curtain-logo"'), name).toBeLessThan(html.indexOf('class="curtain-close"'));
+      expect(html, name).toContain(`aria-label="${closeLabel}"`);
+      // Le titre n'est plus dans l'en-tête : c'est le premier élément du contenu, après l'en-tête.
+      const head = html.slice(html.indexOf('<header class="curtain-head"'), html.indexOf('</header>'));
+      expect(head, name).not.toContain('<h2');
+      expect(html.indexOf('curtain-title-body'), name).toBeGreaterThan(html.indexOf('</header>'));
+      expect(html.indexOf('curtain-title-body'), name).toBeLessThan(html.indexOf('curtain-body') + 400);
+      expect(plain(html), name).toContain(title);
+      // Un seul titre par modal : il reste le nom accessible de la boîte de dialogue.
+      expect(html.match(/class="curtain-title/g), name).toHaveLength(1);
+    }
+  });
+
+  it('sans nom de marque, le logo du modal de commande reste là (texte alternatif vide) : le titre garde le nom accessible', () => {
+    const checkout = wrap(<CheckoutModal depositAmount={2000} zones={emptyZones()} />);
+    expect(checkout).toContain('class="curtain-logo"');
+    expect(checkout).toContain('alt=""');
+    expect(plain(checkout)).toContain('Vos informations de livraison');
   });
 });
 

@@ -383,7 +383,7 @@ model Customer {
   // Nom et prénom dans un seul champ (formulaire de commande : « Nom complet »).
   fullName  String
   phone     String   @unique
-  email     String? // facultatif tant que WhatsApp est le canal principal
+  email     String? // obligatoire à la commande depuis le 5 déc. 2026 (confirmation et suivi par e-mail) ; reste nullable pour les anciennes fiches
   anonymizedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

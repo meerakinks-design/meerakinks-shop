@@ -1,5 +1,6 @@
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { deliveryFeeDisplay } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import { emptyCheckoutValues, type CheckoutValues } from '@/lib/shop/checkout-form';
 import type { OrderCreated } from '@/lib/shop/order-types';
@@ -55,7 +56,7 @@ describe('formulaire de commande — champs', () => {
   const html = form();
 
   it('affiche les champs du cahier §6.2, chacun avec son libellé', () => {
-    for (const label of ['Nom complet', 'Comment vous contacter ?', 'Adresse précise', 'Précisions', 'Note pour notre équipe']) {
+    for (const label of ['Nom complet', 'Numéro WhatsApp', 'Adresse e-mail', 'Adresse précise', 'Précisions', 'Note pour notre équipe']) {
       expect(html).toContain(label);
     }
     expect(html).toContain('(facultatif)');
@@ -65,21 +66,49 @@ describe('formulaire de commande — champs', () => {
     expect(html).toContain('Un autre pays');
   });
 
-  it('le client DOIT choisir WhatsApp ou e-mail : aucun choix présélectionné, ni numéro ni e-mail tant qu’il n’a pas choisi', () => {
-    expect(html).toContain('Choisir : WhatsApp ou e-mail');
-    expect(html).toContain('name="contactChannel"');
-    expect(html).not.toContain('type="tel"');
-    expect(html).not.toContain('type="email"');
+  it('deux champs séparés, TOUS DEUX obligatoires : le numéro WhatsApp et l’adresse e-mail (plus de choix « WhatsApp ou e-mail »)', () => {
+    expect(html).not.toContain('name="contactChannel"');
+    expect(html).not.toContain('Comment vous contacter');
+    expect(html).not.toContain('Choisir : WhatsApp ou e-mail');
+    expect(html).not.toContain('<select name="contactChannel"');
+    expect(html).toContain('type="tel"'); // le numéro WhatsApp
+    expect(html).toContain('type="email"'); // l'adresse e-mail
+    expect(html).toContain('for="t-phone"');
+    expect(html).toContain('for="t-email"');
+    expect(html).toContain('id="t-phone"');
+    expect(html).toContain('id="t-email"');
+    // Ni l'un ni l'autre n'est « facultatif » : la mention n'existe que sur les précisions et la note.
+    expect(html.match(/\(facultatif\)/g)).toHaveLength(2);
   });
 
-  it('WhatsApp choisi : seul le numéro est demandé ; e-mail choisi : seule l’adresse est demandée', () => {
-    const whatsapp = form({}, { contactChannel: 'WHATSAPP' });
-    expect(whatsapp).toContain('notre équipe vous contactera sur WhatsApp');
-    expect(whatsapp).not.toContain('type="email"');
-    const email = form({}, { contactChannel: 'EMAIL' });
-    expect(email).toContain('type="email"');
-    expect(email).toContain('Pas de WhatsApp');
-    expect(email).not.toContain('type="tel"');
+  it('chaque champ dit à quoi il sert : l’e-mail reçoit la confirmation et le suivi, WhatsApp ne sert qu’en cas de souci', () => {
+    expect(html).toContain('vous y recevez la confirmation de votre commande, puis un e-mail à chaque étape');
+    expect(html).toContain('seulement en cas de souci avec votre commande');
+    expect(html).not.toContain('Pas de WhatsApp');
+    expect(html).not.toContain('Un seul choix suffit');
+  });
+
+  it('la case « offres par e-mail » est toujours proposée (une adresse est toujours demandée), jamais cochée d’avance', () => {
+    expect(html).toContain('name="newsletterOptIn"');
+    expect(html).not.toMatch(/name="newsletterOptIn"[^>]*checked/);
+  });
+
+  it('une erreur sur l’un des deux champs s’affiche sous CE champ, avec le bon lien d’accessibilité', () => {
+    const bad = form({ errors: { phone: 'Indiquez votre numéro de téléphone.', email: 'Indiquez votre adresse e-mail.' } });
+    expect(bad).toContain('id="t-phone-error"');
+    expect(bad).toContain('id="t-email-error"');
+    expect(bad).toContain('Indiquez votre numéro de téléphone.');
+    expect(bad).toContain('Indiquez votre adresse e-mail.');
+    expect(bad).toMatch(/id="t-email"[^>]*aria-invalid="true"/);
+    expect(bad).toMatch(/aria-describedby="t-email-error"/);
+    // l'aide cède la place à l'erreur
+    expect(bad).not.toContain('vous y recevez la confirmation de votre commande');
+  });
+
+  it('les deux valeurs saisies sont reprises dans les champs', () => {
+    const filled = form({}, { phone: '07 00 00 00 00', email: 'awa@example.com' });
+    expect(filled).toContain('value="awa@example.com"');
+    expect(filled).toContain('value="07 00 00 00 00"');
   });
 
   it('un seul champ « Nom complet » (plus de prénom ni de nom séparés)', () => {
@@ -169,9 +198,11 @@ describe('formulaire de commande — destination', () => {
 });
 
 describe('formulaire de commande — prix de la livraison et accordéon', () => {
-  it('affiche le prix de chaque zone à côté de son choix : à partir de 1 000, 2 500 + commande, 6 000 + commande', () => {
+  it('affiche le prix de chaque zone à côté de son choix : de 1 000 à 2 500 (Abidjan), 2 500 + commande, 6 000 + commande', () => {
     const html = form();
-    expect(html).toContain(`à partir de ${formatFcfa(1000)}</span>`);
+    expect(html).toContain(`de ${new Intl.NumberFormat('fr-FR').format(1000)} à ${formatFcfa(2500)}</span>`); // Abidjan : une fourchette, selon la commune
+    expect(html).not.toContain('à partir de'); // plus de « à partir de » nulle part dans le choix de zone
+    expect(html.replace(/[\u202f\u00a0]/g, ' ')).not.toMatch(/(?<!\d)1 500 FCFA/); // une erreur d'un instant
     expect(html).toContain(`${formatFcfa(2500)} + commande`);
     expect(html).toContain(`${formatFcfa(6000)} + commande`);
   });
@@ -180,7 +211,7 @@ describe('formulaire de commande — prix de la livraison et accordéon', () => 
     const abidjan = form();
     expect(abidjan).toContain('<details open="">');
     expect(abidjan).toContain('Infos livraison et expéditions');
-    expect(abidjan).toContain('Paiement demandé');
+    for (const head of ['Zone', 'Frais', 'Paiement demandé']) expect(abidjan).toContain(`>${head}</th>`);
     expect(abidjan).toContain(`${formatFcfa(2000)} d’acompte`);
     expect(abidjan).toContain('Total intégral + livraison');
     expect(abidjan).toContain('Total intégral + expédition');
@@ -189,8 +220,30 @@ describe('formulaire de commande — prix de la livraison et accordéon', () => 
     expect(abidjan).toMatch(/<tr class="is-selected" aria-current="true"><th scope="row">Abidjan</);
     const interior = form({}, { zoneType: 'INTERIOR' });
     expect(interior).toMatch(/<tr class="is-selected" aria-current="true"><th scope="row">Intérieur du pays</);
-    expect(interior).toContain('Pour les commandes provenant de l’intérieur');
-    expect(interior).not.toContain('Pour les commandes dans les communes d’Abidjan');
+    expect(interior).toContain('Expédition partout en Côte d’Ivoire.');
+    expect(interior).not.toContain('Livraison assurée par Licy Express');
+  });
+
+  it('la grille vient AVANT le texte ; le texte est rangé par rubriques (zone, paiement et suivi, moyens de paiement)', () => {
+    const html = form();
+    expect(html.indexOf('<table class="pay-grid">')).toBeGreaterThan(-1);
+    expect(html.indexOf('<table class="pay-grid">')).toBeLessThan(html.indexOf('class="cart-info-section"'));
+    expect(html).toContain('Livraison à Abidjan');
+    expect(html).toContain(`Livraison assurée par Licy Express, ${deliveryFeeDisplay('ABIDJAN')}`);
+    expect(html).toContain(`Un acompte de ${formatFcfa(2000)} est demandé pour confirmer votre commande.`);
+    expect(html).toContain('Paiement et suivi');
+    expect(html).toContain('Moyens de paiement');
+    expect(html).toContain('Les paiements par carte bancaire ne sont pas disponibles actuellement sur le site.');
+    // La grille et le texte annoncent les mêmes frais : la rubrique n'écrit aucun montant à la main.
+    expect(html.split(deliveryFeeDisplay('ABIDJAN')).length - 1).toBeGreaterThanOrEqual(2);
+  });
+
+  it('commande hors d’Afrique : TapTap Send ou autre moyen proposé par l’équipe, sans carte bancaire', () => {
+    const html = form({}, { zoneType: 'INTERNATIONAL' });
+    expect(html).toContain('À l’international');
+    expect(html).toContain('TapTap Send');
+    expect(html).toContain('SasPay');
+    expect(html).toContain('notre équipe vous confirme les frais et les modalités d’expédition après validation de votre commande');
   });
 });
 
@@ -222,28 +275,23 @@ describe('formulaire de commande — erreurs', () => {
 });
 
 describe('formulaire de commande — montants et note de paiement', () => {
-  it('Abidjan : frais fixes, total, acompte, et texte validé de l’annexe B (RM-11)', () => {
+  it('Abidjan : frais fixes, total, acompte, et la règle de paiement lisible AVANT la validation (RM-11)', () => {
     const html = form();
     expect(html).toContain('Total estimé');
     expect(html).not.toContain('à confirmer');
     expect(html).toContain(formatFcfa(21000));
     expect(html).toContain('Acompte pour confirmer');
     expect(html).toContain(formatFcfa(2000));
-    expect(html).toContain('Pour les commandes dans les communes d’Abidjan : le paiement s’effectue à la livraison ; un acompte de');
-    expect(html).toContain('le solde est réglé à la réception de la commande.');
-    expect(html).not.toContain('Pour les commandes provenant de l’intérieur');
-    for (const step of ['vérifier les informations fournies', 'confirmer la disponibilité des produits', 'communiquer les modalités de paiement']) {
-      expect(html).toContain(step);
-    }
+    expect(html).toContain(`Un acompte de ${formatFcfa(2000)} est demandé pour confirmer votre commande. Le solde se règle à la livraison.`);
+    expect(html).not.toContain('Le paiement intégral de la commande est demandé avant l’expédition.');
   });
 
-  it('hors Abidjan : paiement intégral par Wave, sans numéro (RM-08)', () => {
+  it('hors Abidjan : paiement intégral avant expédition, aucun numéro de paiement affiché (RM-08)', () => {
     const html = form({ amounts: { deliveryFee: 6000, total: 26000, upfrontAmount: 26000 } }, { zoneType: 'INTERNATIONAL' });
-    expect(html).toContain('le paiement intégral de la commande est requis avant l’expédition');
-    expect(html).toContain('le paiement s’effectue par Wave (ou par TapTapSend depuis l’étranger) au numéro communiqué par notre équipe après confirmation de la commande.');
-    expect(html).not.toContain('Pour les commandes dans les communes d’Abidjan');
+    expect(html).toContain('Le paiement intégral est demandé avant l’expédition.');
+    expect(html).not.toContain('Un acompte de');
     expect(html).toContain('À régler avant expédition');
-    expect(html).toContain('montant confirmé par notre équipe');
+    expect(html).not.toMatch(/\+225\s?\d/); // jamais de numéro Wave dans le formulaire
   });
 
   it('frais connus : affiche frais et total estimé', () => {
@@ -288,29 +336,31 @@ describe('page de confirmation', () => {
     expect(html).toContain('Acompte pour confirmer');
   });
 
-  it('WhatsApp côté client désactivé (5 déc. 2026) : ni ouverture automatique, ni lien ; l’équipe contacte le client', () => {
+  it('Abidjan : WhatsApp ne s’ouvre pas (ni ouverture automatique, ni lien, même si le serveur en fournissait un) ; l’équipe contacte le client', () => {
     const html = renderToStaticMarkup(<OrderConfirmation order={order()} depositAmount={2000} />);
     expect(html).not.toContain('Envoyer ma commande sur WhatsApp');
     expect(html).not.toContain('btn btn-block');
     expect(html).not.toContain('wa.me');
     expect(html).not.toContain('Ouvrir WhatsApp avec ma commande');
     expect(html).not.toContain('WhatsApp s’ouvre tout seul');
-    expect(html).toContain('L’équipe vous contactera sur WhatsApp');
+    // « Et maintenant ? » : l'e-mail porte la confirmation et le suivi ; WhatsApp ne sert qu'en cas de souci (plus de « premier contact par WhatsApp »).
+    expect(html).toContain('Un e-mail de confirmation vous est envoyé à l’adresse indiquée dans votre commande, puis un e-mail à chaque étape.');
+    expect(html).toContain('ne vous écrit sur WhatsApp, au numéro indiqué, qu’en cas de souci avec votre commande');
+    expect(html).not.toContain('L’équipe vous contactera sur WhatsApp');
   });
 
   it('sans numéro WhatsApp configuré : aucun lien, mais l’information reste claire', () => {
     const html = renderToStaticMarkup(<OrderConfirmation order={order({ whatsappUrl: null })} depositAmount={2000} />);
     expect(html).not.toContain('wa.me');
     expect(html).not.toContain('Ouvrir WhatsApp avec ma commande');
-    expect(html).toContain('L’équipe vous contactera sur WhatsApp');
+    expect(html).toContain('Un e-mail de confirmation vous est envoyé');
   });
 
-  it('client « e-mail » : aucune redirection WhatsApp, un texte dit que l’e-mail est parti et que l’équipe est prévenue', () => {
-    const html = renderToStaticMarkup(<OrderConfirmation order={order({ whatsappUrl: null, contactChannel: 'EMAIL' })} depositAmount={2000} />);
-    expect(html).not.toContain('wa.me');
-    expect(html).not.toContain('WhatsApp s’ouvre tout seul');
-    expect(html).toContain('aucun WhatsApp ne s’ouvre');
-    expect(html).toContain('notre équipe est prévenue');
+  it('un seul texte pour toutes les commandes : plus de variante « vous avez choisi l’e-mail », puisque les deux coordonnées sont obligatoires', () => {
+    const html = renderToStaticMarkup(<OrderConfirmation order={order({ whatsappUrl: null })} depositAmount={2000} />);
+    expect(html).not.toContain('Vous avez choisi l’e-mail');
+    expect(html).not.toContain('aucun WhatsApp ne s’ouvre');
+    expect(html).not.toContain('notre équipe est prévenue');
   });
 
   it('ne présente jamais un paiement comme reçu (RM-10)', () => {
@@ -320,10 +370,62 @@ describe('page de confirmation', () => {
     expect(html).not.toContain('paiement confirmé');
   });
 
-  it('hors Abidjan : paiement intégral, frais inclus', () => {
+  it('retire la boîte « Paiement et livraison » : plus de grille ni de liste d’étapes sous « Et maintenant ? »', () => {
+    for (const zoneType of ['ABIDJAN', 'INTERIOR', 'INTERNATIONAL'] as const) {
+      const html = renderToStaticMarkup(<OrderConfirmation order={order({ zoneType })} depositAmount={2000} />);
+      expect(html).not.toContain('Paiement et livraison');
+      expect(html).not.toContain('class="order-notice"');
+      expect(html).not.toContain('vérifier les informations fournies');
+      expect(html).toContain('Et maintenant ?');
+    }
+  });
+
+  it('intérieur du pays : l’équipe contacte le client, aucun WhatsApp automatique', () => {
     const html = renderToStaticMarkup(<OrderConfirmation order={order({ zoneType: 'INTERIOR', placeLabel: 'Bouaké, Côte d’Ivoire', upfrontAmount: null })} depositAmount={2000} />);
-    expect(html).toContain('le paiement intégral de la commande est requis');
     expect(html).toContain('Bouaké, Côte d’Ivoire');
+    expect(html).toContain('Un e-mail de confirmation vous est envoyé à l’adresse indiquée dans votre commande');
+    expect(html).toContain('ne vous écrit sur WhatsApp, au numéro indiqué, qu’en cas de souci avec votre commande');
+    expect(html).not.toContain('wa.me');
+  });
+
+  describe('livraison hors d’Afrique', () => {
+    const abroad = (overrides: Partial<OrderCreated> = {}) => order({ zoneType: 'INTERNATIONAL', placeLabel: 'Paris, France', upfrontAmount: null, outsideAfrica: true, ...overrides });
+
+    it('WhatsApp s’ouvre vers l’équipe avec le message prérempli : texte, lien de secours, et rappel que les paiements bancaires ne sont pas disponibles', () => {
+      const html = renderToStaticMarkup(<OrderConfirmation order={abroad()} depositAmount={2000} />);
+      expect(html).toContain('WhatsApp s’ouvre sur la conversation avec notre équipe');
+      expect(html).toContain('wa.me/2250102030405');
+      expect(html).toContain('Ouvrir WhatsApp avec ma commande');
+      expect(html).toContain('Les paiements bancaires ne sont pas encore disponibles sur le site');
+      expect(html).toContain('TapTap Send');
+    });
+
+    it('ancienne commande « e-mail seulement » (le serveur ne fournit aucun lien) : aucune redirection, l’e-mail de confirmation est annoncé et l’équipe propose les moyens de paiement', () => {
+      const html = renderToStaticMarkup(<OrderConfirmation order={abroad({ whatsappUrl: null })} depositAmount={2000} />);
+      expect(html).not.toContain('wa.me');
+      expect(html).not.toContain('Ouvrir WhatsApp avec ma commande');
+      expect(html).not.toContain('Vous avez choisi l’e-mail');
+      expect(html).toContain('Un e-mail de confirmation vous est envoyé');
+      expect(html).toContain('notre équipe vous propose les moyens de paiement disponibles');
+    });
+
+    it('avec le lien : l’e-mail de confirmation est aussi annoncé (les deux coordonnées sont obligatoires)', () => {
+      const html = renderToStaticMarkup(<OrderConfirmation order={abroad()} depositAmount={2000} />);
+      expect(html).toContain('Un e-mail de confirmation vous est aussi envoyé');
+    });
+
+    it('numéro WhatsApp de la boutique non configuré : pas de lien, mais l’information reste claire', () => {
+      const html = renderToStaticMarkup(<OrderConfirmation order={abroad({ whatsappUrl: null })} depositAmount={2000} />);
+      expect(html).not.toContain('wa.me');
+      expect(html).toContain('Notre équipe vous contactera sur WhatsApp');
+      expect(html).toContain('Les paiements bancaires ne sont pas encore disponibles sur le site');
+    });
+
+    it('une commande sans le champ « hors Afrique » (gardée dans l’onglet avant ce changement) n’ouvre jamais WhatsApp', () => {
+      const html = renderToStaticMarkup(<OrderConfirmation order={order({ zoneType: 'INTERNATIONAL', placeLabel: 'Paris, France' })} depositAmount={2000} />);
+      expect(html).not.toContain('wa.me');
+      expect(html).not.toContain('WhatsApp s’ouvre');
+    });
   });
 });
 

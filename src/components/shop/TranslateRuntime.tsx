@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { clearPreferencesBrowserData, mayReadPreferences } from '@/lib/consent';
 import {
   GOOGLE_TRANSLATE_SCRIPT,
   INCLUDED_LANGUAGES,
@@ -8,6 +9,7 @@ import {
   TRANSLATE_INIT_CALLBACK,
   parseTranslateCookie,
 } from '@/lib/shop/language';
+import { usePreferencesConsent } from './useConsent';
 
 type TranslateWindow = Window & {
   [TRANSLATE_INIT_CALLBACK]?: () => void;
@@ -40,10 +42,17 @@ function protectReactFromTranslation(win: TranslateWindow) {
 /**
  * Charge Google Traduction SEULEMENT si la visiteuse a choisi une autre langue que le français (cookie `googtrans`) :
  * en français, aucune requête ne part vers Google. Le widget est caché ; l'interface visible est le <select> du menu.
+ * Rattaché aux PRÉFÉRENCES (lot 3) : si elles sont refusées, rien n'est chargé chez Google et le cookie de langue restant est effacé.
  */
 export function TranslateRuntime() {
+  const preferences = usePreferencesConsent();
   useEffect(() => {
+    if (preferences === 'pending') return; // hydratation en cours
     const win = window as TranslateWindow;
+    if (!mayReadPreferences(preferences)) {
+      if (parseTranslateCookie(document.cookie) !== SOURCE_LANGUAGE) clearPreferencesBrowserData(); // un reste d'avant le refus
+      return;
+    }
     if (parseTranslateCookie(document.cookie) === SOURCE_LANGUAGE) return;
     if (document.querySelector('script[data-google-translate]')) return;
 
@@ -58,7 +67,7 @@ export function TranslateRuntime() {
     script.async = true;
     script.dataset.googleTranslate = '';
     document.body.appendChild(script);
-  }, []);
+  }, [preferences]);
 
   return <div id={HOST_ID} className="gt-host" aria-hidden="true" />;
 }

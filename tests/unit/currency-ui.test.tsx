@@ -25,6 +25,8 @@ const inCurrency = (currency: Value['currency'], node: React.ReactNode, override
     choose: async () => true,
     acceptProposal: async () => undefined,
     declineProposal: () => undefined,
+    remembered: true,
+    rememberChoice: () => undefined,
     ...overrides,
   };
   return renderToStaticMarkup(<CurrencyContext.Provider value={value}>{node}</CurrencyContext.Provider>);
@@ -116,5 +118,33 @@ describe('sélecteur de devise', () => {
 
   it('un seul jeu de taux fixes par défaut : FCFA et euro', () => {
     expect(Object.keys(FIXED_RATES.perFcfa).sort()).toEqual(['EUR', 'XOF']);
+  });
+});
+
+describe('devise et préférences (lot 3) : la devise n’est gardée que si les préférences sont activées', () => {
+  it('préférences non activées et devise ≠ FCFA : une phrase le dit, avec UN bouton pour les activer', () => {
+    const html = inCurrency('EUR', <CurrencySelect />, { remembered: false });
+    expect(html).toContain('Ce choix vaut pour cette visite seulement');
+    expect(html).toContain('activez les préférences');
+    expect(html).toMatch(/<button type="button" class="link-button">Activer les préférences<\/button>/);
+    expect(html).toContain('role="status"');
+  });
+
+  it('préférences activées : aucune phrase ni bouton en plus', () => {
+    const html = inCurrency('EUR', <CurrencySelect />, { remembered: true });
+    expect(html).not.toContain('visite seulement');
+    expect(html).not.toContain('Activer les préférences');
+  });
+
+  it('en FCFA (la devise de paiement), il n’y a rien à retenir : aucune phrase', () => {
+    expect(inCurrency('XOF', <CurrencySelect />, { remembered: false })).not.toContain('visite seulement');
+  });
+
+  it('la page « Gérer mes cookies » dit aussi que le choix vaut pour la visite quand les préférences ne sont pas activées', async () => {
+    const { currencyChoiceStatus } = await import('@/content/devises');
+    expect(currencyChoiceStatus('EUR', false)).toContain('cette visite seulement');
+    expect(currencyChoiceStatus('EUR', true)).not.toContain('visite seulement');
+    expect(currencyChoiceStatus('EUR')).not.toContain('visite seulement'); // par défaut : comportement d'avant
+    expect(currencyChoiceStatus('XOF', false)).toBe('Les prix sont affichés en FCFA, la devise de paiement.');
   });
 });

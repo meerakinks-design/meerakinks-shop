@@ -1,4 +1,4 @@
-import { ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_OUTSIDE, ORDER_THANKS, deliveryFeeText, orderNoticeAbidjan } from '@/content/livraison';
+import { ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_CONTACT, ORDER_NOTICE_OUTSIDE, ORDER_THANKS, deliveryFeeText, orderNoticeAbidjan } from '@/content/livraison';
 import { NEWSLETTER_TEXT } from '@/content/newsletter';
 import { DELIVERY_STATUS_LABELS, type DeliveryStatusValue } from '@/lib/constants/order-status';
 import { LEVEL_ADVICE, LEVEL_LABELS, type UsageLevel } from '@/lib/monitoring/levels';
@@ -224,7 +224,7 @@ export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent 
     callout(`${escapeHtml(upfrontLabel)} : <strong style="font-size:17px;color:${BROWN};white-space:nowrap">${escapeHtml(upfront)}</strong>`),
     ...(input.customerNote ? [card('Note du client', paragraph(escapeHtml(input.customerNote).replace(/\n/g, '<br>')))] : []),
     card('Modalité de paiement annoncée', paragraph(escapeHtml(receipt.paymentTerms))),
-    card('À faire', `${paragraph(emailOnly ? 'Ce client a choisi l’e-mail (pas de WhatsApp) : écrivez-lui à l’adresse ci-dessus afin de :' : 'Contactez le client sur WhatsApp afin de :')}${stepList(steps)}`),
+    card('À faire', `${paragraph(emailOnly ? 'Ce client a choisi l’e-mail (pas de WhatsApp) : écrivez-lui à l’adresse ci-dessus afin de :' : 'Le client a reçu sa confirmation par e-mail. Pour cette commande, vous devez :')}${stepList(steps)}${emailOnly ? '' : paragraph(muted('Écrivez-lui sur WhatsApp (bouton ci-dessus) seulement en cas de souci avec sa commande.'))}`),
     ...(input.adminUrl ? [`<tr><td style="padding:0 24px 8px">${button('Ouvrir la commande', input.adminUrl)}</td></tr>`] : []),
     intro(muted('Le reçu est joint en PDF. Aucun paiement n’est enregistré à ce stade.')),
   ].join('');
@@ -249,7 +249,8 @@ export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent 
     '',
     `Modalité de paiement annoncée : ${receipt.paymentTerms}`,
     '',
-    `À faire : ${emailOnly ? 'écrivez au client par e-mail (pas de WhatsApp)' : 'contactez le client sur WhatsApp'} afin de : ${steps.join(' ; ')}.`,
+    emailOnly ? `À faire : écrivez au client par e-mail (pas de WhatsApp) afin de : ${steps.join(' ; ')}.` : `À faire : ${steps.join(' ; ')}.`,
+    ...(emailOnly ? [] : ['Le client a reçu sa confirmation par e-mail. Écrivez-lui sur WhatsApp seulement en cas de souci avec sa commande.']),
     'Le reçu est joint en PDF. Aucun paiement n’est enregistré à ce stade.',
   ].join('\n');
 
@@ -285,7 +286,7 @@ export function buildCustomerReceivedEmail(input: CustomerEmailInput): EmailCont
     card('Récapitulatif', linesTable(receipt)),
     card('Livraison', `${paragraph(`<strong>${escapeHtml(placeOf(receipt))}</strong>`)}${paragraph(muted(escapeHtml(`${delayOf(receipt)} ${DELAY_DISCLAIMER}`)))}`),
     callout(`<strong>Paiement</strong><br>${escapeHtml(notice)}`),
-    card('Et ensuite ?', `${paragraph('Après réception de la commande, l’équipe vous écrit par e-mail, à cette adresse, afin de :')}${stepList(steps)}`),
+    card('Et ensuite ?', `${paragraph('Après réception de la commande, notre équipe se charge de :')}${stepList(steps)}${paragraph(escapeHtml(ORDER_NOTICE_CONTACT))}`),
     ...(input.newsletterConfirmUrl
       ? [card(NEWSLETTER_TEXT.orderReceipt.title, `${paragraph(escapeHtml(NEWSLETTER_TEXT.orderReceipt.body))}${button(NEWSLETTER_TEXT.orderReceipt.button, input.newsletterConfirmUrl)}`)]
       : []),
@@ -305,7 +306,8 @@ export function buildCustomerReceivedEmail(input: CustomerEmailInput): EmailCont
     '',
     notice,
     `${delayOf(receipt)} ${DELAY_DISCLAIMER}`,
-    `Après réception de la commande, l’équipe vous écrit par e-mail, à cette adresse, afin de : ${steps.join(' ; ')}.`,
+    `Après réception de la commande, notre équipe se charge de : ${steps.join(' ; ')}.`,
+    ORDER_NOTICE_CONTACT,
     ...(input.newsletterConfirmUrl ? ['', `${NEWSLETTER_TEXT.orderReceipt.body} ${input.newsletterConfirmUrl}`] : []),
     ...(contact.length > 0 ? ['', `Une question ? ${contact.join(' · ')}`] : []),
   ].join('\n');

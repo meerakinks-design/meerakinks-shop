@@ -32,7 +32,7 @@ const PULSE_MS = 450;
 /**
  * Chiffres clés de la section guide : « 50+ clientes livrées » (compteur au défilement), « 99 % de satisfaction » (compteur progressif
  * dans un anneau qui se remplit), la livraison en Côte d'Ivoire et à l'international (globe terrestre en ASCII qui tourne, itinéraires qui se tracent)
- * et le tarif de livraison et d'expédition « à partir de » (dans la devise choisie par la visiteuse).
+ * et le tarif de livraison et d'expédition « à partir de » (compteur au défilement lui aussi, dans la devise choisie par la visiteuse).
  * Mise en page (5 déc. 2026) : les chiffres forment la colonne de DROITE et défilent ; le titre et le texte restent fixes à gauche (voir stage.css).
  * Le HTML du serveur contient déjà les chiffres FINAUX : l'animation ne se joue que dans le navigateur, une fois, à l'arrivée à l'écran,
  * et pas du tout si « mouvement réduit » est demandé. Les lecteurs d'écran lisent toujours le chiffre final, jamais le défilement des nombres.
@@ -77,12 +77,20 @@ function ClientsCounter({ value, suffix, label }: CounterCopy) {
   );
 }
 
-/** « 1 000 FCFA » (ou l'équivalent dans la devise choisie) : le montant minimum des frais de livraison et d'expédition. Pas d'animation : un tarif, pas un compteur. */
+/**
+ * « 1 000 FCFA » (ou l'équivalent dans la devise choisie) : le tarif le plus bas des frais de livraison et d'expédition (« à partir de »). Comme le « 50+ » (5 déc. 2026),
+ * le chiffre défile de 0 jusqu'au tarif quand la carte arrive à l'écran, puis s'arrête sur la valeur exacte (la même règle pour tous les compteurs :
+ * le HTML du serveur contient déjà le tarif final, aucun défilement en « mouvement réduit », les lecteurs d'écran lisent toujours le tarif final).
+ * Le défilement se joue en FCFA et chaque étape est convertie par le même `format` que tous les prix du site : le dernier pas tombe exactement sur `format(amount)`.
+ */
 function FeesFrom({ amount, label }: { amount: number; label: string }) {
   const { format } = useCurrency();
+  const { ref, t } = useInViewProgress<HTMLDivElement>(COUNT_MS, 150);
   return (
-    <div className="trust-body">
-      <p className="trust-figure trust-figure-price">{format(amount)}</p>
+    <div ref={ref} className="trust-body">
+      <p className="trust-figure trust-figure-price">
+        <Figure shown={format(countAt(amount, t))} final={format(amount)} />
+      </p>
       <p className="trust-label">{label}</p>
     </div>
   );

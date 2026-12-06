@@ -20,7 +20,7 @@ export function faqItems(depositAmount: number, storeName = 'Meëra Kinks', dela
     {
       question: 'Comment passer une commande ?',
       answer:
-        'Choisissez vos produits, ajoutez-les au panier puis remplissez le formulaire de commande. Votre commande est enregistrée sur le site. Notre équipe vous contacte ensuite sur WhatsApp pour vérifier les informations, confirmer la disponibilité et vous communiquer les modalités de paiement et de livraison.',
+        'Choisissez vos produits, ajoutez-les au panier puis remplissez le formulaire de commande, avec votre numéro WhatsApp et votre adresse e-mail (les deux sont obligatoires). Votre commande est enregistrée sur le site et vous recevez une confirmation par e-mail, puis un e-mail à chaque étape. Notre équipe vérifie les informations, confirme la disponibilité et vous communique les modalités de paiement et de livraison. Elle ne vous écrit sur WhatsApp qu’en cas de souci avec votre commande.',
     },
     {
       question: 'Quels sont les moyens de paiement ?',
@@ -53,7 +53,7 @@ export function faqItems(depositAmount: number, storeName = 'Meëra Kinks', dela
     {
       question: `Comment contacter ${storeName} ?`,
       answer:
-        'Vous pouvez nous écrire sur WhatsApp ou utiliser le formulaire de contact. Après l’envoi de votre commande, notre équipe peut également vous contacter sur WhatsApp pour confirmer les informations utiles.',
+        'Vous pouvez nous écrire sur WhatsApp ou utiliser le formulaire de contact. Après l’envoi de votre commande, la confirmation et le suivi arrivent par e-mail ; notre équipe ne vous contacte sur WhatsApp qu’en cas de souci avec votre commande.',
     },
   ];
 }

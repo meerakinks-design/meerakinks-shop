@@ -26,7 +26,8 @@ export const HOURS_DISPLAY_LIMIT = 72;
 export const DELAY_MAX_HOURS = 24 * 120;
 
 /** Phrase qui accompagne TOUT délai affiché. Le point de départ du délai n'est pas encore confirmé (question 27) : on ne l'invente pas. */
-export const DELAY_DISCLAIMER = 'L’équipe vous confirme le délai exact sur WhatsApp.';
+// Sans canal nommé (5 déc. 2026) : la confirmation arrive par e-mail et WhatsApp ne sert plus qu'en cas de souci, donc on ne promet plus « sur WhatsApp ».
+export const DELAY_DISCLAIMER = 'L’équipe vous confirme le délai exact.';
 
 type MaybeHours = number | null | undefined;
 

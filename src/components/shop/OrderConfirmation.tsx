@@ -1,23 +1,26 @@
 import Link from 'next/link';
-import { ORDER_THANKS } from '@/content/livraison';
+import { CONFIRMATION_NEXT, ORDER_THANKS } from '@/content/livraison';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { formatFcfa } from '@/lib/money';
 import { deliveryNoticeLines, type DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { WHATSAPP_HANDOFF_ENABLED } from '@/lib/shop/whatsapp';
 import type { OrderCreated, OrderRecap } from '@/lib/shop/order-types';
-import { OrderNotice, OrderTotals } from './OrderSummary';
+import { OrderTotals } from './OrderSummary';
 import { PayOnline } from './PayOnline';
 import { PaymentReceivedProvider } from './PaymentReceivedProvider';
 import { ReceiptPrinter } from './ReceiptPrinter';
 
 /**
- * Confirmation d'une commande ENREGISTRÉE (§6.4). Plus de bouton WhatsApp : dès que le reçu est téléchargé, le reçu ouvre tout
- * seul WhatsApp (2 s plus tard) avec le message déjà rédigé à partir de la commande en base ; le client n'a plus qu'à l'envoyer
- * (action manuelle, RM-36). Un paiement n'est présenté comme reçu qu'une fois vérifié auprès du prestataire et enregistré (RM-10) : le reçu passe alors à « PAIEMENT REÇU ».
+ * Confirmation d'une commande ENREGISTRÉE (§6.4). WhatsApp ne s'ouvre tout seul que pour une commande à livrer HORS d'Afrique (décision du
+ * 5 décembre 2026) : une fois le reçu téléchargé, le reçu ouvre la conversation avec la vendeuse (2 s plus tard), message déjà rédigé à
+ * partir de la commande en base, qui lui demande de proposer les moyens de paiement disponibles ; le client n'a plus qu'à l'envoyer (action
+ * manuelle, RM-36). Partout ailleurs (Abidjan, intérieur du pays, Afrique) : aucune ouverture ; le client a donné son e-mail (confirmation
+ * puis un e-mail à chaque étape) ET son numéro WhatsApp (l'équipe ne l'utilise qu'en cas de souci). Le serveur décide (`whatsappUrl` est null
+ * dans ces cas) ; cette page ne fait que l'afficher. Un paiement n'est présenté comme reçu qu'une fois vérifié auprès du prestataire et
+ * enregistré (RM-10) : le reçu passe alors à « PAIEMENT REÇU ».
  */
 export function OrderConfirmation({
   order,
-  depositAmount,
   storeName,
   deliveryNotes,
   variant = 'page',
@@ -25,7 +28,8 @@ export function OrderConfirmation({
   returnedFromPayment = false,
 }: {
   order: OrderCreated;
-  depositAmount: number;
+  /** Gardé pour les appelants existants : la boîte « Paiement et livraison » (qui l'utilisait) a été retirée de la confirmation. */
+  depositAmount?: number;
   storeName?: string;
   /** Précisions de la vendeuse sur les délais (réglages de livraison). */
   deliveryNotes?: DeliveryNotes;
@@ -37,8 +41,10 @@ export function OrderConfirmation({
   returnedFromPayment?: boolean;
 }) {
   const inModal = variant === 'modal';
-  // Désactivé : pas d'ouverture automatique de WhatsApp, pas de lien ; l'équipe contacte le client (voir WHATSAPP_HANDOFF_ENABLED).
-  const whatsappUrl = WHATSAPP_HANDOFF_ENABLED ? order.whatsappUrl : null;
+  // Le serveur ne fournit le lien que pour une livraison hors d'Afrique ; la page le revérifie ici
+  // (une commande gardée dans l'onglet avant ce changement n'a pas le champ : aucun lien), et l'interrupteur général le coupe aussi.
+  const outsideAfrica = order.outsideAfrica === true;
+  const whatsappUrl = WHATSAPP_HANDOFF_ENABLED && outsideAfrica ? order.whatsappUrl : null;
   // Le reçu n'a besoin que du récapitulatif, plus le lien WhatsApp qu'il ouvre après le téléchargement.
   const receipt: OrderRecap = {
     reference: order.reference,
@@ -86,16 +92,14 @@ export function OrderConfirmation({
 
         <section aria-labelledby="order-next-title" className="order-next">
           <h2 id="order-next-title">Et maintenant ?</h2>
-          {order.contactChannel === 'EMAIL' ? (
-            <p>Vous avez choisi l’e-mail : aucun WhatsApp ne s’ouvre. Un e-mail de confirmation vous est envoyé, notre équipe est prévenue et vous écrira à l’adresse indiquée dans votre commande.</p>
-          ) : whatsappUrl ? (
+          {outsideAfrica ? (
             <>
-              <p>Votre reçu se télécharge, puis WhatsApp s’ouvre tout seul avec votre commande : le message est déjà rédigé, il ne reste qu’à l’envoyer à notre équipe.</p>
+              <p>{whatsappUrl ? CONFIRMATION_NEXT.outsideAfrica.handoff : CONFIRMATION_NEXT.outsideAfrica.noLink}</p>
+              <p>{CONFIRMATION_NEXT.outsideAfrica.payment}</p>
             </>
           ) : (
-            <p>L’équipe vous contactera sur WhatsApp, au numéro indiqué dans votre commande.</p>
+            <p>{CONFIRMATION_NEXT.standard}</p>
           )}
-          <OrderNotice zoneType={order.zoneType} depositAmount={depositAmount} />
         </section>
 
         <p>

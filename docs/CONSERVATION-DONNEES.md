@@ -46,6 +46,13 @@ La réponse indique le nombre de clients anonymisés, ignorés, en échec et res
 
 Vercel (offre Hobby) : la tâche s'exécute une fois par jour, avec une précision d'environ ±59 minutes.
 
+### Cookies de consentement (lot 3)
+
+- **Deux cookies, un par catégorie** : `boutique_consent` (mesure d'audience, inchangé) et `boutique_consent_prefs` (préférences : devise et langue). Chacun est gardé `CONSENT_COOKIE_DAYS` (180) jours et ne contient que « granted » ou « denied ». Ils sont **nécessaires** : sans eux, le site ne pourrait pas retenir le choix.
+- **Préférences refusées** : la devise (`boutique_devise`), le repère « pays déjà vérifié » (stockage de l'onglet) et la langue (`googtrans`, effacée sous tous ses domaines) sont **effacés**, et rien n'est réécrit ; la devise et la langue ne valent alors que pour la visite en cours. Google Traduction n'est pas chargé.
+- **Visiteur d'avant la mise à jour** (préférences « jamais interrogées ») : la devise et la langue qu'il avait lui-même choisies sont conservées ; rien de nouveau n'est écrit tant qu'il n'a pas activé les préférences. La bannière n'est pas rejouée.
+- **Mesure d'audience refusée** : comme avant, les identifiants d'analytique sont effacés ; les préférences ne sont pas touchées.
+
 ### Newsletter (lot 2)
 
 - **Inscription en attente** (jamais confirmée) : supprimée par la tâche quotidienne au bout de `PENDING_PURGE_DAYS` (7) jours, sans condition (`src/lib/constants/newsletter.ts`). La tâche des e-mails (`/api/cron/send-emails`) fait aussi ce nettoyage.

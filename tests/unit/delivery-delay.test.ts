@@ -93,7 +93,8 @@ describe('résumé par type (FAQ, source unique RM-41)', () => {
 describe('textes affichés avec un délai', () => {
   it('commencent par « Délai indicatif » et ajoutent les précisions de la vendeuse', () => {
     const lines = deliveryNoticeLines({ minHours: 24, maxHours: 24 }, { leadTimeNote: 'À compter de la confirmation.', rules: 'Livraison du lundi au samedi.' });
-    expect(lines[0]).toBe('Délai indicatif : 24 h. L’équipe vous confirme le délai exact sur WhatsApp.');
+    expect(lines[0]).toBe('Délai indicatif : 24 h. L’équipe vous confirme le délai exact.');
+    expect(lines[0]).not.toContain('WhatsApp'); // plus de « premier contact par WhatsApp »
     expect(lines).toHaveLength(3);
     expect(deliveryNoticeLines({ minHours: 72, maxHours: 72 })).toHaveLength(1);
   });

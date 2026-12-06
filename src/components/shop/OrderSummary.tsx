@@ -1,11 +1,4 @@
-import {
-  ORDER_NOTICE_CONFIRMATION_INTRO,
-  ORDER_NOTICE_CONFIRMATION_STEPS,
-  ORDER_NOTICE_OUTSIDE,
-  ORDER_NOTICE_TITLE,
-  deliveryFeeText,
-  orderNoticeAbidjan,
-} from '@/content/livraison';
+import { deliveryFeeText } from '@/content/livraison';
 import { upfrontLabel } from '@/content/receipt';
 import type { ZoneTypeValue } from '@/lib/constants/order';
 import { formatFcfa } from '@/lib/money';
@@ -45,21 +38,5 @@ export function OrderTotals({ subtotal, deliveryFee, total, upfrontAmount, zoneT
       </dl>
       <CurrencyNote variant="checkout" totalFcfa={total ?? subtotal} />
     </>
-  );
-}
-
-/** Note d'information sur le paiement et la livraison, visible AVANT la validation (RM-11) : texte validé, annexe B. */
-export function OrderNotice({ zoneType, depositAmount }: { zoneType: ZoneTypeValue; depositAmount: number }) {
-  return (
-    <section className="order-notice" aria-label={ORDER_NOTICE_TITLE}>
-      <h3>{ORDER_NOTICE_TITLE}</h3>
-      <p>{zoneType === 'ABIDJAN' ? orderNoticeAbidjan(depositAmount) : ORDER_NOTICE_OUTSIDE}</p>
-      <p>{ORDER_NOTICE_CONFIRMATION_INTRO}</p>
-      <ul>
-        {ORDER_NOTICE_CONFIRMATION_STEPS.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ul>
-    </section>
   );
 }

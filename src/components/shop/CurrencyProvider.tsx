@@ -14,7 +14,9 @@ import {
   type CurrencyCode,
   type ExchangeRates,
 } from '@/lib/currency';
+import { mayReadPreferences, mayWritePreferences, setPreferencesConsent } from '@/lib/consent';
 import { formatFcfa } from '@/lib/money';
+import { usePreferencesConsent } from './useConsent';
 
 export interface CurrencyProposal {
   currency: CurrencyCode;
@@ -31,10 +33,14 @@ export interface CurrencyContextValue {
   /** Le dernier choix a échoué : le taux de la devise n'est pas disponible. */
   unavailable: boolean;
   format: (amountFcfa: number) => string;
-  /** Choisit une devise et la mémorise. false : taux indisponible, l'affichage ne change pas. */
+  /** Choisit une devise. Elle est gardée d'une visite à l'autre SEULEMENT si les préférences sont activées. false : taux indisponible. */
   choose: (code: CurrencyCode) => Promise<boolean>;
   acceptProposal: () => Promise<void>;
   declineProposal: () => void;
+  /** Les préférences sont activées : la devise choisie est gardée d'une visite à l'autre. */
+  remembered: boolean;
+  /** Le visiteur active les préférences (une seule catégorie) et garde la devise affichée. */
+  rememberChoice: () => void;
 }
 
 // Valeur par défaut = FCFA partout : le HTML rendu par le serveur, les tests et tout composant hors fournisseur affichent des FCFA.
@@ -47,6 +53,8 @@ const DEFAULT_VALUE: CurrencyContextValue = {
   choose: async () => false,
   acceptProposal: async () => undefined,
   declineProposal: () => undefined,
+  remembered: false,
+  rememberChoice: () => undefined,
 };
 
 /** Exporté pour les tests : ils fournissent une devise sans passer par le navigateur. */
@@ -122,14 +130,25 @@ function markCheckedThisSession(): void {
   }
 }
 
+// Repère « pays déjà vérifié » : dans le stockage de l'onglet SEULEMENT si les préférences sont activées. Sinon, en mémoire : il vaut tant
+// que le site reste ouvert (la navigation d'une page à l'autre ne reposera pas la question) et ne laisse rien dans le navigateur.
+let checkedInMemory = false;
+const wasChecked = (): boolean => checkedInMemory || wasCheckedThisSession();
+function markChecked(persist: boolean): void {
+  checkedInMemory = true;
+  if (persist) markCheckedThisSession();
+}
+
 /**
  * Devise d'affichage des prix. Première image identique pour tous, serveur compris (FCFA) : les pages restent statiques. Après
  * l'affichage :
- *  - une devise déjà choisie (cookie `boutique_devise`) est appliquée ;
+ *  - une devise déjà choisie (cookie `boutique_devise`) est appliquée, sauf si le visiteur a REFUSÉ les préférences ;
  *  - sinon, UNE demande au serveur donne la devise du pays du visiteur ; si ce n'est pas le FCFA et que son taux est connu, la
- *    proposition s'affiche (avec ou sans consentement aux cookies de mesure : ce n'est pas de la mesure) ;
+ *    proposition s'affiche (avec ou sans consentement à la mesure d'audience : ce n'est pas de la mesure) ; un visiteur qui a refusé
+ *    les préférences ne reçoit aucune proposition (il peut toujours choisir lui-même dans le menu) ;
  *  - un visiteur dont le pays paie en FCFA ne voit rien et n'est plus interrogé pendant la session.
- * Le cookie n'est posé que lorsque le visiteur choisit lui-même.
+ * Le cookie n'est posé que lorsque le visiteur choisit lui-même ET que les préférences sont activées ; sinon le choix vaut pour la
+ * visite en cours (en mémoire), rien n'est écrit dans le navigateur.
  */
 export function CurrencyProvider({ children }: { children: ReactNode }) {
   const [chosen, setChosen] = useState<CurrencyCode>(BASE_CURRENCY);
@@ -138,6 +157,11 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   const [unavailable, setUnavailable] = useState(false);
   const ratesRef = useRef(rates);
   ratesRef.current = rates;
+  const preferences = usePreferencesConsent();
+  const preferencesRef = useRef(preferences);
+  preferencesRef.current = preferences;
+  const chosenRef = useRef(chosen);
+  chosenRef.current = chosen;
 
   const load = useCallback(async () => {
     const answer = await requestCurrency();
@@ -149,25 +173,27 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (preferences === 'pending') return; // hydratation en cours : le choix sur les préférences n'est pas encore lu
+    if (!mayReadPreferences(preferences)) return; // préférences refusées : rien n'est appliqué ni proposé
     const saved = readSavedCurrency();
     if (saved) {
       if (saved !== BASE_CURRENCY) {
-        setChosen(saved);
+        if (saved !== chosenRef.current) setChosen(saved);
         void load();
       }
       return;
     }
-    if (wasCheckedThisSession()) return;
+    if (wasChecked()) return;
     let cancelled = false;
     void load().then((answer) => {
       if (cancelled || !answer) return;
       if (answer.suggested && hasRate(answer.suggested, answer.rates)) setProposal({ currency: answer.suggested, from: answer.from });
-      else markCheckedThisSession();
+      else markChecked(mayWritePreferences(preferencesRef.current));
     });
     return () => {
       cancelled = true;
     };
-  }, [load]);
+  }, [load, preferences]);
 
   const choose = useCallback(
     async (code: CurrencyCode): Promise<boolean> => {
@@ -181,8 +207,9 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
       setUnavailable(false);
       setChosen(code);
       setProposal(null);
-      saveCurrency(code);
-      markCheckedThisSession();
+      const persist = mayWritePreferences(preferencesRef.current);
+      if (persist) saveCurrency(code); // sans « oui » aux préférences, le choix vaut pour la visite en cours : aucun cookie
+      markChecked(persist);
       return true;
     },
     [load],
@@ -196,8 +223,15 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
 
   const declineProposal = useCallback(() => {
     setProposal(null);
-    saveCurrency(BASE_CURRENCY);
-    markCheckedThisSession();
+    const persist = mayWritePreferences(preferencesRef.current);
+    if (persist) saveCurrency(BASE_CURRENCY);
+    markChecked(persist);
+  }, []);
+
+  const rememberChoice = useCallback(() => {
+    setPreferencesConsent('granted');
+    saveCurrency(chosenRef.current);
+    markChecked(true);
   }, []);
 
   const currency = hasRate(chosen, rates) ? chosen : BASE_CURRENCY;
@@ -211,8 +245,10 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
       choose,
       acceptProposal,
       declineProposal,
+      remembered: preferences === 'granted',
+      rememberChoice,
     }),
-    [currency, rates, proposal, unavailable, choose, acceptProposal, declineProposal],
+    [currency, rates, proposal, unavailable, choose, acceptProposal, declineProposal, preferences, rememberChoice],
   );
 
   return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;

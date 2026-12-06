@@ -301,18 +301,20 @@ body:has(dialog[open]) { overflow: hidden; }
 .cart-zone-pill { min-height: 2.5rem; padding: 0 0.9rem; border: 2px solid var(--color-brown); border-radius: var(--radius-blob); background: transparent; color: var(--color-brown); font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer; }
 .cart-zone-pill[aria-pressed='true'] { background: var(--color-brown); color: var(--color-beige); }
 .cart-zone-pill:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
-.cart-info.faq-list details p.cart-zone-fee { display: grid; gap: 0.15rem; font-size: 1rem; }
-.cart-zone-fee strong { font-weight: 800; }
-.cart-zone-fee span { font-size: 1.25rem; font-weight: 800; color: var(--color-terracotta); }
 .cart-info-more .link-button { display: inline-flex; align-items: center; font-weight: 700; }
 /* Dans la fiche produit (texte centré sur téléphone), l'accordéon reste lisible, aligné à gauche. */
 .product-info .cart-info { text-align: left; }
-.pay-grid { width: calc(100% - 2 * var(--space-4)); margin: 0 var(--space-4) var(--space-3); border-collapse: collapse; font-size: 0.9375rem; }
+.pay-grid { width: calc(100% - 2 * var(--space-4)); margin: 0 var(--space-4) var(--space-3); border-collapse: collapse; font-size: 0.875rem; line-height: 1.35; }
 .pay-grid th, .pay-grid td { padding: 0.5rem 0.6rem; text-align: left; vertical-align: top; border-bottom: 1px dashed var(--color-border); }
 .pay-grid thead th { font-size: 0.8125rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-muted); }
 .pay-grid tbody th { font-weight: 700; }
 .pay-grid tr.is-selected { background: color-mix(in srgb, var(--color-orange) 18%, transparent); }
 .pay-grid tr.is-selected th, .pay-grid tr.is-selected td { font-weight: 800; color: var(--color-brown); }
+.pay-grid td:nth-child(2) { font-weight: 700; color: var(--color-terracotta); }
+.cart-info-section { border-top: 1px dashed var(--color-border); margin-inline: var(--space-4); padding-bottom: var(--space-1); }
+.cart-info-section h3 { margin: 0; padding: var(--space-3) 0 var(--space-1); font-size: 0.8125rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-brown); }
+.cart-info.faq-list details .cart-info-section p { padding: 0 0 var(--space-2); }
+.cart-info.faq-list details .cart-info-section p:last-child { padding-bottom: var(--space-2); }
 .cart-info.faq-list ul.pay-steps { margin: 0; padding: 0 var(--space-4) var(--space-3) calc(var(--space-4) + 1.25rem); font-size: 0.9375rem; line-height: 1.5; }
 .cart-lines { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; }
 .cart-line { display: grid; grid-template-columns: 5.5rem 1fr; gap: var(--space-3); padding-block: var(--space-4); border-bottom: 1px dashed var(--line-strong); }
@@ -353,7 +355,7 @@ body:has(dialog[open]) { overflow: hidden; }
 /* ---------- Commande (modal) et confirmation ---------- */
 .checkout-form { display: grid; gap: var(--space-4); }
 .checkout-recap { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); }
-.checkout-recap h3, .order-notice h3 { font-size: 1rem; margin: 0; }
+.checkout-recap h3 { font-size: 1rem; margin: 0; }
 .checkout-recap ul, .order-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .checkout-recap li, .order-lines li { display: flex; justify-content: space-between; gap: var(--space-3); }
 .checkout-recap li span:first-child, .order-lines li span:first-child { overflow-wrap: anywhere; }
@@ -383,9 +385,6 @@ body:has(dialog[open]) { overflow: hidden; }
 .order-totals-main { font-size: 1.125rem; padding-block: var(--space-2); border-block: 1px solid var(--color-border); }
 .order-totals-main dt { color: inherit; font-weight: 700; }
 .order-totals-main dd { font-weight: 700; }
-.order-notice { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); font-size: 0.9375rem; }
-.order-notice p, .order-notice ul { margin: 0; }
-.order-notice ul { padding-left: 1.25rem; }
 .checkout-alert { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius); border: 1px solid var(--color-danger, #b3261e); }
 .checkout-alert p, .checkout-alert ul { margin: 0; }
 .checkout-alert ul { padding-left: 1.25rem; }

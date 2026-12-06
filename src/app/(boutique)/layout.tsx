@@ -87,7 +87,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         {/* Les modals (menu, panier, commande, confirmation) vivent dans le layout, entrent par la droite et partagent le même mécanisme. */}
         <MenuModal storeName={settings.storeName} showCollections={showCollections} showContact={showContact} socials={socials} />
         <CartModal depositAmount={settings.depositAmount} storeName={settings.storeName} />
-        {CHECKOUT_ENABLED && <CheckoutModal depositAmount={settings.depositAmount} zones={zones} deliveryNotes={delivery.notes} />}
+        {CHECKOUT_ENABLED && <CheckoutModal depositAmount={settings.depositAmount} zones={zones} deliveryNotes={delivery.notes} storeName={settings.storeName} />}
         <ConfirmationModal depositAmount={settings.depositAmount} storeName={settings.storeName} deliveryNotes={delivery.notes} />
         <ModalRouteSync />
         <PageTransition />

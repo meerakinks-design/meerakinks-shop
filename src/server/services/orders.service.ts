@@ -11,7 +11,8 @@ import { effectivePrice, isOutOfStock } from '@/lib/shop/product-display';
 import { resolvePrice } from '@/lib/shop/promotion-pricing';
 import { bundleComponentSlugs as bundleComponentSlugsOf, expandStockClaims } from '@/lib/shop/stock';
 import { planStockRestoration } from '@/lib/shop/order-admin';
-import { whatsappLink } from '@/lib/shop/whatsapp';
+import { isOutsideAfrica } from '@/lib/shop/destination-region';
+import { shouldHandOffToWhatsapp, whatsappLink } from '@/lib/shop/whatsapp';
 import type { OrderInput } from '@/lib/validation/order.schema';
 import { prisma } from '@/server/db';
 import { HttpError } from '@/server/http';
@@ -94,8 +95,11 @@ function toRecap(row: OrderRow): OrderRecap {
 
 function toOrderCreated(row: OrderRow, settings: Pick<SettingsRow, 'storeName' | 'sellerWhatsApp' | 'depositAmount'>): OrderCreated {
   const recap = toRecap(row);
-  // Client « e-mail » : aucune redirection vers WhatsApp (la vendeuse est alertée par e-mail et écrit au client).
+  // Ancienne commande d'un client « e-mail seulement » (avant les deux champs obligatoires) : pas de numéro, donc aucun lien WhatsApp. Les nouvelles commandes ont toujours un numéro.
   const emailOnly = isEmailOnlyPhone(row.customer.phone);
+  // Livraison hors d'Afrique : pas de paiement en ligne, la vendeuse propose le moyen de paiement. Seul cas où WhatsApp s'ouvre vers elle.
+  const outsideAfrica = isOutsideAfrica(row.zoneType, row.shippingCountry);
+  const handOff = shouldHandOffToWhatsapp({ zoneType: row.zoneType, country: row.shippingCountry, emailOnly });
   // Délai indicatif : celui de la zone choisie, sinon celui de son type (RM-47).
   const deliveryDelay = effectiveDelay(row.zoneType, row.deliveryZone?.deliveryMinHours, row.deliveryZone?.deliveryMaxHours);
   const message = buildOrderMessage({
@@ -107,12 +111,13 @@ function toOrderCreated(row: OrderRow, settings: Pick<SettingsRow, 'storeName' |
     note: row.customerNote,
     // À Abidjan, on annonce l'acompte de CETTE commande (celui qui a été enregistré).
     depositAmount: row.zoneType === 'ABIDJAN' ? (row.upfrontAmount ?? settings.depositAmount) : settings.depositAmount,
+    outsideAfrica,
   });
   return {
     ...recap,
     deliveryDelay,
-    whatsappUrl: emailOnly ? null : whatsappLink(settings.sellerWhatsApp, message),
-    contactChannel: emailOnly ? 'EMAIL' : 'WHATSAPP',
+    whatsappUrl: handOff ? whatsappLink(settings.sellerWhatsApp, message) : null,
+    outsideAfrica,
     ...(row.createdAt instanceof Date ? { createdAt: row.createdAt.toISOString() } : {}),
   };
 }
@@ -211,12 +216,12 @@ async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Pro
   const upfrontAmount = computeUpfrontAmount(input.zoneType, { depositAmount: settings.depositAmount, subtotal, total });
   const paymentStatus = initialPaymentStatus(input.zoneType);
 
-  // Fiche client retrouvée ou créée par téléphone (RM-15). Les coordonnées les plus récentes l'emportent ; la commande
-  // garde sa propre copie dans le reçu figé.
+  // Fiche client retrouvée ou créée par téléphone (RM-15). Les coordonnées les plus récentes l'emportent (le numéro WhatsApp ET l'adresse
+  // e-mail sont toujours fournis) ; la commande garde sa propre copie dans le reçu figé.
   const customer = await tx.customer.upsert({
     where: { phone: input.phoneE164 },
-    create: { fullName: input.fullName, phone: input.phoneE164, email: input.email ?? null },
-    update: { fullName: input.fullName, ...(input.email ? { email: input.email } : {}) },
+    create: { fullName: input.fullName, phone: input.phoneE164, email: input.email },
+    update: { fullName: input.fullName, email: input.email },
     select: { id: true },
   });
 
@@ -226,7 +231,7 @@ async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Pro
     issuedAt: new Date(),
     shop: { name: settings.storeName, legalName: settings.legalName, address: settings.address, contactPhone: settings.contactPhone, contactEmail: settings.contactEmail },
     depositAmount: settings.depositAmount,
-    customer: { fullName: input.fullName, phone: input.phoneE164, email: input.email ?? null },
+    customer: { fullName: input.fullName, phone: input.phoneE164, email: input.email },
     delivery: { zoneType: input.zoneType, country: destination.country, city: destination.city, address: shippingAddress, delay: destination.delay },
     lines: lines.map(({ name, unitPrice, quantity, lineTotal: total }) => ({ name, unitPrice, quantity, lineTotal: total })),
     subtotal,
@@ -237,10 +242,11 @@ async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Pro
 
   // RM-34 : la ligne d'envoi naît dans la transaction de la commande ; l'envoi (étape 9) se fait après, et un cron
   // reprend les échecs. La clé de déduplication empêche les doublons.
+  // L'adresse e-mail est obligatoire : le client reçoit TOUJOURS la confirmation, puis un e-mail à chaque étape (changements de statut, paiement).
   const emails: Prisma.EmailNotificationCreateWithoutOrderInput[] = [
     { type: 'NEW_ORDER_SELLER', toEmail: settings.notificationEmail, dedupeKey: `${reference}:NEW_ORDER_SELLER` },
+    { type: 'ORDER_RECEIVED_CUSTOMER', toEmail: input.email, dedupeKey: `${reference}:ORDER_RECEIVED_CUSTOMER` },
   ];
-  if (input.email) emails.push({ type: 'ORDER_RECEIVED_CUSTOMER', toEmail: input.email, dedupeKey: `${reference}:ORDER_RECEIVED_CUSTOMER` });
 
   const row = await tx.order.create({
     data: {

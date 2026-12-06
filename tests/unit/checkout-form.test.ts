@@ -30,7 +30,7 @@ describe('createIdempotencyKey', () => {
 });
 
 describe('buildOrderPayload', () => {
-  const values = { ...emptyCheckoutValues(), fullName: 'Awa Koné', contactChannel: 'WHATSAPP' as const, phone: '07 00 00 00 00', placeName: 'Cocody', address: 'Riviera Palmeraie', infoConfirmed: true };
+  const values = { ...emptyCheckoutValues(), fullName: 'Awa Koné', phone: '07 00 00 00 00', email: 'awa@example.com', placeName: 'Cocody', address: 'Riviera Palmeraie', infoConfirmed: true };
   const items = [{ productId: 'prod_a', quantity: 2, name: 'ne doit pas partir', unitPrice: 1 }];
 
   it('n’envoie que des identifiants et des quantités : jamais de prix, de nom de produit ni de total (D-10)', () => {
@@ -42,13 +42,11 @@ describe('buildOrderPayload', () => {
 
   it('la case « recevoir les offres » : jamais cochée d’avance, transmise seulement avec une adresse e-mail', () => {
     expect(emptyCheckoutValues().newsletterOptIn).toBe(false);
-    const byEmail = { ...values, contactChannel: 'EMAIL' as const, email: 'awa@example.com', phone: '' };
-    expect(buildOrderPayload({ ...byEmail, newsletterOptIn: true }, items, createIdempotencyKey()).newsletterOptIn).toBe(true);
-    expect(buildOrderPayload({ ...byEmail, email: '', newsletterOptIn: true }, items, createIdempotencyKey()).newsletterOptIn).toBe(false);
-    expect(buildOrderPayload({ ...byEmail, newsletterOptIn: false }, items, createIdempotencyKey()).newsletterOptIn).toBe(false);
-    // cochée puis canal changé en WhatsApp : le consentement n'est pas transmis
-    expect(buildOrderPayload({ ...values, email: 'awa@example.com', newsletterOptIn: true }, items, createIdempotencyKey()).newsletterOptIn).toBe(false);
-    expect(orderInputSchema.safeParse(buildOrderPayload({ ...byEmail, newsletterOptIn: true }, items, createIdempotencyKey())).success).toBe(true);
+    expect(buildOrderPayload({ ...values, newsletterOptIn: true }, items, createIdempotencyKey()).newsletterOptIn).toBe(true);
+    expect(buildOrderPayload({ ...values, email: '', newsletterOptIn: true }, items, createIdempotencyKey()).newsletterOptIn).toBe(false);
+    expect(buildOrderPayload({ ...values, email: '   ', newsletterOptIn: true }, items, createIdempotencyKey()).newsletterOptIn).toBe(false);
+    expect(buildOrderPayload({ ...values, newsletterOptIn: false }, items, createIdempotencyKey()).newsletterOptIn).toBe(false);
+    expect(orderInputSchema.safeParse(buildOrderPayload({ ...values, newsletterOptIn: true }, items, createIdempotencyKey())).success).toBe(true);
   });
 
   it('produit une charge utile que le schéma accepte', () => {
@@ -62,16 +60,22 @@ describe('buildOrderPayload', () => {
     expect(unchecked.success).toBe(false);
   });
 
-  it('WhatsApp OU e-mail, jamais les deux : le moyen non choisi est vidé, et sans choix la commande est refusée', () => {
-    const both = { ...values, email: 'awa@example.com' };
-    const whatsapp = buildOrderPayload(both, items, createIdempotencyKey());
-    expect(whatsapp.phone).toBe('07 00 00 00 00');
-    expect(whatsapp.email).toBe('');
-    const email = buildOrderPayload({ ...both, contactChannel: 'EMAIL' }, items, createIdempotencyKey());
-    expect(email.phone).toBe('');
-    expect(email.email).toBe('awa@example.com');
-    expect(orderInputSchema.safeParse(email).success).toBe(true);
-    expect(orderInputSchema.safeParse(buildOrderPayload({ ...both, contactChannel: '' }, items, createIdempotencyKey())).success).toBe(false);
+  it('WhatsApp ET e-mail : les deux coordonnées partent au serveur, et il n’y a plus de « moyen de contact » à choisir', () => {
+    const payload = buildOrderPayload(values, items, createIdempotencyKey());
+    expect(payload.phone).toBe('07 00 00 00 00');
+    expect(payload.email).toBe('awa@example.com');
+    expect(Object.keys(payload)).not.toContain('contactChannel');
+    expect(Object.keys(emptyCheckoutValues())).not.toContain('contactChannel');
+    expect(orderInputSchema.safeParse(payload).success).toBe(true);
+  });
+
+  it('un champ vide n’est pas « complété » par l’autre : le schéma refuse la commande, champ par champ', () => {
+    const noEmail = orderInputSchema.safeParse(buildOrderPayload({ ...values, email: '' }, items, createIdempotencyKey()));
+    expect(noEmail.success).toBe(false);
+    if (!noEmail.success) expect(Object.keys(noEmail.error.flatten().fieldErrors)).toEqual(['email']);
+    const noPhone = orderInputSchema.safeParse(buildOrderPayload({ ...values, phone: '' }, items, createIdempotencyKey()));
+    expect(noPhone.success).toBe(false);
+    if (!noPhone.success) expect(Object.keys(noPhone.error.flatten().fieldErrors)).toEqual(['phone']);
   });
 
   it('utilise tel quel l’indicatif tapé par le client, même absent de la liste', () => {
@@ -100,6 +104,9 @@ describe('toFieldErrors', () => {
 describe('focus sur le premier champ invalide', () => {
   it('suit l’ordre de la page, pas l’ordre des erreurs', () => {
     expect(firstInvalidField({ address: 'x', infoConfirmed: 'y', phone: 'z' })).toBe('phone'); // ordre de la page : nom, téléphone… puis la case de vérification en dernier
+    expect(firstInvalidField({ email: 'x', address: 'y' })).toBe('email'); // le numéro WhatsApp, puis l’e-mail, puis l’adresse
+    expect(controlIdFor('p', 'phone')).toBe('p-phone');
+    expect(controlIdFor('p', 'email')).toBe('p-email');
     expect(firstInvalidField({})).toBeNull();
   });
   it('la destination (liste ou champ libre) partage un seul identifiant', () => {
@@ -109,7 +116,7 @@ describe('focus sur le premier champ invalide', () => {
 });
 
 describe('estimateCheckoutAmounts', () => {
-  it('Abidjan : 1 000 FCFA de livraison, total calculé, acompte annoncé', () => {
+  it('Abidjan : 1 000 FCFA de livraison (le minimum de la fourchette 1 000 à 2 500), total estimé, acompte annoncé', () => {
     expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'ABIDJAN', depositAmount: 2000 })).toEqual({ deliveryFee: 1000, total: 25000, upfrontAmount: 2000 });
   });
   it('intérieur : 2 500 FCFA, paiement intégral = total', () => {

@@ -1,16 +1,34 @@
-// Consentement à la mesure d'audience (cahier P-44, D-17, D-22).
+// Consentement par catégorie (cahier P-44, D-17, D-22 ; lot 3 du plan).
 //
-// Le choix est mémorisé dans un cookie PROPRE au site (aucun service tiers), lisible côté navigateur
-// ET côté serveur : l'analytique maison (étape 10) pourra donc refuser tout envoi sans consentement.
-// Ce module est isomorphe : les fonctions pures (parse / serialize) servent partout ; les fonctions
-// « navigateur » ne font rien quand `document` n'existe pas (rendu serveur, tests).
+// Trois niveaux, un seul vocabulaire :
+//  - NÉCESSAIRES (choix mémorisé, panier, reçu, repère du jeu) : toujours actifs, aucun consentement à demander ;
+//  - PRÉFÉRENCES (devise d'affichage, langue) : cookie `boutique_consent_prefs` ;
+//  - MESURE D'AUDIENCE (analytique maison, Vercel Web Analytics, alerte « nouvelle visite ») : cookie `boutique_consent`,
+//    INCHANGÉ depuis le premier jour : un visiteur qui avait déjà choisi ne revoit pas la bannière.
+// Les offres par e-mail ne sont pas un cookie : elles passent par l'inscription avec confirmation (lot 2).
+//
+// Chaque choix est mémorisé dans un cookie PROPRE au site (aucun service tiers), lisible côté navigateur ET côté serveur :
+// l'analytique maison refuse tout envoi sans consentement. Ce module est isomorphe : les fonctions pures (parse / serialize)
+// servent partout ; les fonctions « navigateur » ne font rien quand `document` n'existe pas (rendu serveur, tests).
+//
+// Règle de lecture des PRÉFÉRENCES : « granted » lit ET écrit les cookies ; « denied » ignore et efface ce qui existait ;
+// « unset » (visiteur d'avant la mise à jour, qui n'a jamais été interrogé sur les préférences) CONSERVE ce qu'il avait déjà choisi
+// lui-même (devise, langue), sans rien écrire de nouveau tant qu'il n'a pas dit oui.
+
+import { CURRENCY_CHECKED_KEY, CURRENCY_COOKIE_NAME } from '@/lib/currency';
+import { SOURCE_LANGUAGE, TRANSLATE_COOKIE, parseTranslateCookie, translateCookieWrites } from '@/lib/shop/language';
 
 export const CONSENT_COOKIE_NAME = 'boutique_consent';
+/** Cookie des PRÉFÉRENCES (devise, langue) : même forme et même durée que le choix d'audience, nom distinct (lot 3). */
+export const PREFERENCES_COOKIE_NAME = 'boutique_consent_prefs';
 /** Durée de mémorisation du choix 🟡 (à valider avec la cliente et le professionnel, cahier P-44). */
 export const CONSENT_COOKIE_DAYS = 180;
 export const CONSENT_CHANGE_EVENT = 'boutique:consent-change';
 
 export type ConsentChoice = 'granted' | 'denied';
+/** Les deux catégories qui demandent un accord (les nécessaires n'en demandent pas, les offres par e-mail ne sont pas des cookies). */
+export type ConsentCategory = 'analytics' | 'preferences';
+export const CONSENT_CATEGORY_COOKIES: Record<ConsentCategory, string> = { analytics: CONSENT_COOKIE_NAME, preferences: PREFERENCES_COOKIE_NAME };
 /**
  * - `pending` : rendu serveur / hydratation en cours — on ne sait pas encore (on n'affiche rien, on ne mesure rien) ;
  * - `unset`   : aucun choix enregistré — la bannière s'affiche, rien n'est mesuré ;
@@ -33,27 +51,41 @@ export function parseConsent(value: string | null | undefined): ConsentChoice | 
   return value === 'granted' || value === 'denied' ? value : null;
 }
 
-/** Lit le choix dans un en-tête `Cookie` (navigateur : `document.cookie` ; serveur : `request.headers`). */
-export function readConsentFromCookieHeader(header: string | null | undefined): ConsentChoice | null {
+/** Lit le choix d'UN cookie de consentement dans un en-tête `Cookie` (navigateur : `document.cookie` ; serveur : `request.headers`). */
+export function readChoiceFromCookieHeader(name: string, header: string | null | undefined): ConsentChoice | null {
   if (!header) return null;
   for (const part of header.split(';')) {
     const separator = part.indexOf('=');
     if (separator === -1) continue;
-    if (part.slice(0, separator).trim() !== CONSENT_COOKIE_NAME) continue;
+    if (part.slice(0, separator).trim() !== name) continue;
     return parseConsent(part.slice(separator + 1).trim());
   }
   return null;
 }
 
-export function serializeConsentCookie(choice: ConsentChoice, options: { secure: boolean }): string {
+/** Choix sur la MESURE D'AUDIENCE (cookie `boutique_consent`, inchangé). */
+export function readConsentFromCookieHeader(header: string | null | undefined): ConsentChoice | null {
+  return readChoiceFromCookieHeader(CONSENT_COOKIE_NAME, header);
+}
+
+/** Choix sur les PRÉFÉRENCES (cookie `boutique_consent_prefs`). */
+export function readPreferencesFromCookieHeader(header: string | null | undefined): ConsentChoice | null {
+  return readChoiceFromCookieHeader(PREFERENCES_COOKIE_NAME, header);
+}
+
+export function serializeChoiceCookie(name: string, choice: ConsentChoice, options: { secure: boolean }): string {
   const attributes = [
-    `${CONSENT_COOKIE_NAME}=${choice}`,
+    `${name}=${choice}`,
     'Path=/',
     `Max-Age=${CONSENT_COOKIE_DAYS * 24 * 60 * 60}`,
     'SameSite=Lax',
   ];
   if (options.secure) attributes.push('Secure');
   return attributes.join('; ');
+}
+
+export function serializeConsentCookie(choice: ConsentChoice, options: { secure: boolean }): string {
+  return serializeChoiceCookie(CONSENT_COOKIE_NAME, choice, options);
 }
 
 export function serializeCookieDeletion(name: string, options: { secure: boolean }): string {
@@ -164,4 +196,89 @@ export function setConsent(choice: ConsentChoice): void {
     clearAnalyticsBrowserData();
   }
   window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
+}
+
+// ---------- Préférences (devise, langue) ----------
+
+// Même repli que pour la mesure d'audience : cookies bloqués, le choix vaut pour la page ouverte.
+let memoryPreferences: ConsentChoice | null = null;
+
+/** Choix actuel sur les préférences (null = aucun). Ne lève jamais. */
+export function readPreferencesConsent(): ConsentChoice | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    return readPreferencesFromCookieHeader(document.cookie) ?? memoryPreferences;
+  } catch {
+    return memoryPreferences;
+  }
+}
+
+export function getPreferencesSnapshot(): ConsentState {
+  return readPreferencesConsent() ?? 'unset';
+}
+
+/** Rendu serveur et hydratation : « pending » (le HTML statique est identique pour tous). */
+export function getServerPreferencesSnapshot(): ConsentState {
+  return 'pending';
+}
+
+/**
+ * Efface ce que les préférences ont pu enregistrer dans ce navigateur : la devise choisie, le repère « pays déjà vérifié » et la langue
+ * (cookie lu par Google Traduction, effacé sous tous ses domaines possibles). `translationCleared` : une traduction était active, la page
+ * affichée est encore traduite : l'appelant la recharge pour revenir au français.
+ */
+export function clearPreferencesBrowserData(): { translationCleared: boolean } {
+  if (typeof document === 'undefined') return { translationCleared: false };
+  const secure = isSecurePage();
+  let translationCleared = false;
+  try {
+    translationCleared = parseTranslateCookie(document.cookie) !== SOURCE_LANGUAGE;
+    document.cookie = serializeCookieDeletion(CURRENCY_COOKIE_NAME, { secure });
+    const hostname = (typeof location !== 'undefined' && location.hostname) || '';
+    for (const cookie of translateCookieWrites(SOURCE_LANGUAGE, hostname, secure)) document.cookie = cookie;
+  } catch {
+    /* cookies indisponibles : rien à effacer */
+  }
+  try {
+    window.sessionStorage.removeItem(CURRENCY_CHECKED_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+  return { translationCleared };
+}
+
+/** Enregistre le choix sur les préférences. « Refuser » efface aussi la devise et la langue gardées dans ce navigateur. */
+export function setPreferencesConsent(choice: ConsentChoice): { translationCleared: boolean } {
+  if (typeof document === 'undefined') return { translationCleared: false };
+  try {
+    document.cookie = serializeChoiceCookie(PREFERENCES_COOKIE_NAME, choice, { secure: isSecurePage() });
+  } catch {
+    /* cookies bloqués : on retombe sur la mémoire de la page */
+  }
+  let stored: ConsentChoice | null = null;
+  try {
+    stored = readPreferencesFromCookieHeader(document.cookie);
+  } catch {
+    stored = null;
+  }
+  memoryPreferences = stored === choice ? null : choice;
+  const result = choice === 'denied' ? clearPreferencesBrowserData() : { translationCleared: false };
+  window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
+  return result;
+}
+
+/** Enregistre les deux choix d'un coup (bannière, page « Gérer mes cookies »). Ne recharge rien : l'appelant le fait si `translationCleared`. */
+export function setConsents(choices: Record<ConsentCategory, ConsentChoice>): { translationCleared: boolean } {
+  setConsent(choices.analytics);
+  return setPreferencesConsent(choices.preferences);
+}
+
+/** Les préférences permettent-elles de LIRE un cookie de devise ou de langue déjà présent ? Sauf refus, oui (voir la règle en tête de fichier). */
+export function mayReadPreferences(state: ConsentState): boolean {
+  return state !== 'denied';
+}
+
+/** Les préférences permettent-elles d'ÉCRIRE un cookie de devise ou de langue ? Seulement après un « oui ». */
+export function mayWritePreferences(state: ConsentState): boolean {
+  return state === 'granted';
 }

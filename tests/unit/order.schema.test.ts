@@ -6,10 +6,9 @@ const base = (overrides: Record<string, unknown> = {}): Record<string, unknown> 
   idempotencyKey: KEY,
   items: [{ productId: 'prod_1', quantity: 2 }],
   fullName: 'Awa Koné',
-  contactChannel: 'WHATSAPP',
   phoneDialCode: '225',
   phone: '07 00 00 00 00',
-  email: '',
+  email: 'awa@example.com',
   zoneType: 'ABIDJAN',
   deliveryZoneId: '',
   placeName: 'Cocody',
@@ -28,10 +27,10 @@ const fieldErrors = (input: unknown) => {
 };
 
 describe('commande — cas valide', () => {
-  it('normalise le téléphone et retire les champs vides', () => {
+  it('normalise le téléphone et l’e-mail, et retire les champs facultatifs vides', () => {
     const parsed = orderInputSchema.parse(base());
     expect(parsed.phoneE164).toBe('+2250700000000');
-    expect(parsed.email).toBeUndefined();
+    expect(parsed.email).toBe('awa@example.com');
     expect(parsed.deliveryZoneId).toBeUndefined();
     expect(parsed.addressDetails).toBeUndefined();
     expect(parsed.customerNote).toBeUndefined();
@@ -109,20 +108,32 @@ describe('commande — identité et téléphone', () => {
   });
 });
 
-describe('commande — WhatsApp OU e-mail', () => {
-  it('sans choix : erreur sur le choix, en français', () => {
-    expect(fieldErrors(base({ contactChannel: '' }))?.contactChannel?.[0]).toBe('Choisissez comment être contacté : WhatsApp ou e-mail.');
-    const { contactChannel: _removed, ...without } = base();
-    expect(fieldErrors(without)?.contactChannel).toBeDefined();
-  });
-  it('e-mail choisi : l’adresse suffit, aucun numéro demandé ; la fiche client est identifiée par l’adresse (pas un faux numéro WhatsApp)', () => {
-    const parsed = orderInputSchema.parse(base({ contactChannel: 'EMAIL', phone: '', email: ' Awa@Example.com ' }));
+describe('commande — WhatsApp ET e-mail, tous deux obligatoires', () => {
+  it('les deux coordonnées valides : le numéro identifie la fiche client, l’e-mail est nettoyé (espaces, majuscules)', () => {
+    const parsed = orderInputSchema.parse(base({ email: ' Awa@Example.com ' }));
     expect(parsed.email).toBe('awa@example.com');
-    expect(parsed.phoneE164).toBe('email:awa@example.com');
+    expect(parsed.phoneE164).toBe('+2250700000000'); // un vrai numéro : plus jamais « email:… »
   });
-  it('e-mail choisi sans adresse : erreur sur l’e-mail ; WhatsApp choisi sans numéro : erreur sur le numéro', () => {
-    expect(fieldErrors(base({ contactChannel: 'EMAIL', phone: '', email: '' }))?.email?.[0]).toBe('Indiquez votre adresse e-mail.');
-    expect(fieldErrors(base({ contactChannel: 'WHATSAPP', phone: '' }))?.phone?.[0]).toBe('Indiquez votre numéro de téléphone.');
+  it('sans numéro WhatsApp : erreur sur le numéro, en français', () => {
+    expect(fieldErrors(base({ phone: '' }))?.phone?.[0]).toBe('Indiquez votre numéro de téléphone.');
+    const { phone: _removed, ...without } = base();
+    expect(fieldErrors(without)?.phone?.[0]).toBe('Indiquez votre numéro de téléphone.');
+  });
+  it('sans adresse e-mail : erreur sur l’e-mail (le premier message est « Indiquez votre adresse e-mail. »)', () => {
+    expect(fieldErrors(base({ email: '' }))?.email?.[0]).toBe('Indiquez votre adresse e-mail.');
+    expect(fieldErrors(base({ email: '   ' }))?.email?.[0]).toBe('Indiquez votre adresse e-mail.');
+    const { email: _removed, ...without } = base();
+    expect(fieldErrors(without)?.email?.[0]).toBe('Indiquez votre adresse e-mail.');
+  });
+  it('les deux manquent : les DEUX erreurs sortent en même temps', () => {
+    const errors = fieldErrors(base({ phone: '', email: '' }));
+    expect(Object.keys(errors ?? {}).sort()).toEqual(['email', 'phone']);
+  });
+  it('plus aucun choix « WhatsApp ou e-mail » : un ancien formulaire qui envoie encore contactChannel est accepté… s’il donne les deux coordonnées', () => {
+    expect(orderInputSchema.safeParse(base({ contactChannel: 'WHATSAPP' })).success).toBe(true);
+    expect(orderInputSchema.safeParse(base({ contactChannel: 'EMAIL', phone: '', email: 'awa@example.com' })).success).toBe(false);
+    expect(orderInputSchema.safeParse(base({ contactChannel: 'WHATSAPP', email: '' })).success).toBe(false);
+    expect(Object.keys(orderInputSchema.parse(base({ contactChannel: 'EMAIL' })))).not.toContain('contactChannel');
   });
 });
 

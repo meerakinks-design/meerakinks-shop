@@ -49,12 +49,13 @@ const input = (overrides: Record<string, unknown> = {}) =>
     idempotencyKey: KEY,
     items: [{ productId: 'prod_a', quantity: 2 }],
     fullName: 'Awa Koné',
-    contactChannel: 'WHATSAPP',
     phoneDialCode: '225',
     phone: '07 00 00 00 00',
+    email: 'awa@example.com',
     zoneType: 'ABIDJAN',
     placeName: 'Cocody',
     address: 'Riviera Palmeraie, rue des jardins',
+    infoConfirmed: true,
     ...overrides,
   });
 
@@ -100,7 +101,7 @@ beforeEach(() => {
     deliveryFee: data.deliveryFee,
     total: data.total,
     upfrontAmount: data.upfrontAmount,
-    // Le numéro stocké est celui de la fiche client retrouvée/créée par la commande (WhatsApp : un numéro ; e-mail : « email:<adresse> »).
+    // Le numéro stocké est celui de la fiche client retrouvée/créée par la commande (toujours un vrai numéro WhatsApp).
     customer: { fullName: 'Awa Koné', phone: tx.customer.upsert.mock.calls.at(-1)?.[0]?.where?.phone ?? '+2250700000000' },
     items: data.items.create,
   }));
@@ -134,7 +135,7 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
     expect(data.shippingCity).toBe('Cocody');
     // 2 × 10 000 + 1 × 4 000 (prix PROMOTIONNEL de la base)
     expect(data.subtotal).toBe(24000);
-    expect(data.deliveryFee).toBe(1000); // frais FIXES de la zone Abidjan : ni saisis, ni venus du navigateur
+    expect(data.deliveryFee).toBe(1000); // frais de la zone Abidjan (le minimum de la fourchette 1 000 à 2 500) : ni saisis, ni venus du navigateur
     expect(data.total).toBe(25000);
     expect(data.upfrontAmount).toBe(2000);
     expect(data.items.create).toEqual([
@@ -180,9 +181,17 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
     ]);
   });
 
-  it('sans email du client : une seule ligne d’envoi, pour la vendeuse', async () => {
+  it('l’e-mail est obligatoire : le client reçoit TOUJOURS son accusé, à l’adresse saisie, en plus de l’alerte à la vendeuse', async () => {
     await createOrder(input());
-    expect(createdArgs().data.emails.create).toHaveLength(1);
+    expect(createdArgs().data.emails.create.map((email: { type: string; toEmail: string }) => [email.type, email.toEmail])).toEqual([
+      ['NEW_ORDER_SELLER', 'vendeuse@example.com'],
+      ['ORDER_RECEIVED_CUSTOMER', 'awa@example.com'],
+    ]);
+  });
+
+  it('sans adresse e-mail, la commande est refusée par le schéma avant même d’arriver ici', () => {
+    expect(() => input({ email: '' })).toThrow();
+    expect(() => input({ email: undefined })).toThrow();
   });
 
   it('retrouve ou crée la fiche client par téléphone normalisé (RM-15)', async () => {
@@ -195,10 +204,10 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
     });
   });
 
-  it('ne supprime jamais l’email d’un client connu quand il n’en saisit pas', async () => {
-    await createOrder(input());
+  it('met à jour l’adresse e-mail d’un client connu avec la plus récente (c’est elle qui reçoit le suivi)', async () => {
+    await createOrder(input({ email: 'nouvelle@example.com' }));
     const call = tx.customer.upsert.mock.calls[0]![0] as { update: Record<string, unknown> };
-    expect(call.update).not.toHaveProperty('email');
+    expect(call.update).toEqual({ fullName: 'Awa Koné', email: 'nouvelle@example.com' });
   });
 
   it('fusionne l’adresse et ses précisions, et conserve la note', async () => {
@@ -209,13 +218,13 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
   });
 
   it('plafonne l’acompte à la valeur de la commande', async () => {
-    tx.product.findMany.mockResolvedValue([{ ...PRODUCTS.a, price: 500 }]);
+    tx.product.findMany.mockResolvedValue([{ ...PRODUCTS.a, price: 200 }]);
     await createOrder(input({ items: [{ productId: 'prod_a', quantity: 1 }] }));
-    expect(createdArgs().data.upfrontAmount).toBe(1500); // 500 + 1 000 de livraison : l'acompte ne dépasse pas le total
+    expect(createdArgs().data.upfrontAmount).toBe(1200); // 200 + 1 000 de livraison = 1 200 : l'acompte (2 000) ne dépasse jamais le total
   });
 
-  it('construit le lien WhatsApp à partir de la commande enregistrée, sans numéro Wave (RM-08, RM-12)', async () => {
-    const { order } = await createOrder(input());
+  it('construit le lien WhatsApp à partir de la commande enregistrée, sans numéro Wave (RM-08, RM-12) — livraison hors d’Afrique, seul cas où WhatsApp s’ouvre', async () => {
+    const { order } = await createOrder(input({ zoneType: 'INTERNATIONAL', placeName: 'France', city: 'Lyon' }));
     expect(order.whatsappUrl).toMatch(/^https:\/\/wa\.me\/2250102030405\?text=/);
     const message = decodeURIComponent(order.whatsappUrl!.split('?text=')[1]!);
     expect(message).toContain(order.reference);
@@ -223,7 +232,7 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
     expect(message).toContain('+225 07 00 00 00 00');
     expect(message).toContain('Sérum éclat');
     expect(message).toContain('- Livraison : ');
-    expect(message).toContain('Acompte à verser pour confirmer');
+    expect(message).toContain('Ma commande est à livrer hors d’Afrique');
   });
 
   it('n’écrit aucune donnée personnelle dans le journal', async () => {
@@ -234,18 +243,22 @@ describe('createOrder — commande à Abidjan, destination saisie (aucune zone c
     expect(logInfo.mock.calls[0]?.[0]).toBe('order.created');
   });
 
-  it('client « e-mail » : fiche identifiée par l’adresse, aucun lien WhatsApp, la vendeuse reste alertée et le client reçoit son accusé', async () => {
-    const { order } = await createOrder(input({ contactChannel: 'EMAIL', phone: '', email: 'Awa@Example.com' }));
-    expect(tx.customer.upsert.mock.calls.at(-1)?.[0].where).toEqual({ phone: 'email:awa@example.com' });
-    expect(order.contactChannel).toBe('EMAIL');
+  it('WhatsApp ET e-mail fournis : la fiche client est identifiée par le vrai numéro (jamais « email:… »), l’adresse y est rangée ; à Abidjan, aucun lien WhatsApp', async () => {
+    const { order } = await createOrder(input());
+    expect(tx.customer.upsert.mock.calls.at(-1)?.[0].where).toEqual({ phone: '+2250700000000' });
+    expect(order).not.toHaveProperty('contactChannel');
+    // WhatsApp ne s'ouvre vers la vendeuse que pour une livraison HORS d'Afrique (décision du 5 décembre 2026).
     expect(order.whatsappUrl).toBeNull();
-    expect(createdArgs().data.emails.create.map((email: { type: string }) => email.type)).toEqual(['NEW_ORDER_SELLER', 'ORDER_RECEIVED_CUSTOMER']);
+    expect(order.outsideAfrica).toBe(false);
   });
 
-  it('client WhatsApp : redirection vers la vendeuse (lien présent), canal WHATSAPP', async () => {
-    const { order } = await createOrder(input());
-    expect(order.contactChannel).toBe('WHATSAPP');
-    expect(order.whatsappUrl).toMatch(/^https:\/\/wa\.me\//);
+  it('livraison hors d’Afrique : lien WhatsApp vers la vendeuse et commande marquée « hors Afrique » ; en Afrique (Ghana), aucun lien', async () => {
+    const abroad = await createOrder(input({ zoneType: 'INTERNATIONAL', placeName: 'France', city: 'Lyon' }));
+    expect(abroad.order.outsideAfrica).toBe(true);
+    expect(abroad.order.whatsappUrl).toMatch(/^https:\/\/wa\.me\//);
+    const africa = await createOrder(input({ zoneType: 'INTERNATIONAL', placeName: 'Ghana', city: 'Accra', idempotencyKey: '1c9d6f1e-6a43-4d6a-9d0e-3f6a5c2b7e22' }));
+    expect(africa.order.outsideAfrica).toBe(false);
+    expect(africa.order.whatsappUrl).toBeNull();
   });
 
   it('pas de lien WhatsApp tant que le numéro de la vendeuse n’est pas configuré', async () => {
@@ -463,13 +476,22 @@ describe('getOrderConfirmation', () => {
     expect(await getOrderConfirmation('CMD-7K3M9QXP')).toBeNull();
   });
 
-  it('reconstruit le récapitulatif et le lien WhatsApp depuis la base', async () => {
+  it('reconstruit le récapitulatif depuis la base ; à l’intérieur du pays, aucun lien WhatsApp', async () => {
     prismaMock.order.findUnique.mockResolvedValue(storedOrder({ zoneType: 'INTERIOR', shippingCity: 'Bouaké', upfrontAmount: null }));
     const order = await getOrderConfirmation('CMD-7K3M9QXP');
     expect(order).toMatchObject({ reference: 'CMD-7K3M9QXP', zoneType: 'INTERIOR', placeLabel: 'Bouaké, Côte d’Ivoire', subtotal: 20000, total: null });
     expect(order?.lines).toEqual([{ name: 'Sérum éclat', quantity: 2, unitPrice: 10000, lineTotal: 20000 }]);
+    expect(order?.whatsappUrl).toBeNull();
+    expect(order?.outsideAfrica).toBe(false);
+  });
+
+  it('reconstruit le lien WhatsApp depuis la base pour une livraison hors d’Afrique', async () => {
+    prismaMock.order.findUnique.mockResolvedValue(storedOrder({ zoneType: 'INTERNATIONAL', shippingCountry: 'France', shippingCity: 'Lyon', upfrontAmount: null }));
+    const order = await getOrderConfirmation('CMD-7K3M9QXP');
+    expect(order).toMatchObject({ zoneType: 'INTERNATIONAL', placeLabel: 'Lyon, France', outsideAfrica: true });
     const message = decodeURIComponent(order!.whatsappUrl!.split('?text=')[1]!);
     expect(message).toContain('Paiement intégral');
+    expect(message).toContain('Ma commande est à livrer hors d’Afrique');
   });
 });
 

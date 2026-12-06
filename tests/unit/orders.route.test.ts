@@ -14,9 +14,9 @@ const validBody = (overrides: Record<string, unknown> = {}) => ({
   idempotencyKey: KEY,
   items: [{ productId: 'prod_a', quantity: 1 }],
   fullName: 'Awa Koné',
-  contactChannel: 'WHATSAPP',
   phoneDialCode: '225',
   phone: '07 00 00 00 00',
+  email: 'awa@example.com',
   zoneType: 'ABIDJAN',
   placeName: 'Cocody',
   address: 'Riviera Palmeraie, rue des jardins',
@@ -113,23 +113,31 @@ describe('POST /api/v1/orders', () => {
       return { configured: true, claimed: 2, sent: 2, retrying: 0, failed: 0, skipped: 0 };
     });
     const post = await loadPost();
-    const { response } = await call(post, request(validBody({ contactChannel: 'EMAIL', email: 'awa@example.com', phone: '', newsletterOptIn: true })));
+    const { response } = await call(post, request(validBody({ newsletterOptIn: true })));
     expect(response.status).toBe(201);
     expect(requestSubscriptionQuietly).toHaveBeenCalledWith('awa@example.com', { source: 'ORDER', sendConfirmation: false });
     expect(order).toEqual(['inscription', 'emails']);
   });
 
-  it('aucune inscription : case non cochée, pas d’adresse, renvoi de la même clé, ni pour un robot', async () => {
+  it('aucune inscription : case non cochée, renvoi de la même clé, ni pour un robot', async () => {
     const post = await loadPost();
-    const byEmail = { contactChannel: 'EMAIL', email: 'awa@example.com', phone: '' };
-    await call(post, request(validBody(byEmail)));
-    await call(post, request(validBody({ newsletterOptIn: true })));
-    await call(post, request(validBody({ email: 'awa@example.com', newsletterOptIn: true }))); // canal WhatsApp : la case n'existe pas
+    await call(post, request(validBody())); // adresse toujours fournie, case non cochée
+    await call(post, request(validBody({ newsletterOptIn: false })));
     createOrder.mockResolvedValue({ order: ORDER, created: false });
-    await call(post, request(validBody({ ...byEmail, newsletterOptIn: true })));
+    await call(post, request(validBody({ newsletterOptIn: true })));
     createOrder.mockResolvedValue({ order: ORDER, created: true });
-    await call(post, request(validBody({ ...byEmail, newsletterOptIn: true, companyFax: 'robot' })));
+    await call(post, request(validBody({ newsletterOptIn: true, companyFax: 'robot' })));
     expect(requestSubscriptionQuietly).not.toHaveBeenCalled();
+  });
+
+  it('422 : une commande sans adresse e-mail ou sans numéro WhatsApp est refusée, champ par champ', async () => {
+    const post = await loadPost();
+    const noEmail = await call(post, request(validBody({ email: '' })));
+    expect(noEmail.response.status).toBe(422);
+    expect(noEmail.json.error.code).toBe('VALIDATION_ERROR');
+    const noPhone = await call(post, request(validBody({ phone: '' })));
+    expect(noPhone.response.status).toBe(422);
+    expect(createOrder).not.toHaveBeenCalled();
   });
 
   it('200 : un renvoi avec la même clé retrouve la commande existante', async () => {

@@ -1,3 +1,7 @@
+FUSION du 6 décembre 2026 dans boutique-9 : MAJ livraison/WhatsApp hors Afrique + boutique-12 (contact en deux champs obligatoires, Abidjan de 1 000 à 2 500 FCFA, cookies par catégories). Aucune migration. Détail et décisions à confirmer : RAPPORT_MODIFICATIONS.md (premier chapitre).
+
+MAJ du 5 décembre 2026 (zip différentiel) : confirmation sans la boîte « Paiement et livraison », accordéon « Infos livraison et expéditions » refait (grille puis texte), WhatsApp ouvert seulement pour une livraison hors d'Afrique. Aucune migration. Détail : RAPPORT_MODIFICATIONS.md (premier chapitre).
+
 boutique-11 : projet complet du 5 décembre 2026 (base : boutique_1.zip). Guide (étape 4), chiffres clés (titre et texte fixes à gauche, chiffres qui défilent, tarif de livraison dans la devise choisie), contact (titre et icônes), à propos (image épinglée), logo du pied de page sur toutes les pages, page Aide (parcours avec paiement en ligne, étape 4 plus coupée), titres des modals commande et confirmation. Aucune migration, aucun fichier à supprimer. Détail : RAPPORT_MODIFICATIONS.md (premier chapitre).
 
 boutique-10 : projet complet du 4 décembre 2026 (base : boutique-9). Ajout du paiement en ligne SasPay, facultatif et réversible (inactif tant que les variables SASPAY_* ne sont pas renseignées).

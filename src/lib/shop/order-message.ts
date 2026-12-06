@@ -1,4 +1,4 @@
-import { deliveryFeeText } from '@/content/livraison';
+import { ORDER_MESSAGE_ASK, ORDER_MESSAGE_ASK_OUTSIDE_AFRICA, deliveryFeeText } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import type { OrderRecap } from '@/lib/shop/order-types';
 
@@ -11,6 +11,8 @@ export interface OrderMessageInput extends OrderRecap {
   note: string | null;
   /** Acompte annoncé pour une commande à Abidjan (celui de CETTE commande). */
   depositAmount: number;
+  /** Livraison hors d'Afrique : le message demande à la vendeuse de proposer les moyens de paiement disponibles. */
+  outsideAfrica?: boolean;
 }
 
 /**
@@ -54,7 +56,7 @@ export function buildOrderMessage(input: OrderMessageInput): string {
     '',
     ...payment,
     '',
-    'Je souhaite recevoir les modalités de paiement ainsi que les informations concernant la livraison.',
+    input.outsideAfrica ? ORDER_MESSAGE_ASK_OUTSIDE_AFRICA : ORDER_MESSAGE_ASK,
     '',
     'Merci !',
   ];

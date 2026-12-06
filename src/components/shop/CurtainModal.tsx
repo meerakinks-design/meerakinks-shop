@@ -37,7 +37,8 @@ interface CurtainModalProps {
   logoLabel?: string;
   /**
    * Titre « d'affichage » (commande, confirmation) : à la place du petit titre gras, le titre prend la police et la taille des titres de section du site
-   * (Modak, voir ui.css), avec ses mots-clés en ghost. L'en-tête garde sa place : titre à gauche, ✕ à droite (ces deux modals n'ont pas le logo).
+   * (Modak, voir titles.css), avec ses mots-clés en ghost. Sans logo : titre à gauche de l'en-tête, ✕ à droite. AVEC logo (5 déc. 2026, comme le panier) :
+   * l'en-tête est identique à celui du panier (logo à gauche, ✕ à droite) et le titre d'affichage ouvre le contenu, juste dessous.
    */
   displayTitle?: boolean;
   /** Mots-clés du titre affichés en « ghost » (contour sans remplissage), comparés sans majuscule ni ponctuation. Sans effet sans `displayTitle`. */
@@ -66,6 +67,8 @@ export function CurtainModal({ hash, title, ariaLabel, closeLabel = 'Fermer', lo
   const dialogRef = useRef<HTMLDialogElement>(null);
   const timeline = useRef<gsap.core.Timeline | null>(null);
   const titleId = useId();
+  // Logo ET titre d'affichage : le logo tient l'en-tête (comme le panier), le titre devient le premier élément du contenu.
+  const titleInBody = Boolean(logoSrc) && displayTitle;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -142,16 +145,25 @@ export function CurtainModal({ hash, title, ariaLabel, closeLabel = 'Fermer', lo
               <img src={logoSrc} alt={logoLabel ?? ''} width={133} height={52} />
             </span>
           )}
-          <h2 id={titleId} className={`curtain-title${logoSrc ? ' visually-hidden' : ''}${displayTitle && !logoSrc ? ' curtain-title-display' : ''}`}>
-            {displayTitle && !logoSrc ? <GhostWords text={title} ghost={titleGhost} /> : title}
-          </h2>
+          {titleInBody ? null : (
+            <h2 id={titleId} className={`curtain-title${logoSrc ? ' visually-hidden' : ''}${displayTitle && !logoSrc ? ' curtain-title-display' : ''}`}>
+              {displayTitle && !logoSrc ? <GhostWords text={title} ghost={titleGhost} /> : title}
+            </h2>
+          )}
           <button type="button" className="curtain-close" onClick={close} aria-label={closeLabel}>
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
         </header>
-        <div className="curtain-body">{children}</div>
+        <div className="curtain-body">
+          {titleInBody ? (
+            <h2 id={titleId} className="curtain-title curtain-title-display curtain-title-body" data-rise>
+              <GhostWords text={title} ghost={titleGhost} />
+            </h2>
+          ) : null}
+          {children}
+        </div>
       </div>
     </dialog>
   );

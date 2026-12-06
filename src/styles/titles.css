@@ -56,3 +56,5 @@
   min-width: 0; padding-top: 0.15rem; text-wrap: balance; overflow-wrap: anywhere;
   font-family: var(--font-logo); font-size: var(--text-section); font-weight: 400; font-synthesis: none; line-height: 1; letter-spacing: 0;
 }
+/* Commande et confirmation, comme le panier : le logo tient l'en-tête (à gauche, ✕ à droite) ; le titre d'affichage ouvre le contenu, juste dessous. */
+.curtain-body > .curtain-title-display.curtain-title-body { flex: none; margin: 0 0 var(--space-4); padding-top: 0; }

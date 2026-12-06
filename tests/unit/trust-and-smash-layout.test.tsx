@@ -59,12 +59,13 @@ describe('section guide : chiffres clés', () => {
     expect(html).toContain('aria-label=\"Nos chiffres clés\"');
   });
 
-  it('« livraison et expédition à partir de 1 000 FCFA » : le montant vient de la table des frais (jamais écrit à la main) et s’affiche en FCFA par défaut', () => {
+  it('« livraison et expédition à partir de 1 000 FCFA » (le tarif le plus bas, toutes zones) : le montant vient de la table des frais (jamais écrit à la main) et s’affiche en FCFA par défaut', () => {
     expect(DELIVERY_FEE_MIN).toBe(Math.min(...Object.values(DELIVERY_FEES)));
     expect(DELIVERY_FEE_MIN).toBe(1000);
     expect(LANDING.why.trust.fees.label).toBe('Livraison et expédition, à partir de ce tarif');
     expect(html).toContain('trust-figure trust-figure-price');
     expect(text).toMatch(/1.000 FCFA/);
+    expect(text.replace(/[\u202f\u00a0]/g, ' ')).not.toMatch(/(?<!\d)1 500 FCFA/); // une erreur d'un instant
     expect(text).toContain('Livraison et expédition, à partir de ce tarif');
     expect(LANDING.why.trust).not.toHaveProperty('fees.amount'); // aucun chiffre dans les textes de la landing
   });
@@ -73,8 +74,29 @@ describe('section guide : chiffres clés', () => {
     const source = read('src/components/shop/TrustStats.tsx');
     const fees = source.slice(source.indexOf('function FeesFrom'), source.indexOf('const RING_RADIUS'));
     expect(fees).toContain('useCurrency()');
-    expect(fees).toContain('format(amount)');
+    expect(fees).toContain('format(amount)'); // le tarif final (HTML du serveur, lecteurs d'écran) passe par le même format que tous les prix
     expect(fees).not.toContain('FCFA'); // pas de « FCFA » écrit en dur : la devise vient du fournisseur
+  });
+
+  it('le chiffre de la livraison DÉFILE comme le « 50+ » : de 0 au tarif, au passage à l’écran, puis s’arrête sur la valeur exacte', () => {
+    const source = read('src/components/shop/TrustStats.tsx');
+    const fees = source.slice(source.indexOf('function FeesFrom'), source.indexOf('const RING_RADIUS'));
+    expect(fees).toContain('useInViewProgress<HTMLDivElement>(COUNT_MS');
+    expect(fees).toContain('format(countAt(amount, t))'); // l'étape en cours, convertie dans la devise choisie
+    expect(fees).toContain('<Figure shown=');
+    expect(fees).toContain('final={format(amount)}'); // les lecteurs d'écran lisent toujours le tarif final, jamais un chiffre en route
+    expect(fees).toContain('ref={ref}');
+    // Le compteur des clientes livrées reste animé, lui aussi, avec le même hook.
+    expect(source).toContain('function ClientsCounter');
+    const clients = source.slice(source.indexOf('function ClientsCounter'), source.indexOf('function FeesFrom'));
+    expect(clients).toContain('useInViewProgress');
+    expect(clients).toContain('countAt(');
+  });
+
+  it('au rendu serveur, le tarif et le « 50+ » sont déjà à leur valeur finale (aucun « 0 » visible sans JavaScript)', () => {
+    expect(text).toMatch(/1.000 FCFA/);
+    expect(text).toMatch(/50\+/);
+    expect(text).not.toMatch(/(^|\s)0 FCFA/);
   });
 
   it('titre et texte sont FIXES à gauche (sticky) et les chiffres défilent à droite ; titre = taille des titres de section, texte = taille des accroches', () => {

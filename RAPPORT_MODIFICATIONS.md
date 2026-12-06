@@ -1,3 +1,176 @@
+# Rapport des modifications : FUSION dans boutique-9 (6 décembre 2026) — « livraison / WhatsApp hors Afrique » + boutique-12
+
+Base : **boutique-9.zip** tel que reçu (contenu = boutique-11). Deux zips partiels, tous deux faits sur cette même base, sont fusionnés dedans :
+- `boutique-maj-livraison-whatsapp` (18 fichiers) : confirmation sans la boîte « Paiement et livraison », accordéon « Infos livraison et expéditions » refait, WhatsApp seulement pour une livraison hors d'Afrique ;
+- `boutique-12-fichiers-modifies` (65 fichiers, qui est en fait boutique-12 + lot 3 cookies) : contact en deux champs obligatoires, livraison à Abidjan de 1 000 à 2 500 FCFA, chiffres clés animés, textes alignés, cookies par catégories.
+
+Aucune migration, aucune dépendance, aucun fichier à supprimer. **Préparé et vérifié par tests et typecheck (comparés à boutique-9) ; pas déployé.**
+
+## Comment la fusion a été faite
+- 65 fichiers touchés par un seul des deux zips (9 du zip livraison, 56 de boutique-12) : repris tels quels.
+- 8 fichiers de code ou de test touchés par les deux : fusion à trois voies (base = boutique-9), 11 conflits résolus à la main (liste plus bas). Ce rapport est fusionné de la même façon : les deux chapitres sont conservés ci-dessous, tels quels.
+
+## Règles qui se rencontraient, et ce qui a été retenu
+1. **Contact** : les **deux champs obligatoires** de boutique-12 (numéro WhatsApp + e-mail) ; `contactChannel` disparaît du type `OrderCreated`. `emailOnly` est conservé côté serveur pour les **anciennes** commandes « e-mail seulement » (pas de numéro, donc aucun lien WhatsApp).
+2. **WhatsApp** : la règle du zip livraison — il ne s'ouvre vers la vendeuse que pour une livraison **hors d'Afrique** (`WHATSAPP_HANDOFF_ENABLED = true`, `shouldHandOffToWhatsapp`). Le rapport boutique-12 disait « reste à `false` » : il ne connaissait pas cette décision. **À confirmer si ce n'est pas ce que tu veux** (mettre `false` coupe toute ouverture automatique).
+3. **Accordéon** : la version refaite (grille puis texte par rubriques). La ligne `ORDER_NOTICE_CONTACT` que boutique-12 ajoutait à l'ancien accordéon n'a plus de place ; son contenu vit dans la rubrique « Paiement et suivi » (`DELIVERY_INFO_COMMON`), qui ne disait plus vrai (« e-mail si vous avez renseigné une adresse, sinon WhatsApp ») : *« un e-mail vous tient informé(e) à chaque étape… WhatsApp n'est utilisé qu'en cas de souci, et pour vous proposer un moyen de paiement si vous livrez hors d'Afrique »*. **Texte à faire relire.**
+4. **Tarif d'Abidjan** : la fourchette « de 1 000 à 2 500 FCFA » de boutique-12 (source unique `livraison.ts`) s'applique aussi à la grille et à la rubrique « Livraison à Abidjan » du nouvel accordéon (le zip livraison annonçait « à partir de 1 000 FCFA »).
+5. **Confirmation (« Et maintenant ? »)** : Abidjan, intérieur du pays et Afrique → le texte de boutique-12 (`CONFIRMATION_NEXT.standard` : e-mail de confirmation puis un e-mail à chaque étape, WhatsApp seulement en cas de souci). Hors Afrique → WhatsApp s'ouvre vers l'équipe **et** l'e-mail de confirmation est annoncé ; sans lien (numéro de la vendeuse non configuré, ancienne commande « e-mail seulement ») → l'équipe contacte le client sur WhatsApp. Plus de variante « vous avez choisi l'e-mail ».
+6. **Formulaire** : l'aide sous le numéro devient la note « Livraison hors d'Afrique : après votre commande, WhatsApp s'ouvre vers notre équipe… » dès que le pays saisi n'est pas africain ; sinon l'aide de boutique-12. `CHECKOUT_CONTACT_HELP` fusionné en un seul objet (`phone`, `email`, `whatsappOutsideAfrica`).
+7. **Boîte « Paiement et livraison » de la confirmation** : retirée (zip livraison). `ORDER_NOTICE_CONTACT` reste utilisé par les e-mails et `llms.txt`.
+
+## Les 11 conflits
+`CheckoutForm.tsx` (2), `DeliveryInfo.tsx` (2), `OrderConfirmation.tsx` (3), `OrderSummary.tsx` (2), `order-types.ts` (1), `orders.service.ts` (1). `livraison.ts` et `checkout-render.test.tsx` se sont fusionnés sans conflit de texte mais **se contredisaient** : doublon de `CHECKOUT_CONTACT_HELP`, textes de confirmation, test de l'encadré retiré, assertions « à partir de » ; corrigés.
+
+## Tests
+- Ajustés : `checkout-render` (encadré retiré, textes de la confirmation, plus de `contactChannel`, fourchette de frais dans l'accordéon) ; `orders.service` (Abidjan et intérieur du pays : plus de lien WhatsApp ; ajout du cas hors Afrique — France : lien et `outsideAfrica`, Ghana : ni l'un ni l'autre).
+- **Réparé au passage** : l'aide `input()` de `orders.service.test.ts` oubliait `infoConfirmed: true`, donc ces tests échouaient déjà dans boutique-9 (ils sont maintenant exécutés pour de bon).
+- Suite complète comparée à boutique-9 d'origine (dépendances installées avec `npm ci --ignore-scripts`, client Prisma non généré) : boutique-9 **2 265 tests, 91 échecs** ; fusion **2 339 tests, 42 échecs, aucun nouvel échec** (les 42 restants sont déjà dans boutique-9 : client Prisma, `public/` absent, tests périmés). `tsc --noEmit` : **251 erreurs des deux côtés, aucune nouvelle**.
+- **Non fait** : `next build` (client Prisma impossible à générer ici), rendu dans un navigateur, envoi réel d'e-mail, déploiement.
+
+## Toujours ouvert (déjà noté dans les deux rapports)
+- `ORDER_NOTICE_OUTSIDE` (« Wave ou TapTapSend ») est encore utilisé par les e-mails, le reçu et `llms.txt` : à aligner sur SasPay / TapTap Send une fois les textes validés.
+- Expédition internationale à 6 000 FCFA fixes : à confirmer par la cliente.
+- Le formulaire de la page Contact garde son choix WhatsApp / e-mail (il répond à un message, pas à une commande).
+
+# Rapport des modifications : boutique-12 (5 décembre 2026) — contact en deux champs, livraison à Abidjan de 1 000 à 2 500 FCFA, chiffres clés animés, textes alignés, fusion du lot 3
+
+Base : **boutique-11** (le zip `boutique-9.zip` reçu, dont le contenu est celui de boutique-11), plus le **lot 3 (cookies par catégories)** fusionné. **Aucune migration, aucune dépendance, aucune variable d'environnement** : seul un commentaire de `prisma/schema.prisma` change.
+
+## 1. Formulaire de commande : WhatsApp ET e-mail, tous deux obligatoires
+- Le choix « Comment vous contacter ? » (WhatsApp ou e-mail) **disparaît**. Deux champs séparés : **Numéro WhatsApp** (avec indicatif) et **Adresse e-mail**, tous deux obligatoires, chacun avec une aide en dessous.
+  - E-mail : « vous y recevez la confirmation de votre commande, puis un e-mail à chaque étape ».
+  - WhatsApp : « notre équipe vous écrit sur WhatsApp, à ce numéro, seulement en cas de souci avec votre commande ».
+- La case « offres par e-mail » est maintenant toujours proposée (une adresse est toujours donnée), jamais cochée d'avance.
+- **Validation** (`order.schema.ts`) : numéro valide ET adresse valide exigés, les deux erreurs sortent en même temps, chacune sous son champ (« Indiquez votre numéro de téléphone. » / « Indiquez votre adresse e-mail. »). Le focus va au champ en erreur (numéro d'abord). Un ancien navigateur qui enverrait encore `contactChannel` : la clé est ignorée, mais la commande n'est acceptée que si les deux coordonnées sont là.
+- **Données** : la fiche client est toujours identifiée par le **vrai numéro** (plus de fausse fiche `email:…` pour les nouvelles commandes) ; l'adresse y est rangée et **mise à jour à chaque commande** (c'est elle qui reçoit le suivi). `Customer.email` reste nullable en base pour les anciennes fiches : pas de migration. Les anciennes commandes « e-mail seulement » restent lisibles (aide `isEmailOnlyPhone` conservée côté admin et e-mails).
+- **E-mails** : le client reçoit **toujours** l'accusé de réception, et les e-mails de suivi (changements d'état, paiement) partent donc **pour toute commande**. Le texte de l'Aide ne dit plus « seulement si vous avez choisi ce moyen de contact ».
+- Retiré : le CSS du select de contact du formulaire de commande (le formulaire de la page Contact, lui, garde le sien).
+
+## 2. Textes alignés sur le fonctionnement réel (plus de « premier contact par WhatsApp »)
+- **FAQ** : « Comment passer une commande ? » (deux coordonnées obligatoires, confirmation par e-mail, WhatsApp seulement en cas de souci) et « Comment contacter… ? ».
+- **Note de paiement du panier** et **encadré de la confirmation** (même source `livraison.ts`) : « Après réception de la commande, vous recevez un e-mail de confirmation et notre équipe se charge de : … », puis la phrase « Un e-mail vous prévient à chaque étape… WhatsApp qu'en cas de souci » (nouvelle constante `ORDER_NOTICE_CONTACT`). La nouvelle introduction se retrouve aussi dans le reçu imprimé et `llms.txt` ; l'e-mail au client a sa propre version (« notre équipe se charge de : … » + la phrase sur WhatsApp).
+- **« Et maintenant ? »** de la confirmation : un seul texte pour toutes les commandes (e-mail de confirmation, puis un e-mail à chaque étape, WhatsApp en cas de souci). Message de repli du modal : « regardez votre boîte e-mail ».
+- **Texte d'introduction du formulaire de commande**, **pastille de la fiche produit** (« Confirmation par e-mail », nouvelle icône enveloppe) et **page Aide** (étape 1 : « Numéro WhatsApp et adresse e-mail (les deux sont obligatoires) » ; étape 2 : e-mail de confirmation ; étape 4 : « Un e-mail vous informe de chaque étape »).
+- **Délai** : « L'équipe vous confirme le délai exact sur WhatsApp. » devient « L'équipe vous confirme le délai exact. » (partout : FAQ, Aide, CGV, e-mails, admin).
+- **E-mail à la vendeuse** : « Le client a reçu sa confirmation par e-mail. Écrivez-lui sur WhatsApp seulement en cas de souci. » (les étapes à faire restent celles de l'annexe B).
+- **Pages légales** (date « Dernière mise à jour » passée au **5 décembre 2026**) : CGV §5 (e-mail obligatoire et suivi, WhatsApp seulement en cas de souci) et §7 (« un numéro WhatsApp où l'on peut vous joindre ») ; confidentialité : données collectées à la commande (« numéro WhatsApp et adresse email, tous deux obligatoires »), finalités (confirmation et suivi par e-mail, WhatsApp en cas de souci) et Resend (confirmation et suivi). Je n'ai rien écrit que je ne puisse lire dans le code ; **textes à faire relire** comme les autres.
+
+## 3. Livraison à Abidjan : « de 1 000 à 2 500 FCFA » selon la commune
+- **Correction** : un premier essai avait mis « à partir de 1 500 FCFA » ; c'était faux. Le bon tarif est une **fourchette** : de **1 000 à 2 500 FCFA** à Abidjan, selon la commune (intérieur du pays 2 500 FCFA et international 6 000 FCFA restent des tarifs fixes).
+- **Une seule source** : `src/content/livraison.ts`. `DELIVERY_FEES.ABIDJAN = 1000` (le minimum, celui qui entre dans le total estimé et dans la commande) et **`DELIVERY_FEE_MAX.ABIDJAN = 2500`** (nouveau). Nouvelle fonction `deliveryFeeRange(zone)` ; `deliveryFeeDisplay`, `deliveryFeeTag`, `deliveryFeeLine`, `deliveryFeeText` et `DELIVERY_FEES_NOTE` en dérivent. Plus aucun « à partir de » pour Abidjan.
+- **Ce que le client lit** : « de 1 000 à 2 500 FCFA » dans le choix de la zone du formulaire, l'accordéon « Paiement et livraison », la FAQ, l'Aide, les CGV, `llms.txt`, le message WhatsApp, l'e-mail, le reçu et le PDF ; « Livraison à Abidjan : de 1 000 à 2 500 FCFA, selon la commune. » Dans le panier, la ligne des frais affiche la fourchette en deux montants, chacun dans la devise choisie.
+- **Sur une commande** : tant que la commande porte le minimum (1 000), le reçu et l'e-mail disent la fourchette ; si l'équipe fixe un autre montant dans l'admin (par exemple 1 800), c'est **ce montant exact** qui s'affiche. Avant, « à partir de » restait collé même après un montant fixé.
+- **Total estimé** : il continue de compter le minimum (1 000). Rien ne change côté calcul, base de données ou paiement : l'acompte reste plafonné à la valeur de la commande.
+- **Traque** : aucune autre écriture à la main du tarif dans `src`, `prisma`, `docs` (hors cahiers des charges) ; un test (`delivery-fees.test.ts`) vérifie que la FAQ, l'Aide et les pages légales ne contiennent aucun montant de livraison écrit à la main. Les données d'exemple de quelques tests (admin, export, reçu PDF) gardent leurs montants arbitraires.
+- **Commandes déjà passées** : elles gardent leur montant (copie figée). L'équipe peut toujours ajuster les frais d'une commande dans l'admin.
+- Les cahiers des charges (`docs/cahier_des_charges_*`) ne sont pas modifiés ; ils disent encore « email facultatif » (P-07, §RGPD) : à corriger dans la prochaine version.
+
+## 4. Chiffres clés : le tarif de livraison défile comme le « 50+ »
+- Le **« 50+ clientes livrées »** défilait déjà (0 → 50). Le **tarif de livraison** défile maintenant lui aussi, de 0 à **1 000 FCFA** (« à partir de ce tarif » : le tarif le plus bas, toutes zones confondues) quand la carte arrive à l'écran, dans la devise choisie (chaque étape passe par le même `format` que tous les prix). Même règles que les autres compteurs : le HTML du serveur contient déjà le tarif final, aucun défilement si « mouvement réduit » est demandé, les lecteurs d'écran lisent toujours le tarif final.
+- J'ai gardé « clientes livrées » (texte donné par la marque) ; dis-moi si tu veux « clients ». La carte montre le tarif le plus bas, pas la fourchette d'Abidjan : si tu préfères « de 1 000 à 2 500 FCFA » avec les deux chiffres qui défilent, dis-le-moi.
+
+## 5. En-tête des modals commande et confirmation : le logo comme le panier
+- Les deux modals prennent l'en-tête du panier : **logo à gauche, ✕ à droite**. Le titre d'affichage (« Vos informations de livraison », « Merci pour votre confiance ! ») ouvre le contenu, juste dessous, avec son mot en ghost. Le titre reste le nom accessible de la boîte de dialogue.
+- `CurtainModal` : quand `logoSrc` et `displayTitle` sont donnés ensemble, le titre passe dans le corps (`curtain-title-body`) ; les autres cas (menu, panier) sont inchangés. `CheckoutModal` reçoit `storeName` (texte alternatif du logo).
+- Le test qui imposait « pas de logo » est réécrit en conséquence. **Je n'ai pas vu le rendu dans un navigateur** : regarde l'espacement du titre sous le logo.
+
+## 6. Lot 3 (cookies par catégories) fusionné
+- Fichiers repris tels quels (19) : `ConsentRow`, `CookieBanner`, `CookieChoice`, `CurrencyChoice/Provider/Select`, `LanguageSelect`, `NewsletterForm`, `TranslateRuntime`, `useConsent`, page `/cookies`, `content/cookies.ts`, `content/devises.ts`, `lib/consent.ts`, `docs/CONSERVATION-DONNEES.md` et 4 tests (`consent-categories`, `preferences-gating`, `cookie-ui`, `currency-ui`).
+- **Fusionnés à la main** (le lot 3 est plus ancien que boutique-11) :
+  - `ui.css` : seuls la bannière (boutons qui passent à la ligne, défilement dans l'écran) et le bloc des interrupteurs (`consent-*`) sont ajoutés. Le fichier du lot 3 aurait effacé les boutons « blob », les pictogrammes de contact et le centrage de l'état vide du panier.
+  - `privacy.ts` : les trois phrases du lot 3 (préférences, Google Traduction, durées) sont ajoutées ; la ligne **TapTapSend** de boutique-10 est conservée.
+- Contrôle automatique : aucun fichier du projet n'importe un nom supprimé ou renommé par le lot 3 (0 problème). `src/lib/consent.ts` (lot 3) importe `TRANSLATE_COOKIE` sans l'utiliser : sans effet ici (pas de `noUnusedLocals`), à retirer si ton lint le signale.
+- Son chapitre de rapport est reproduit juste en dessous.
+
+## Fichiers (hors lot 3)
+Code : `components/shop/CartModal.tsx` (fourchette des frais), `lib/validation/order.schema.ts`, `lib/shop/checkout-form.ts`, `lib/shop/order-types.ts`, `lib/shop/delivery-delay.ts`, `lib/shop/llms-txt.ts`, `server/services/orders.service.ts`, `server/services/email-templates.ts`, `app/api/v1/orders/route.ts`, `app/(boutique)/layout.tsx`, `components/shop/` (`CheckoutForm`, `CheckoutModal`, `ConfirmationModal`, `CurtainModal`, `OrderConfirmation`, `OrderSummary`, `DeliveryInfo`, `ProductBadges`, `TrustStats`), `content/` (`livraison`, `faq`, `aide`, `legal-pages`, `legal-status`, `privacy`, `product-page`), `styles/` (`ui`, `stage`, `titles`), `prisma/schema.prisma` (commentaire seulement).
+Tests ajoutés : `delivery-fees`. Tests modifiés : `order-message`, `order.schema`, `checkout-form`, `checkout-render`, `orders.service`, `orders.route`, `email-templates`, `legal-pages`, `llms-txt`, `aide-page`, `delivery-delay`, `trust-and-smash-layout`, `modal-logo-cart-landing`, `page-polish-2026-12-05`, `product-cart-render`.
+
+## Ce qui n'a PAS été vérifié
+- **`npm test`, `npm run typecheck` et `next build` n'ont pas tourné** : pas de `node_modules` ni de réseau ici. À lancer chez toi, dans cet ordre.
+- Ce que j'ai pu exécuter avec un petit exécuteur maison (hors vitest) : `order.schema` 26/26, `checkout-form` 20/20, `aide-page` 9/9, `legal-pages` 23/23, `delivery-fees` 5/5, `shop-content` 9/9, `order-amounts` 5/5, `count-up` 6/6 ; un rendu serveur du formulaire, des deux modals, de la confirmation et des chiffres clés (tout ce que j'attendais y est, dont « 1 000 FCFA » et le logo avant le ✕). Les quelques échecs restants (`llms-txt` liens absolus, `reading-pages`, `order-message` note, 3 tests d'e-mails sur les logos) **échouent à l'identique sur la base d'origine** : ils viennent de l'environnement (dossier `public/` absent du zip, variables d'environnement), pas de ces modifications.
+- Les tests de rendu (`checkout-render`, `modal-logo-cart-landing`, `page-polish`, `trust-and-smash-layout`) et `orders.service`/`orders.route` n'ont pas pu être lancés : je les ai écrits avec soin mais **ils sont à confirmer par `npm test`**.
+- Le comportement dans un vrai navigateur (animation du tarif, en-tête des modals) n'est pas vu.
+
+## À faire de ton côté (essai de 5 minutes)
+1. Panier → Commander : vérifier les deux champs obligatoires (envoyer vide : deux erreurs, focus sur le numéro) et le logo dans l'en-tête, avec le titre dessous.
+2. Passer une commande test à Abidjan : total estimé = produits + **1 000** (le minimum), frais annoncés « de 1 000 à 2 500 FCFA », e-mail de confirmation reçu, puis changer l'état dans l'admin : un e-mail part.
+3. Landing → chiffres clés : le « 50+ » et « 1 000 FCFA » défilent à l'arrivée à l'écran ; changer la devise : le tarif suit.
+4. Lire la FAQ, l'Aide, les CGV et la confidentialité : rien ne parle plus d'un premier contact par WhatsApp, et Abidjan est partout « de 1 000 à 2 500 FCFA ». Dans le panier, ouvrir l'accordéon et changer de zone : la ligne des frais suit.
+
+## Pas touché, à décider
+- Le **formulaire de la page Contact** garde son choix de canal de réponse (WhatsApp ou e-mail) : il sert à répondre à un message, pas à une commande. Dis-moi si tu veux aussi deux champs obligatoires là.
+- `WHATSAPP_HANDOFF_ENABLED` reste à `false` (ouverture automatique de WhatsApp désactivée) ; les textes du reçu qui l'annoncent ne s'affichent que si on le rétablit.
+
+
+# Rapport des modifications : 4 décembre 2026 (lot 3 du plan : cookies par catégories) — FUSIONNÉ dans boutique-12 le 5 décembre 2026
+
+> Ce lot avait été fait sur `boutique__3_.zip`, plus ancien que boutique-11. Ses 19 fichiers propres (composants, contenus, `lib/consent.ts`, tests, doc) sont repris tels quels ; `ui.css` et `privacy.ts` sont **fusionnés à la main** (voir le chapitre boutique-12), car les prendre entiers aurait effacé des changements de boutique-10 et 11.
+
+Base : la dernière version fournie (`boutique__3_.zip`), qui contient déjà les lots 1, 2 et 4. Ce lot ne touche que le navigateur et les textes : **aucune migration, aucune variable d'environnement, aucun changement côté serveur.**
+
+## Ce qui est fait
+- **Trois catégories** : *Nécessaires* (toujours actives : choix mémorisé, panier, reçu, repère du jeu, animation d'ouverture), *Préférences* (devise d'affichage et langue), *Mesure d'audience* (analytique maison, Vercel Web Analytics, alerte de nouvelle visite). Les **offres par e-mail** ne sont pas un cookie : bloc à part sur `/cookies`, avec l'inscription (double confirmation) et la désinscription en un clic.
+- **Bannière** : **Tout accepter**, **Tout refuser** et **Personnaliser**, les trois de même poids. « Personnaliser » ouvre un interrupteur par catégorie, **tous éteints** au départ (jamais précochés), avec « Enregistrer mes choix ». Elle ne bloque rien.
+- **Page `/cookies`** : « Vos choix » avec un interrupteur par catégorie et l'état courant écrit en toutes lettres (« Activé » / « Désactivé », jamais la couleur seule). Chaque interrupteur s'applique tout de suite. « Tout accepter » / « Tout refuser » aussi. Le sélecteur de devise est conservé.
+- **Deux cookies** : `boutique_consent` (mesure d'audience, **inchangé**) et `boutique_consent_prefs` (préférences). Un visiteur qui avait déjà choisi **ne revoit pas la bannière** ; ses préférences sont « jamais interrogées ».
+- **Préférences activées** : la devise (`boutique_devise`) et la langue (`googtrans`) sont gardées d'une visite à l'autre, comme avant.
+- **Préférences refusées** : devise et langue valent pour la visite en cours (en mémoire), **rien n'est écrit** ; ce qui avait été gardé est **effacé** (devise, repère « pays vérifié », langue sous tous ses domaines) ; Google Traduction **n'est pas chargé** ; aucune proposition de devise. Une traduction active s'arrête : la page se recharge en français.
+- **Au moment de choisir** : une autre langue sans préférences activées ouvre une phrase avec un seul bouton « Activer et traduire » (ou « Rester en français ») ; une devise choisie sans préférences affiche « Ce choix vaut pour cette visite seulement » avec un bouton « Activer les préférences ». Un geste explicite, pour **cette seule catégorie**.
+- **Textes** : bannière, page `/cookies` (nouvelle section « Offres par e-mail », nouveaux paragraphes sur chaque choix) et politique de confidentialité mis à jour ; `docs/CONSERVATION-DONNEES.md` complété. **Textes proposés : à faire valider.**
+
+## Choix à connaître
+1. **Visiteur d'avant la mise à jour** : s'il avait déjà choisi une devise ou une langue, elles sont **conservées** (il l'avait demandé lui-même) mais rien de nouveau n'est écrit tant qu'il n'a pas activé les préférences. S'il refuse ensuite, tout est effacé.
+2. **La traduction est rattachée aux préférences**, car elle installe un cookie et charge un service tiers (Google). Revenir au français ne demande jamais d'accord.
+3. **Correction d'un texte inexact** : la page disait que le cookie de langue était « effacé quand vous fermez le navigateur » alors qu'il est gardé un an. Le texte dit maintenant « gardé un an ».
+4. Le repère « pays déjà vérifié » (stockage de l'onglet) n'est écrit que si les préférences sont activées ; sinon il reste en mémoire pour la visite.
+5. Refuser **la mesure d'audience** ne touche pas aux préférences, et inversement.
+
+## Fichiers
+Nouveaux : `ConsentRow.tsx`, `tests/unit/consent-categories.test.ts`, `preferences-gating.test.tsx`. Modifiés : `lib/consent.ts`, `useConsent.ts`, `content/cookies.ts`, `content/devises.ts`, `content/privacy.ts`, `CookieBanner.tsx`, `CookieChoice.tsx`, `CurrencyProvider.tsx`, `CurrencySelect.tsx`, `CurrencyChoice.tsx`, `LanguageSelect.tsx`, `TranslateRuntime.tsx`, `NewsletterForm.tsx` (titre masquable), page `/cookies`, `ui.css`, `docs/CONSERVATION-DONNEES.md`, et les tests `cookie-ui`, `currency-ui`.
+
+## Tests
+`consent-categories` (noms et formats des cookies, lecture indépendante, règle « lit / écrit », visiteur d'avant, refus qui efface devise + repère + langue sans toucher au panier ni à la mesure d'audience, repli sans cookies), `preferences-gating` (rendu du sélecteur de langue, garde-fous de la traduction et de la devise dans les sources, textes sans nom technique de cookie, durée de la langue), `cookie-ui` (bannière à trois boutons, panneau replié, visiteur d'avant sans bannière, interrupteurs par catégorie, bloc « Offres par e-mail »), `currency-ui` (phrase et bouton « Activer les préférences »).
+
+## Ce qui n'a PAS été vérifié
+Rien n'a été exécuté dans mon environnement (ni `node_modules` ni réseau) : à lancer chez toi, dans cet ordre : `npm run typecheck`, `npm test`, `npx next build`. Le comportement dans un vrai navigateur n'est pas vu non plus : essai à la main ci-dessous.
+
+## À faire de ton côté (essai de 5 minutes, navigation privée)
+1. Ouvrir le site : la bannière montre trois boutons de même taille. « Personnaliser » : deux interrupteurs éteints + les nécessaires verrouillés.
+2. « Tout refuser » : choisir la langue English → la phrase « Activer et traduire » apparaît, rien n'est chargé chez Google. Choisir l'euro → « Ce choix vaut pour cette visite seulement ».
+3. Aller sur `/cookies` : activer « Préférences » ; recharger : l'euro est gardé. Désactiver : la devise redevient FCFA au rechargement, une langue traduite repasse en français.
+4. Vérifier dans les outils du navigateur (Application > Cookies) : `boutique_consent` et `boutique_consent_prefs` présents ; `boutique_devise` et `googtrans` absents après un refus.
+
+
+# Rapport des modifications : MAJ du 5 décembre 2026 — confirmation, accordéon « Infos livraison et expéditions », WhatsApp hors Afrique
+
+Base : le zip reçu (boutique-9 / A_LIRE : boutique-11). Aucune migration, aucun fichier à supprimer. **Préparé et validé par typecheck + tests, pas encore déployé.**
+
+## Page de confirmation (modal « Merci pour votre confiance ! »)
+- La boîte **« Paiement et livraison »** (grille + liste d'étapes) est retirée de « Et maintenant ? » (`OrderConfirmation.tsx`). Le composant `OrderNotice` et ses règles CSS sont supprimés.
+- « Et maintenant ? » dépend de la destination : Abidjan, intérieur du pays et Afrique → « L'équipe vous contactera sur WhatsApp… » (ou e-mail si choisi) ; **hors Afrique** → texte dédié + rappel « les paiements bancaires ne sont pas encore disponibles sur le site ».
+
+## Accordéon « Infos livraison et expéditions » (`DeliveryInfo.tsx`, textes dans `src/content/livraison.ts`)
+- Ordre : pastilles de zone (panier) → **grille « Zone / Frais / Paiement demandé »** (zone choisie en évidence) → **texte par rubriques** : rubrique de la zone, « Paiement et suivi », « Moyens de paiement ».
+- Montants (frais, acompte) lus dans la table des frais et dans les réglages : jamais écrits à la main dans le texte.
+
+## WhatsApp : seulement pour une livraison hors d'Afrique
+- Nouveau `src/lib/shop/destination-region.ts` : `isAfricanCountry` / `isOutsideAfrica` (comparaison sans accents, par mots entiers ; pays inconnu = hors Afrique, par prudence).
+- `shouldHandOffToWhatsapp` (`whatsapp.ts`) : WhatsApp s'ouvre vers l'équipe **uniquement** si zone « international » + pays non africain + client n'ayant pas choisi l'e-mail. Le serveur (`orders.service.ts`) ne fournit `whatsappUrl` que dans ce cas ; la page le revérifie.
+- Message prérempli hors Afrique : demande de proposer les moyens de paiement disponibles (`ORDER_MESSAGE_ASK_OUTSIDE_AFRICA`).
+- Paiement en ligne SasPay **non proposé** hors Afrique (`onlinePaymentOffer`, contexte `outsideAfrica`), côté page ET côté démarrage du paiement.
+- Aide du formulaire : « Livraison hors d'Afrique : après votre commande, WhatsApp s'ouvre vers notre équipe… » dès que le pays saisi n'est pas africain.
+
+## Tests
+- Nouveau `tests/unit/destination-region.test.ts` ; `checkout-render.test.tsx` mis à jour (boîte retirée, grille avant le texte, cas hors Afrique).
+- Suite complète : aucun nouvel échec. Les ~90 échecs restants existaient déjà dans le zip (assets `public/` absents, tests périmés).
+
+## Points ouverts (décisions de la marque)
+- **Tarif Abidjan** : le site annonce « à partir de 1 000 FCFA » partout (table `DELIVERY_FEES`, testée) ; le texte reçu disait 1 500 FCFA. Pour passer à 1 500 : changer `DELIVERY_FEES.ABIDJAN`, puis les tests qui attendent 1 000.
+- **Expédition internationale 6 000 FCFA fixe** : à confirmer par la cliente.
+- Les e-mails, reçus et `llms.txt` utilisent encore `ORDER_NOTICE_OUTSIDE` (« Wave ou TapTapSend ») : à aligner sur SasPay / TapTap Send une fois les textes validés.
+
 # Rapport des modifications : boutique-11 (5 décembre 2026) — guide, chiffres clés, contact, à propos, logo du pied de page, aide, modals
 
 Base : **boutique_1.zip** (5 décembre), sans autre changement que ceux listés ici. Aucune migration, aucun fichier à supprimer.

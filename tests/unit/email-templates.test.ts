@@ -70,6 +70,15 @@ describe('alerte à la vendeuse', () => {
     expect(email.text).toContain('Aucun paiement n’est enregistré à ce stade');
   });
 
+  it('dit à l’équipe que le client a déjà sa confirmation par e-mail : WhatsApp seulement en cas de souci (plus de « contactez le client sur WhatsApp »)', () => {
+    const email = seller();
+    for (const content of [email.html, email.text]) {
+      expect(content).toContain('Le client a reçu sa confirmation par e-mail.');
+      expect(content).toContain('seulement en cas de souci avec sa commande');
+      expect(content).not.toContain('Contactez le client sur WhatsApp afin de');
+    }
+  });
+
   it('ÉCHAPPE tout ce que le client a saisi : aucune balise ne passe dans la boîte de la vendeuse', () => {
     const hostile = receipt({
       customer: { fullName: '<b>Awa</b> "><script>alert(1)</script>', phone: '+2250700000000', email: 'a"b@example.com' },
@@ -121,7 +130,10 @@ describe('accusé de réception au client', () => {
     const outside = customer(receipt({ delivery: { zoneType: 'INTERIOR', country: 'Côte d’Ivoire', city: 'Bouaké', address: 'Quartier Air France' }, upfrontAmount: null }));
     expect(outside.text).toContain('le paiement intégral de la commande est requis avant l’expédition');
     expect(outside.text).not.toContain('communes d’Abidjan');
-    expect(customer().text).toContain('Après réception de la commande, l’équipe vous écrit par e-mail, à cette adresse, afin de :');
+    expect(customer().text).toContain('Après réception de la commande, notre équipe se charge de :');
+    expect(customer().text).toContain('Un e-mail vous prévient à chaque étape de votre commande. Notre équipe ne vous écrit sur WhatsApp qu’en cas de souci avec votre commande.');
+    expect(customer().html).toContain('Notre équipe ne vous écrit sur WhatsApp qu’en cas de souci avec votre commande.');
+    expect(customer().text).not.toContain('l’équipe vous écrit par e-mail, à cette adresse');
   });
 
   it('ne promet rien : ni paiement reçu, ni délai de livraison (RM-10, RM-42)', () => {
@@ -130,10 +142,11 @@ describe('accusé de réception au client', () => {
     expect(text).not.toMatch(/\d+\s*(heures|jours)|sous 24|sous 48|livraison express|garantie/);
   });
 
-  it('annonce le délai indicatif de la zone, figé dans le reçu, avec la confirmation par WhatsApp', () => {
+  it('annonce le délai indicatif de la zone, figé dans le reçu, confirmé par l’équipe (sans nommer WhatsApp)', () => {
     const withDelay = receipt({ delivery: { zoneType: 'ABIDJAN', country: 'Côte d’Ivoire', city: 'Cocody', address: 'Rue 1', delay: { minHours: 24, maxHours: 24 } } });
     expect(customer(withDelay).text).toContain('Délai indicatif : 24 h.');
-    expect(customer(withDelay).text).toContain('L’équipe vous confirme le délai exact sur WhatsApp.');
+    expect(customer(withDelay).text).toContain('L’équipe vous confirme le délai exact.');
+    expect(customer(withDelay).text).not.toContain('délai exact sur WhatsApp');
   });
 
   it('n’ajoute les coordonnées de la boutique que si elles existent', () => {

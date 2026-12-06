@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { DELIVERY_FEE_FROM, DELIVERY_FEE_IS_MINIMUM, ZONE_SHORT_LABELS, deliveryFeeFor } from '@/content/livraison';
+import { ZONE_SHORT_LABELS, deliveryFeeFor, deliveryFeeRange } from '@/content/livraison';
 import type { ZoneTypeValue } from '@/lib/constants/order';
 import { cld } from '@/lib/cloudinary-static';
 import { PUBLIC_ROUTES, MODAL_HASHES, productPath } from '@/lib/constants/routes';
@@ -45,6 +45,8 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
   const isEmpty = cart.lines.length === 0;
   // Zone choisie dans l'accordéon : les frais du pied de panier (minimum à Abidjan) la suivent.
   const [zone, setZone] = useState<ZoneTypeValue>('ABIDJAN');
+  // À Abidjan, les frais vont de 1 000 à 2 500 FCFA selon la commune (fourchette) ; ailleurs, un tarif fixe.
+  const feeRange = deliveryFeeRange(zone);
 
   return (
     <CurtainModal hash={MODAL_HASHES.cart} title="Votre panier" logoSrc={cld('/brand/logo-meera-kinks.png', { width: 400 })} logoLabel={storeName} closeLabel="Fermer le panier" className="modal-cart">
@@ -134,7 +136,7 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
             <div className="cart-summary" aria-live="polite">
               <p className="cart-row">
                 <span>Frais de livraison ({ZONE_SHORT_LABELS[zone]})</span>
-                <span>{DELIVERY_FEE_IS_MINIMUM[zone] && `${DELIVERY_FEE_FROM} `}<Price amount={deliveryFeeFor(zone)} /></span>
+                <span>{feeRange ? <>de <Price amount={feeRange.min} /> à <Price amount={feeRange.max} /></> : <Price amount={deliveryFeeFor(zone)} />}</span>
               </p>
               <p className="cart-row cart-subtotal">
                 <span>Sous-total</span>

@@ -51,7 +51,7 @@ describe('message WhatsApp', () => {
         '*RÉCAPITULATIF*',
         '',
         `- Sous-total : ${formatFcfa(24000)}`,
-        `- Livraison : à partir de ${formatFcfa(1000)}`,
+        `- Livraison : de ${new Intl.NumberFormat('fr-FR').format(1000)} à ${formatFcfa(2500)}`, // Abidjan : fourchette selon la commune
         `- Total : ${formatFcfa(25000)}`,
         '',
         '*PAIEMENT*',

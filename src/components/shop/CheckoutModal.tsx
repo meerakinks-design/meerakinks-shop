@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { postJson } from '@/lib/api-client';
+import { cld } from '@/lib/cloudinary-static';
 import type { ApiError } from '@/lib/api-result';
 import { MODAL_HASHES, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import type { ZoneTypeValue } from '@/lib/constants/order';
@@ -37,9 +38,11 @@ interface CheckoutModalProps {
   depositAmount: number;
   zones: PublicZones;
   deliveryNotes?: DeliveryNotes;
+  /** Nom de la marque : texte alternatif du logo de l'en-tête (le même que celui du panier). */
+  storeName?: string;
 }
 
-export function CheckoutModal({ depositAmount, zones, deliveryNotes }: CheckoutModalProps) {
+export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }: CheckoutModalProps) {
   const { hydrated, cart, quote, quoteIsCurrent, quoteStatus, clear, retryQuote } = useCart();
   const { isOpen, close } = useModal(MODAL_HASHES.checkout);
   const idPrefix = useId();
@@ -197,7 +200,7 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes }: CheckoutM
     body = (
       <>
         <p className="help-text checkout-intro">
-          Renseignez vos coordonnées pour transmettre votre commande. Notre équipe vous contactera ensuite sur WhatsApp pour la confirmer.
+          Renseignez vos coordonnées pour transmettre votre commande. Vous recevez une confirmation par e-mail ; notre équipe ne vous écrit sur WhatsApp qu’en cas de souci.
         </p>
         <CheckoutForm
           idPrefix={idPrefix}
@@ -221,7 +224,16 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes }: CheckoutM
   }
 
   return (
-    <CurtainModal hash={MODAL_HASHES.checkout} title="Vos informations de livraison" displayTitle titleGhost={['livraison']} closeLabel="Fermer la commande" className="modal-checkout">
+    <CurtainModal
+      hash={MODAL_HASHES.checkout}
+      title="Vos informations de livraison"
+      displayTitle
+      titleGhost={['livraison']}
+      logoSrc={cld('/brand/logo-meera-kinks.png', { width: 400 })}
+      {...(storeName ? { logoLabel: storeName } : {})}
+      closeLabel="Fermer la commande"
+      className="modal-checkout"
+    >
       {body}
     </CurtainModal>
   );

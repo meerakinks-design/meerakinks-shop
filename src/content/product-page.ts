@@ -2,10 +2,10 @@
 // (annexe B du cahier, content/livraison.ts) ou une fonctionnalité réellement livrée : rien d'inventé
 // (pas de délai, pas de garantie, pas de promesse de paiement).
 
-export type ProductBadgeIcon = 'whatsapp' | 'wallet' | 'delivery' | 'receipt';
+export type ProductBadgeIcon = 'mail' | 'wallet' | 'delivery' | 'receipt';
 
 export const PRODUCT_BADGES: ReadonlyArray<{ icon: ProductBadgeIcon; label: string }> = [
-  { icon: 'whatsapp', label: 'Confirmation sur WhatsApp' },
+  { icon: 'mail', label: 'Confirmation par e-mail' },
   { icon: 'wallet', label: 'Paiement à la livraison à Abidjan' },
   { icon: 'delivery', label: 'Livraison en Côte d’Ivoire et à l’étranger' },
   { icon: 'receipt', label: 'Reçu à chaque commande' },

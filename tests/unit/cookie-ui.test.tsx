@@ -6,9 +6,10 @@ import type { ConsentState } from '@/lib/consent';
 import type { PublicSettings } from '@/server/services/catalog.queries';
 
 let consentState: ConsentState = 'unset';
+let preferencesState: ConsentState = 'unset';
 let pathname: string | null = '/';
 
-vi.mock('@/components/shop/useConsent', () => ({ useConsent: () => consentState }));
+vi.mock('@/components/shop/useConsent', () => ({ useConsent: () => consentState, usePreferencesConsent: () => preferencesState }));
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode } & Record<string, unknown>) => (
@@ -33,20 +34,38 @@ const settings = (overrides: Partial<PublicSettings> = {}): PublicSettings => ({
 
 beforeEach(() => {
   consentState = 'unset';
+  preferencesState = 'unset';
   pathname = '/';
   settingsMock.value = settings();
 });
 
 describe('bannière de consentement', () => {
-  it('s’affiche tant qu’aucun choix n’est enregistré, avec Accepter et Refuser de même poids', () => {
+  it('s’affiche tant qu’aucun choix n’est enregistré, avec Tout accepter, Tout refuser et Personnaliser de même poids', () => {
     const html = renderToStaticMarkup(<CookieBanner homeAnalytics={false} />);
     expect(html).toContain('class="cookie-banner"');
     expect(html).toContain('Aucune adresse IP n’est conservée');
-    expect(html).toContain('Vous pouvez refuser, cela ne change rien à votre commande');
+    expect(html).toContain('Vous pouvez tout refuser, cela ne change rien à votre commande');
+    expect(html).toContain('devise et votre langue');
     expect(html).toContain('href="/cookies"');
     const buttons = [...html.matchAll(/<button type="button" class="([^"]*)"[^>]*>([^<]*)<\/button>/g)];
-    expect(buttons.map((match) => match[2])).toEqual(['Accepter', 'Refuser']);
-    expect(buttons[0]?.[1]).toBe(buttons[1]?.[1]); // exactement le même style
+    expect(buttons.map((match) => match[2])).toEqual(['Tout accepter', 'Tout refuser', 'Personnaliser']);
+    expect(new Set(buttons.map((match) => match[1])).size).toBe(1); // exactement le même style pour les trois
+  });
+
+  it('« Personnaliser » annonce un panneau replié (aria-expanded) ; aucun interrupteur n’est visible ni précoché avant de l’ouvrir', () => {
+    const html = renderToStaticMarkup(<CookieBanner homeAnalytics={false} />);
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-controls="cookie-banner-panel"');
+    expect(html).not.toContain('role="switch"');
+    expect(html).not.toContain('checked');
+  });
+
+  it('un visiteur qui avait déjà choisi AVANT la mise à jour (mesure d’audience enregistrée, préférences jamais interrogées) ne revoit pas la bannière', () => {
+    for (const state of ['granted', 'denied'] as const) {
+      consentState = state;
+      preferencesState = 'unset';
+      expect(renderToStaticMarkup(<CookieBanner homeAnalytics={false} />)).toBe('');
+    }
   });
 
   it('ne s’affiche pas pendant le rendu serveur (« pending »), après un choix, ni sur /cookies', () => {
@@ -65,18 +84,65 @@ describe('bannière de consentement', () => {
   });
 });
 
-describe('page /cookies — « Votre choix actuel »', () => {
+describe('page /cookies — « Vos choix » par catégorie', () => {
+  // Le premier « disabled » est toujours celui des cookies nécessaires (toujours actifs) ; « pending » désactive en plus les deux interrupteurs et les deux boutons.
+  const disabledCount = (html: string) => (html.match(/disabled=""/g) ?? []).length;
+
   it.each([
-    ['pending', 'Vérification de votre choix…', true],
-    ['unset', 'pas encore fait de choix', false],
-    ['granted', 'accepté la mesure', false],
-    ['denied', 'refusé la mesure', false],
-  ] as const)('état %s', (state, text, disabled) => {
+    ['pending', 'Vérification de votre choix…', 5],
+    ['unset', 'pas encore fait de choix', 1],
+    ['granted', 'accepté la mesure', 1],
+    ['denied', 'refusé la mesure', 1],
+  ] as const)('mesure d’audience, état %s', (state, text, disabled) => {
     consentState = state;
+    preferencesState = state;
     const html = renderToStaticMarkup(<CookieChoice />);
     expect(html).toContain(text);
     expect(html).toContain('role="status"');
-    expect(html.includes('disabled')).toBe(disabled);
+    expect(disabledCount(html)).toBe(disabled);
+  });
+
+  it.each([
+    ['unset', 'votre devise et votre langue ne sont pas gardées'],
+    ['granted', 'préférences : votre devise et votre langue sont gardées'],
+    ['denied', 'refusé les préférences'],
+  ] as const)('préférences, état %s', (state, text) => {
+    preferencesState = state;
+    expect(renderToStaticMarkup(<CookieChoice />)).toContain(text);
+  });
+
+  it('un interrupteur par catégorie : nécessaires (verrouillés, toujours actifs), préférences, mesure d’audience ; jamais précochés', () => {
+    const html = renderToStaticMarkup(<CookieChoice />);
+    expect((html.match(/role="switch"/g) ?? []).length).toBe(3);
+    expect(html).toContain('Nécessaires');
+    expect(html).toContain('Toujours actifs');
+    expect(html).toContain('Préférences');
+    expect(html).toContain('Mesure d’audience');
+    expect((html.match(/checked=""/g) ?? []).length).toBe(1); // seuls les nécessaires sont « activés » d'office
+    expect(html).toContain('Désactivé');
+  });
+
+  it('chaque catégorie active affiche « Activé » (texte, jamais la couleur seule)', () => {
+    consentState = 'granted';
+    preferencesState = 'granted';
+    const html = renderToStaticMarkup(<CookieChoice />);
+    expect((html.match(/>Activé</g) ?? []).length).toBe(3);
+    expect((html.match(/checked=""/g) ?? []).length).toBe(3);
+  });
+
+  it('inclut le bloc « Offres par e-mail » (hors cookies) avec le formulaire d’inscription', () => {
+    const html = renderToStaticMarkup(<CookieChoice />);
+    expect(html).toContain('Offres par e-mail');
+    expect(html).toContain('Hors cookies');
+    expect(html).toContain('Ce n’est pas un cookie');
+    expect(html).toContain('type="email"');
+    expect(html).toContain('Je m’inscris');
+  });
+
+  it('propose Tout accepter et Tout refuser', () => {
+    const html = renderToStaticMarkup(<CookieChoice />);
+    expect(html).toContain('Tout accepter');
+    expect(html).toContain('Tout refuser');
   });
 });
 
@@ -122,8 +188,8 @@ describe('pages /cookies et politique de confidentialité', () => {
     expect(cookiesPage.metadata.robots).toEqual({ index: false, follow: true });
     const html = renderToStaticMarkup(await cookiesPage.default());
     expect(html).toContain('Gérer mes cookies');
-    expect(html).toContain('Votre choix actuel');
-    for (const title of ['Ce que nous mesurons', 'Ce que fait chaque choix', 'Ce qui est gardé dans votre navigateur', 'Combien de temps ?', 'Vos droits']) {
+    expect(html).toContain('Vos choix');
+    for (const title of ['Ce que nous mesurons', 'Ce que fait chaque choix', 'Ce qui est gardé dans votre navigateur', 'Combien de temps ?', 'Offres par e-mail', 'Vos droits']) {
       expect(html).toContain(title);
     }
   });

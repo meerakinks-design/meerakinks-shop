@@ -53,9 +53,9 @@ export const POST = withApi(async (request) => {
   const { order, created } = await createOrder(input);
   // Cahier §6.3, point 4 : la commande est enregistrée, on TENTE l'envoi des emails ; en cas d'échec, le cron reprend.
   // Cette fonction ne lève jamais : un email indisponible ne fait pas échouer une commande déjà enregistrée.
-  // Case « recevoir les offres » cochée (canal e-mail) : l'adresse est notée « en attente » (aucun e-mail en plus : le bouton de confirmation
+  // Case « recevoir les offres » cochée : l'adresse (toujours fournie) est notée « en attente » (aucun e-mail en plus : le bouton de confirmation
   // est ajouté à l'accusé de réception ci-dessous). Ne fait jamais échouer la commande.
-  if (created && input.newsletterOptIn && input.contactChannel === 'EMAIL' && input.email) await requestSubscriptionQuietly(input.email, { source: 'ORDER', sendConfirmation: false });
+  if (created && input.newsletterOptIn && input.email) await requestSubscriptionQuietly(input.email, { source: 'ORDER', sendConfirmation: false });
   if (created) await sendOrderEmailsNow(order.reference);
   return jsonOk(order, created ? 201 : 200);
 });

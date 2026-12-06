@@ -3,17 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
-  DELIVERY_FEE_LABELS,
-  DELIVERY_FEES_NOTE,
-  ORDER_NOTICE_CONFIRMATION_INTRO,
-  ORDER_NOTICE_CONFIRMATION_STEPS,
-  ORDER_NOTICE_OUTSIDE,
-  PAYMENT_FOLLOW_UP,
-  PAYMENT_GRID_HEAD,
+  DELIVERY_GRID_HEAD,
+  DELIVERY_INFO_COMMON,
+  DELIVERY_INFO_TITLE,
   ZONE_SHORT_LABELS,
-  deliveryFeeDisplay,
-  orderNoticeAbidjan,
-  paymentGrid,
+  deliveryGrid,
+  deliveryZoneInfo,
 } from '@/content/livraison';
 import { ZONE_TYPES, type ZoneTypeValue } from '@/lib/constants/order';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
@@ -33,9 +28,10 @@ interface DeliveryInfoProps {
 }
 
 /**
- * Accordéon « Infos livraison et expéditions » (même habillage que la FAQ), utilisé dans le panier ET dans le formulaire de commande.
- * Le contenu suit la zone : le prix de la livraison (« à partir de » à Abidjan, fixe ailleurs), la grille « Zone / Paiement demandé » avec la ligne de la zone en
- * évidence, puis les instructions de cette zone (acompte à Abidjan, paiement intégral avant expédition ailleurs).
+ * Accordéon « Infos livraison et expéditions » (même habillage que la FAQ), utilisé dans le panier, la fiche produit ET le formulaire de commande.
+ * Ordre du contenu : les pastilles de zone (panier), puis la GRILLE « Zone / Frais / Paiement demandé » avec la ligne de la zone en évidence,
+ * puis le TEXTE en dessous, rangé par rubrique : la rubrique de la zone (Abidjan, intérieur du pays ou international), « Paiement et suivi »,
+ * « Moyens de paiement ». Les textes et les montants viennent de `content/livraison.ts` (source unique).
  */
 export function DeliveryInfo({ depositAmount, onNavigate, zone: controlledZone, onZoneChange, defaultOpen = false, showMore = true }: DeliveryInfoProps) {
   const [ownZone, setOwnZone] = useState<ZoneTypeValue>('ABIDJAN');
@@ -48,7 +44,7 @@ export function DeliveryInfo({ depositAmount, onNavigate, zone: controlledZone, 
   return (
     <div className="faq-list cart-info" data-rise="">
       <details {...(defaultOpen ? { open: true } : {})}>
-        <summary>Infos livraison et expéditions</summary>
+        <summary>{DELIVERY_INFO_TITLE}</summary>
         {showPills && (
           <div className="cart-zone-pills" role="group" aria-label="Où livrer ?">
             {ZONE_TYPES.map((type) => (
@@ -58,35 +54,32 @@ export function DeliveryInfo({ depositAmount, onNavigate, zone: controlledZone, 
             ))}
           </div>
         )}
-        <p className="cart-zone-fee" aria-live="polite">
-          <strong>{DELIVERY_FEE_LABELS[zone]}</strong>
-          <span>{deliveryFeeDisplay(zone)}</span>
-        </p>
         <table className="pay-grid">
           <thead>
             <tr>
-              <th scope="col">{PAYMENT_GRID_HEAD.zone}</th>
-              <th scope="col">{PAYMENT_GRID_HEAD.payment}</th>
+              <th scope="col">{DELIVERY_GRID_HEAD.zone}</th>
+              <th scope="col">{DELIVERY_GRID_HEAD.fee}</th>
+              <th scope="col">{DELIVERY_GRID_HEAD.payment}</th>
             </tr>
           </thead>
           <tbody>
-            {paymentGrid(depositAmount).map((row) => (
+            {deliveryGrid(depositAmount).map((row) => (
               <tr key={row.type} className={row.type === zone ? 'is-selected' : undefined} {...(row.type === zone ? { 'aria-current': 'true' as const } : {})}>
                 <th scope="row">{row.zone}</th>
+                <td>{row.fee}</td>
                 <td>{row.payment}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p>{zone === 'ABIDJAN' ? orderNoticeAbidjan(depositAmount) : ORDER_NOTICE_OUTSIDE}</p>
-        <p>{DELIVERY_FEES_NOTE}</p>
-        <p>{ORDER_NOTICE_CONFIRMATION_INTRO}</p>
-        <ul className="pay-steps">
-          {ORDER_NOTICE_CONFIRMATION_STEPS.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ul>
-        <p>{PAYMENT_FOLLOW_UP}</p>
+        {[deliveryZoneInfo(zone, depositAmount), ...DELIVERY_INFO_COMMON].map((section) => (
+          <section key={section.title} className="cart-info-section" aria-label={section.title}>
+            <h3>{section.title}</h3>
+            {section.paragraphs.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </section>
+        ))}
         {showMore && (
           <p className="cart-info-more">
             <Link className="link-button" href={PUBLIC_ROUTES.helpDelivery} {...(onNavigate ? { onClick: onNavigate } : {})}>

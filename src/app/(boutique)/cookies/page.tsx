@@ -18,7 +18,7 @@ export default async function CookiesPage() {
   const settings = await getPublicSettings();
   return (
     <LegalDocument title={COOKIES_TITLE} intro={COOKIES_INTRO} sections={cookiesSections({ homeAnalytics: HOME_ANALYTICS_ENABLED })} settings={settings}>
-      <CookieChoice />
+      <CookieChoice homeAnalytics={HOME_ANALYTICS_ENABLED} />
       <CurrencyChoice />
     </LegalDocument>
   );

@@ -30,10 +30,13 @@ export interface OrderCreated extends OrderRecap {
   createdAt?: string;
   /** Délai indicatif de la destination (RM-47) : celui de la zone, sinon celui de son type. Absent sur la réponse leurre. */
   deliveryDelay?: DelayRange;
-  /** Lien wa.me construit à partir de la commande ENREGISTRÉE ; null si le numéro de la vendeuse n'est pas configuré. */
+  /** Lien wa.me construit à partir de la commande ENREGISTRÉE ; null si le numéro de la vendeuse n'est pas configuré, s'il s'agit d'une ancienne commande « e-mail seulement », ou si la livraison n'est pas hors d'Afrique (seul cas où WhatsApp s'ouvre vers la vendeuse). */
   whatsappUrl: string | null;
-  /** Moyen choisi par le client : WHATSAPP (redirection vers la vendeuse) ou EMAIL (aucune redirection ; la vendeuse est alertée par e-mail). */
-  contactChannel?: 'WHATSAPP' | 'EMAIL';
+  /**
+   * Commande à livrer HORS d'Afrique (zone « international » et pays non africain) : le paiement en ligne n'est pas proposé, la vendeuse
+   * indique au client les moyens de paiement disponibles. Calculé par le serveur à partir du pays ENREGISTRÉ ; absent = non.
+   */
+  outsideAfrica?: boolean;
 }
 
 export function formatPlaceLabel(zoneType: ZoneTypeValue, city: string, country: string): string {

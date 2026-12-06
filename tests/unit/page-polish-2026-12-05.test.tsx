@@ -90,12 +90,13 @@ describe('guide : étape 4 selon le parcours avec paiement en ligne', () => {
 });
 
 describe('modals commande et confirmation : titre stylé comme les titres du site', () => {
-  it('la confirmation titre « Merci pour votre confiance ! » en police d’affichage, « confiance » en ghost, sans logo', () => {
+  it('la confirmation titre « Merci pour votre confiance ! » en police d’affichage, « confiance » en ghost, sous le logo de l’en-tête (comme le panier)', () => {
     const html = renderToStaticMarkup(<ConfirmationModal depositAmount={2000} storeName="Awa Beauty" />);
     expect(html).toContain('curtain-title curtain-title-display');
     expect(html).toContain('<span class="is-ghost">confiance</span>');
     expect(plain(html)).toContain('Merci pour votre confiance !');
-    expect(html).not.toContain('curtain-logo');
+    expect(html).toContain('class="curtain-logo"'); // 5 déc. 2026 : l'en-tête est celui du panier
+    expect(html).toContain('curtain-title-body'); // le titre d'affichage ouvre le contenu, sous l'en-tête
   });
 
   it('le titre d’affichage prend Modak et la taille des titres de section ; les autres modals (menu, panier) gardent leur en-tête', () => {
@@ -106,6 +107,9 @@ describe('modals commande et confirmation : titre stylé comme les titres du sit
     expect(block).toContain('font-size: var(--text-section)');
     const modal = read('src/components/shop/CurtainModal.tsx');
     expect(modal).toContain("displayTitle && !logoSrc ? ' curtain-title-display' : ''");
+    expect(modal).toContain('const titleInBody = Boolean(logoSrc) && displayTitle;');
+    const body = css.slice(css.indexOf('.curtain-body > .curtain-title-display.curtain-title-body'));
+    expect(body.slice(0, body.indexOf('}'))).toContain('margin: 0 0 var(--space-4)');
     expect(read('src/components/shop/CartModal.tsx')).not.toContain('displayTitle');
     expect(read('src/components/shop/MenuModal.tsx')).not.toContain('displayTitle');
   });

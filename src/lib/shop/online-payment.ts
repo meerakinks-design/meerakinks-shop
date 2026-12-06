@@ -30,6 +30,8 @@ export interface OnlinePaymentContext {
   total: number | null;
   upfrontAmount: number | null;
   payments: readonly PaymentLine[];
+  /** Livraison hors d'Afrique : le prestataire n'encaisse pas ces paiements (pas de virement bancaire), la vendeuse propose elle-même un moyen. Absent = non. */
+  outsideAfrica?: boolean;
 }
 
 /**
@@ -39,6 +41,7 @@ export interface OnlinePaymentContext {
  * Le registre a le dernier mot : une offre que `checkNewPayment` refuserait n'est jamais proposée, donc jamais encaissée pour rien.
  */
 export function onlinePaymentOffer(context: OnlinePaymentContext): OnlinePaymentOffer | null {
+  if (context.outsideAfrica) return null; // hors d'Afrique : la vendeuse indique les moyens de paiement, pas de bouton « Payer en ligne »
   if (context.total === null) return null; // jamais de total inventé : « à confirmer » ne se paie pas
   const live = context.payments.filter((payment) => !payment.voidedAt);
   const paid = netPaid(live);

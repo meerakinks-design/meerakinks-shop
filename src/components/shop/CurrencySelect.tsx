@@ -1,8 +1,9 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { PREFERENCES_PROMPT } from '@/content/cookies';
 import { CURRENCY_SELECT_LABEL, CURRENCY_UNAVAILABLE } from '@/content/devises';
-import { CURRENCIES, CURRENCY_CODES, isCurrencyCode } from '@/lib/currency';
+import { BASE_CURRENCY, CURRENCIES, CURRENCY_CODES, isCurrencyCode } from '@/lib/currency';
 import { useCurrency } from './CurrencyProvider';
 
 function CoinsIcon() {
@@ -16,11 +17,13 @@ function CoinsIcon() {
 
 /**
  * Choix de la devise d'affichage des prix (menu hamburger et page « Gérer mes cookies »). Le choix est mémorisé dans le cookie
- * `boutique_devise`. Si le taux d'une devise n'est pas disponible, le prix reste en FCFA et un message le dit.
+ * `boutique_devise` SEULEMENT si les préférences sont activées ; sinon il vaut pour la visite en cours et une phrase le dit, avec un
+ * bouton pour activer les préférences (une seule catégorie, un geste explicite). Si le taux d'une devise n'est pas disponible, le prix
+ * reste en FCFA et un message le dit.
  */
 export function CurrencySelect({ variant = 'menu' }: { variant?: 'menu' | 'page' }) {
   const id = useId();
-  const { currency, choose, unavailable } = useCurrency();
+  const { currency, choose, unavailable, remembered, rememberChoice } = useCurrency();
   const [busy, setBusy] = useState(false);
 
   async function change(value: string) {
@@ -46,6 +49,14 @@ export function CurrencySelect({ variant = 'menu' }: { variant?: 'menu' | 'page'
       {unavailable && (
         <p className="menu-lang-note" role="status">
           {CURRENCY_UNAVAILABLE}
+        </p>
+      )}
+      {!remembered && currency !== BASE_CURRENCY && (
+        <p className="menu-lang-note" role="status">
+          {PREFERENCES_PROMPT.currency}{' '}
+          <button type="button" className="link-button" onClick={rememberChoice}>
+            {PREFERENCES_PROMPT.currencyAccept}
+          </button>
         </p>
       )}
     </div>

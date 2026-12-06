@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { ORDER_LIMITS, PLACE_LABELS, ZONE_TYPES, ZONE_TYPE_LABELS, type ZoneTypeValue } from '@/lib/constants/order';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
-import { deliveryFeeTag } from '@/content/livraison';
+import { CHECKOUT_CONTACT_HELP, deliveryFeeTag } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import { controlIdFor, type CheckoutAmounts, type CheckoutErrors, type CheckoutValues } from '@/lib/shop/checkout-form';
 import { deliveryNoticeLines, type DeliveryNotes } from '@/lib/shop/delivery-delay';
@@ -13,7 +13,7 @@ import { DeliveryInfo } from './DeliveryInfo';
 import { OrderTotals } from './OrderSummary';
 import { PhoneInput } from './PhoneInput';
 import { NEWSLETTER_TEXT } from '@/content/newsletter';
-import { WHATSAPP_HANDOFF_ENABLED } from '@/lib/shop/whatsapp';
+import { shouldHandOffToWhatsapp } from '@/lib/shop/whatsapp';
 
 export type CheckoutStatus = 'idle' | 'sending' | 'done';
 
@@ -107,22 +107,22 @@ export function CheckoutForm(props: CheckoutFormProps) {
   const destinationId = controlIdFor(idPrefix, 'placeName');
   const placeLabel = PLACE_LABELS[values.zoneType];
   const international = values.zoneType === 'INTERNATIONAL';
+  // Pays de destination : le nom de la zone choisie dans la liste, sinon le pays tapé. Hors d'Afrique, WhatsApp s'ouvre vers la vendeuse après la commande.
+  const destinationCountry = international ? (zoneOptions.length > 0 ? (chosenZone?.name ?? '') : values.placeName) : '';
+  const handOffToSeller = shouldHandOffToWhatsapp({ zoneType: values.zoneType, country: destinationCountry, emailOnly: false });
   const phoneError = errors.phone;
-  // Le client CHOISIT un seul moyen (aucun n'est présélectionné) : WhatsApp → numéro, puis redirection automatique vers la vendeuse après
-  // la commande ; e-mail → adresse, aucune redirection, la vendeuse est alertée par e-mail. Le moyen non choisi n'est jamais envoyé.
-  const channel = values.contactChannel;
-  const channelError = errors.contactChannel;
   const emailError = errors.email;
-  // Une erreur donne le focus au champ concerné (le choix d'abord, puis le numéro ou l'e-mail) ; seul un NOUVEAU message déclenche le focus.
-  const previousErrors = useRef<Record<'contactChannel' | 'phone' | 'email', string | undefined>>({ contactChannel: undefined, phone: undefined, email: undefined });
+  // Deux coordonnées OBLIGATOIRES, plus aucun choix : le numéro WhatsApp (l'équipe s'en sert pour joindre le client en cas de souci) et
+  // l'adresse e-mail (confirmation de la commande, puis un e-mail à chaque étape). Une erreur donne le focus au champ concerné
+  // (le numéro d'abord) ; seul un NOUVEAU message déclenche le focus.
+  const previousErrors = useRef<Record<'phone' | 'email', string | undefined>>({ phone: undefined, email: undefined });
   useEffect(() => {
     const was = previousErrors.current;
-    previousErrors.current = { contactChannel: channelError, phone: phoneError, email: emailError };
-    const focus = (field: 'contactChannel' | 'phone' | 'email') => window.requestAnimationFrame(() => document.getElementById(`${idPrefix}-${field}`)?.focus());
-    if (channelError && channelError !== was.contactChannel) focus('contactChannel');
-    else if (phoneError && phoneError !== was.phone) focus('phone');
+    previousErrors.current = { phone: phoneError, email: emailError };
+    const focus = (field: 'phone' | 'email') => window.requestAnimationFrame(() => document.getElementById(`${idPrefix}-${field}`)?.focus());
+    if (phoneError && phoneError !== was.phone) focus('phone');
     else if (emailError && emailError !== was.email) focus('email');
-  }, [channelError, phoneError, emailError, idPrefix]);
+  }, [phoneError, emailError, idPrefix]);
 
   return (
     <form className="checkout-form" noValidate onSubmit={onSubmit} aria-busy={status === 'sending'}>
@@ -150,89 +150,49 @@ export function CheckoutForm(props: CheckoutFormProps) {
         </Field>
 
         <div className="field">
-          <label htmlFor={id('contactChannel')}>Comment vous contacter ?</label>
-          <div className="contact-input">
-            <select
-              name="contactChannel"
-              value={channel}
-              onChange={(event) => onChange('contactChannel', event.target.value)}
-              required
-              {...a11y(id('contactChannel'), channelError, true)}
-              aria-describedby={channelError ? `${id('contactChannel')}-error` : `${id('contact')}-help`}
-            >
-              <option value="">Choisir : WhatsApp ou e-mail</option>
-              <option value="WHATSAPP">WhatsApp</option>
-              <option value="EMAIL">E-mail</option>
-            </select>
-            {channel !== '' && (
-              <div className="contact-value">
-                {channel === 'WHATSAPP' ? (
-                  <PhoneInput
-                    id={id('phone')}
-                    dialCode={values.dialCode}
-                    phone={values.phone}
-                    onDialCodeChange={(dialCode) => onChange('dialCode', dialCode)}
-                    onPhoneChange={(phone) => onChange('phone', phone)}
-                    invalid={Boolean(phoneError)}
-                    describedBy={phoneError ? `${id('phone')}-error` : `${id('contact')}-help`}
-                    maxLength={ORDER_LIMITS.phone}
-                  />
-                ) : (
-                  <input
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    placeholder="Votre adresse e-mail"
-                    maxLength={ORDER_LIMITS.email}
-                    {...text('email')}
-                    {...a11y(id('email'), errors.email, true)}
-                    aria-describedby={errors.email ? `${id('email')}-error` : `${id('contact')}-help`}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-          {channelError && (
-            <p id={`${id('contactChannel')}-error`} className="field-error">
-              {channelError}
-            </p>
-          )}
-          {channel === 'WHATSAPP' && phoneError && (
+          <label htmlFor={id('phone')}>Numéro WhatsApp</label>
+          <PhoneInput
+            id={id('phone')}
+            dialCode={values.dialCode}
+            phone={values.phone}
+            onDialCodeChange={(dialCode) => onChange('dialCode', dialCode)}
+            onPhoneChange={(phone) => onChange('phone', phone)}
+            invalid={Boolean(phoneError)}
+            describedBy={phoneError ? `${id('phone')}-error` : `${id('phone')}-help`}
+            maxLength={ORDER_LIMITS.phone}
+          />
+          {phoneError ? (
             <p id={`${id('phone')}-error`} className="field-error">
               {phoneError}
             </p>
-          )}
-          {channel === 'EMAIL' && errors.email && (
-            <p id={`${id('email')}-error`} className="field-error">
-              {errors.email}
-            </p>
-          )}
-          {channel === 'EMAIL' && (
-            <label className="check-row checkout-newsletter" htmlFor={id('newsletterOptIn')}>
-              <input id={id('newsletterOptIn')} type="checkbox" name="newsletterOptIn" checked={values.newsletterOptIn} onChange={(event) => onChange('newsletterOptIn', event.target.checked)} aria-describedby={`${id('newsletterOptIn')}-hint`} />
-              <span>
-                {NEWSLETTER_TEXT.consentLabel}
-                <span id={`${id('newsletterOptIn')}-hint`} className="help-text">
-                  {' '}
-                  {NEWSLETTER_TEXT.consentHint}
-                </span>
-              </span>
-            </label>
-          )}
-          {!channelError && !(channel === 'WHATSAPP' && phoneError) && !(channel === 'EMAIL' && errors.email) && (
-            <p id={`${id('contact')}-help`} className="help-text">
-              {channel === 'WHATSAPP'
-                ? WHATSAPP_HANDOFF_ENABLED
-                  ? 'Après votre commande, WhatsApp s’ouvre automatiquement vers notre équipe avec votre message déjà rédigé.'
-                  : 'Après votre commande, notre équipe vous contactera sur WhatsApp, au numéro indiqué.'
-                : channel === 'EMAIL'
-                  ? 'Pas de WhatsApp : vous recevez votre confirmation par e-mail et notre équipe est prévenue, elle vous écrira à cette adresse.'
-                  : WHATSAPP_HANDOFF_ENABLED
-                    ? 'Un seul choix suffit : WhatsApp (ouverture automatique de la conversation) ou e-mail (aucune redirection).'
-                    : 'Un seul choix suffit : WhatsApp ou e-mail. Notre équipe vous contactera par le moyen choisi.'}
+          ) : (
+            <p id={`${id('phone')}-help`} className="help-text">
+              {handOffToSeller ? CHECKOUT_CONTACT_HELP.whatsappOutsideAfrica : CHECKOUT_CONTACT_HELP.phone}
             </p>
           )}
         </div>
+
+        <Field id={id('email')} label="Adresse e-mail" error={emailError} help={CHECKOUT_CONTACT_HELP.email}>
+          <input
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="Votre adresse e-mail"
+            maxLength={ORDER_LIMITS.email}
+            {...text('email')}
+            {...a11y(id('email'), emailError, true)}
+          />
+        </Field>
+        <label className="check-row checkout-newsletter" htmlFor={id('newsletterOptIn')}>
+          <input id={id('newsletterOptIn')} type="checkbox" name="newsletterOptIn" checked={values.newsletterOptIn} onChange={(event) => onChange('newsletterOptIn', event.target.checked)} aria-describedby={`${id('newsletterOptIn')}-hint`} />
+          <span>
+            {NEWSLETTER_TEXT.consentLabel}
+            <span id={`${id('newsletterOptIn')}-hint`} className="help-text">
+              {' '}
+              {NEWSLETTER_TEXT.consentHint}
+            </span>
+          </span>
+        </label>
       </fieldset>
 
       <fieldset className="field checkout-group">

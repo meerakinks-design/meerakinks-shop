@@ -38,6 +38,7 @@ export function parseConfirmedOrder(raw: string | null): OrderCreated | null {
     );
     if (!linesOk) return null;
     if (data.whatsappUrl !== null && typeof data.whatsappUrl !== 'string') return null;
+    if (data.outsideAfrica !== undefined && typeof data.outsideAfrica !== 'boolean') return null;
     return data as OrderCreated;
   } catch {
     return null;
