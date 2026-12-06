@@ -3,6 +3,7 @@
 import { gsap } from 'gsap';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { MODAL_HASHES } from '@/lib/constants/routes';
 import { prefersReducedMotion } from '@/lib/shop/motion';
 
 /**
@@ -165,7 +166,10 @@ export function PageTransition() {
         onUpdate: () => renderer.current?.render(progress.current.value),
         onComplete: () => {
           waitingFor.current = url.pathname;
-          router.push(`${url.pathname}${url.search}${url.hash}`);
+          const target = `${url.pathname}${url.search}${url.hash}`;
+          // Le menu n'est qu'un passage : la page choisie REMPLACE son entrée d'historique (« Retour » ne rouvre pas le menu). Le panier, lui, reste dans l'historique.
+          if (window.location.hash === MODAL_HASHES.menu) router.replace(target);
+          else router.push(target);
           // Filet de sécurité : si la page ne change pas (erreur réseau), on ne laisse jamais l'écran bloqué.
           fallbackTimer.current = window.setTimeout(uncover, 5000);
         },

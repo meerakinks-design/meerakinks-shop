@@ -41,7 +41,8 @@ function TrashIcon() {
  */
 export function CartModal({ depositAmount, storeName }: { depositAmount: number; storeName?: string }) {
   const { cart, quote, quoteIsCurrent, quoteStatus, setQuantity, remove, retryQuote } = useCart();
-  const { close } = useModal(MODAL_HASHES.cart);
+  // Les liens du panier mènent ailleurs : `leave` (et non `close`, qui recule dans l'historique en même temps que le routeur navigue) ; voir useModal.
+  const { dismiss, leave } = useModal(MODAL_HASHES.cart);
   const isEmpty = cart.lines.length === 0;
   // Zone choisie dans l'accordéon : les frais du pied de panier (minimum à Abidjan) la suivent.
   const [zone, setZone] = useState<ZoneTypeValue>('ABIDJAN');
@@ -53,7 +54,7 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
       {isEmpty ? (
         <div className="empty-state" data-rise="">
           <p>Votre panier attend ses premiers essentiels.</p>
-          <Link className="btn" href={PUBLIC_ROUTES.shop} onClick={close}>
+          <Link className="btn" href={PUBLIC_ROUTES.shop} {...leave}>
             Découvrir la boutique
           </Link>
         </div>
@@ -91,7 +92,7 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
                     <div className="cart-line-info">
                       <div className="cart-line-head">
                         {line.slug ? (
-                          <Link href={productPath(line.slug)} onClick={close}>
+                          <Link href={productPath(line.slug)} {...leave}>
                             {line.name}
                           </Link>
                         ) : (
@@ -124,9 +125,9 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
               })}
             </ul>
             {/* Accordéon de la FAQ : livraison / expédition selon la destination choisie, et « En savoir plus » vers la page Aide. */}
-            <DeliveryInfo depositAmount={depositAmount} onNavigate={close} zone={zone} onZoneChange={setZone} />
+            <DeliveryInfo depositAmount={depositAmount} onNavigate={dismiss} zone={zone} onZoneChange={setZone} />
             <p className="cart-continue" data-rise="">
-              <Link className="link-button" href={PUBLIC_ROUTES.shop} onClick={close}>
+              <Link className="link-button" href={PUBLIC_ROUTES.shop} {...leave}>
                 Continuer mes achats
               </Link>
             </p>

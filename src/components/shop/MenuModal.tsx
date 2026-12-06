@@ -25,8 +25,8 @@ interface MenuModalProps {
  * Au pied du menu : le choix de la langue (Google Traduction), celui de la devise d'affichage des prix, puis les icônes WhatsApp, Instagram, TikTok, Facebook et e-mail (celles qui sont configurées) ; le tout passe à la ligne si l'écran est étroit.
  */
 export function MenuModal({ storeName, showCollections, showContact, socials }: MenuModalProps) {
-  const { close } = useModal(MODAL_HASHES.menu);
-  const linkProps = { onClick: close };
+  // Les liens du menu mènent ailleurs : `leave` (et non `close`) les fait naviguer à tous les coups (voir useModal).
+  const { leave: linkProps } = useModal(MODAL_HASHES.menu);
 
   return (
     <CurtainModal hash={MODAL_HASHES.menu} title={storeName} logoSrc={cld('/brand/logo-meera-kinks.png', { width: 400 })} logoLabel={storeName} ariaLabel="Menu" closeLabel="Fermer le menu" className="menu-dialog">

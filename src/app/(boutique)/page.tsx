@@ -3,6 +3,7 @@ import { JsonLd } from '@/components/shop/JsonLd';
 import { CategorySections } from '@/components/shop/CategorySections';
 import { ShopCatalog } from '@/components/shop/ShopCatalog';
 import { ShopGrid } from '@/components/shop/ShopGrid';
+import { ScrollUnboxing } from '@/components/shop/ScrollUnboxing';
 import { ShowcaseGroups } from '@/components/shop/ShowcaseGroups';
 import Spaghetti from '@/components/shop/Spaghetti';
 import { Collections, Contact, Faq, FinalCta, Hero, Marquee, Testimonials, Trust, Why } from '@/components/shop/LandingSections';
@@ -45,7 +46,7 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* Parcours : héros (le pot Fluffy Kinks 3D sort de l'affiche) → chiffres clés → section « guide » (Vos cheveux ont des besoins…) → boutique
+      {/* Parcours : héros (le pot Fluffy Kinks 3D sort de l'affiche) → chiffres clés → section « guide » (Vos cheveux ont des besoins…) → coffret qui s'ouvre au scroll → boutique
           (l'ancienne page /boutique, déplacée ici : vitrine photo tant que SHOWCASE_ENABLED, sinon catalogue avec recherche, catégories,
           offres, tri) → collections par besoin → produits par catégorie → témoignages (slide automatique) → FAQ (la brume prend le relais) → contact (titre fixe à gauche,
           formulaire à droite) → CTA (la brume glisse sous sa carte). Pas d'avis chiffrés ni de notes : seulement les captures déposées par la vendeuse. */}
@@ -54,6 +55,8 @@ export default async function HomePage() {
       {/* Chiffres clés AVANT le guide (6 déc. 2026) : la preuve sociale d'abord, puis l'explication de la gamme. */}
       <Trust />
       <Why storeName={settings.storeName} />
+      {/* Coffret piloté par le scroll (6 déc. 2026) : la vidéo du coffret qui s'ouvre, image par image, juste après le guide. Réglages : src/content/unboxing.ts. */}
+      <ScrollUnboxing />
 
       {/* Vitrine photo : chaque soin, puis les duos, puis la gamme complète, en grille asymétrique (réf. Hello Hello). Pas de prix sur les cartes : ils sont sur
           les fiches /produit/<id>. /boutique renvoie ici (#boutique). */}

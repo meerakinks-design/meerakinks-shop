@@ -1,3 +1,36 @@
+# Rapport des modifications : MAJ du 6 décembre 2026 — coffret au scroll qui s'affiche, liens du menu qui ne naviguaient qu'un clic sur deux, nettoyage des commandes de test
+
+Base : **7d4dafc3-boutique.zip**, tel que reçu. Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Aucune migration, aucun fichier à supprimer, aucune dépendance ajoutée.**
+
+## 1. La vidéo « scroll driven » ne s'affichait pas sur la landing
+- **Cause** : `src/components/shop/ScrollUnboxing.tsx` et `src/styles/unboxing.css` n'étaient PAS dans l'archive (alors que `docs/SCROLL-COFFRET.md` les décrivait) et rien ne les branchait dans `page.tsx` ni dans `(boutique)/layout.tsx`. Les 2 x 120 images WebP et `manifest.json` de `public/scroll/meera-kinks/` étaient bien là.
+- **Correction** : composant et feuille de style créés ; `<ScrollUnboxing />` ajouté dans `page.tsx` juste après `<Why />` ; `import '@/styles/unboxing.css'` ajouté au layout ; `src/content/unboxing.ts` complété (`titleGhost`, slugs des 3 soins, tailles).
+- **Fonctionnement** : scène épinglée en `position: sticky` (pas de GSAP : rien à enregistrer, compatible Lenis), 4 écrans de défilement, images dessinées sur un canvas (format qui suit l'orientation, chargement par proximité), cartes MOUSSE KINKY / BRUME / VELVET (liens vers leurs fiches) qui apparaissent à 50 %, 62 % et 74 %. Sans image : décor CSS de secours. « Moins d'animations » : pas d'épinglage, coffret ouvert, cartes visibles.
+- **Vérifié dans un vrai navigateur (Chromium)** : scène épinglée (haut de scène à 0 sur toute la durée), images qui changent avec le défilement, cartes aux bons seuils, ordinateur 1440x900, mobile 390x844 et mouvement réduit. 
+- **Limite** : les images font 640 x 360 (vidéo 360p) : un peu molles sur grand écran. Pour plus de netteté, ré-extraire la 16:9 en 720p ou plus avec `scripts/extract-scroll-frames.sh` (voir `docs/SCROLL-COFFRET.md`).
+
+## 2. Menu (tiroir) : Boutique, Contact, Notre histoire ne naviguaient qu'un clic sur deux
+- **Cause** : le clic sur un lien du menu appelait `close`, qui fait `history.back()` (asynchrone) pendant que le routeur lançait sa propre navigation : les deux s'annulaient selon le timing. Reproduit dans un vrai navigateur : depuis l'accueil, Boutique et Contact fermaient le menu sans rien faire, et les clics suivants dépendaient de l'historique. Le même défaut existait dans le panier et la commande (« Découvrir la boutique », « Continuer mes achats », nom d'un produit, « En savoir plus »).
+- **Correction** : `useModal` expose `leave` (retire l'ancre sur place, sans reculer, + `replace`) ; `MenuModal`, `CartModal`, `CheckoutModal` et `DeliveryInfo` l'utilisent. `PageTransition` remplace l'entrée `#menu` au lieu d'en ajouter une : « Retour » ne rouvre plus le menu.
+- **Vérifié dans un vrai navigateur** (ordinateur, mobile, mouvement réduit) : 8 clics d'affilée Boutique / Contact / Notre histoire / Collections tombent tous au bon endroit, avec ou sans la transition de page ; « Retour » revient à la page précédente menu fermé ; « Découvrir la boutique » du panier vide mène à `/#boutique`.
+- **Règle à retenir** : ne jamais mettre `onClick={close}` sur un `<Link>` d'un modal ; utiliser `{...leave}` (test `tests/unit/modal-links.test.ts`).
+
+## 3. Supprimer les commandes de test dans Neon : `scripts/purge-orders.ts`
+Je n'ai pas accès à Neon depuis mon environnement : rien n'a été supprimé. Le script se lance chez vous.
+1. **Faire d'abord une branche Neon (ou une sauvegarde)**, voir `docs/SAUVEGARDES-NEON.md`.
+2. **Aperçu, sans rien écrire** : `npx tsx scripts/purge-orders.ts` (base visée, liste des commandes avec nom et téléphone masqués, nombre de lignes touchées). Préférez l'URL directe : `--url "<DIRECT_URL>"`.
+3. **Suppression** (une seule transaction, tout ou rien) : `npx tsx scripts/purge-orders.ts --yes`.
+- Si des commandes de test ont un paiement ou un reçu enregistré, le script s'arrête (code 2) par prudence : relancer avec `--include-paid`. Pour garder de vraies commandes récentes : `--before 2026-12-01`. `--keep-customers` garde les fiches clients.
+- Supprimé : commandes, lignes, paiements, tentatives de paiement en ligne, reçus, historique de statuts, e-mails liés, puis les clients restés sans commande. **Le stock retiré par ces commandes est remis en rayon** (mêmes règles que l'annulation ; duos et gamme = un exemplaire de chaque soin). Non touchés : produits, réglages, journal d'audit, statistiques de visite, abonnés, joueurs du jeu.
+- **Sécurité** : le `.env` contenu dans le zip partagé porte les identifiants Neon. Changer le mot de passe du rôle Neon et le mettre à jour dans Vercel et dans votre `.env` local.
+
+## Tests
+`tests/unit/unboxing.test.tsx` (9) et `tests/unit/modal-links.test.ts` (7) : nouveaux, passent. Suite complète comparée à l'archive d'origine : **0 nouvel échec**. 37 tests échouaient DÉJÀ dans l'archive reçue et échouent toujours (par ex. `trust-and-smash-layout.test.tsx`, qui attend un autre ordre de sections) : à traiter séparément.
+`prisma generate` n'a pas pu tourner ici (pas d'accès au réseau) : lancer chez vous `npx prisma generate`, `npm run typecheck`, `npm run build`. `scripts/purge-orders.ts` n'a donc été relu qu'à l'œil pour l'API Prisma.
+Note : `public/fonts` (Poppins, Modak) est absent du zip reçu ; ne pas écraser votre dossier de polices avec ce zip.
+
+---
+
 # Rapport des modifications : FUSION dans boutique-13 (6 décembre 2026) — emoji de paiement, « prochain mouvement », demande de réception, selects habillés (sans le rappel de paiement à 2 h)
 
 Base : **boutique-13.zip**, tel que reçu. Fusionné dedans : **boutique-MAJ-2026-12-06-paiement.zip** (zip différentiel, 33 fichiers, fait sur l'ancienne base `boutique.zip`, donc sans les quartiers de boutique-13), **moins sa partie « paiement non reçu »**, retirée à ta demande (plan Vercel Hobby). **Rien à migrer, aucun fichier à supprimer** : redéployer suffit.

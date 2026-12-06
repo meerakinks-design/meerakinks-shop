@@ -82,7 +82,7 @@ export function DeliveryInfo({ depositAmount, onNavigate, zone: controlledZone, 
         ))}
         {showMore && (
           <p className="cart-info-more">
-            <Link className="link-button" href={PUBLIC_ROUTES.helpDelivery} {...(onNavigate ? { onClick: onNavigate } : {})}>
+            <Link className="link-button" href={PUBLIC_ROUTES.helpDelivery} {...(onNavigate ? { onClick: onNavigate, replace: true } : {})}>
               En savoir plus
             </Link>
           </p>

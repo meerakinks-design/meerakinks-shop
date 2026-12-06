@@ -42,6 +42,7 @@ import '@/styles/reading.css';
 import '@/styles/gooey.css';
 import '@/styles/promo.css';
 import '@/styles/newsletter.css';
+import '@/styles/unboxing.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPublicSettings();

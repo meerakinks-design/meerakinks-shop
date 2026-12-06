@@ -1,7 +1,9 @@
 # Coffret Meëra Kinks piloté par le scroll
 
 ## Ce qui est en place (code)
-- `src/components/shop/ScrollUnboxing.tsx` : section épinglée (GSAP + ScrollTrigger, branchée sur Lenis), progression → image du canvas, cartes des 3 soins qui apparaissent aux seuils `from` de `src/content/unboxing.ts`. Insérée dans `page.tsx` juste après la section guide (`<Why />`).
+- `src/components/shop/ScrollUnboxing.tsx` : section épinglée par `position: sticky` (SANS GSAP ni ScrollTrigger : rien à enregistrer, rien qui casse avec Lenis), progression du scroll → image dessinée sur un canvas, cartes des 3 soins qui apparaissent aux seuils `from` de `src/content/unboxing.ts`. Insérée dans `page.tsx` juste après la section guide (`<Why />`).
+- IMPORTANT : aucun ancêtre de la section ne doit avoir d'`overflow` autre que `visible`, sinon l'épinglage disparaît (test dans `tests/unit/unboxing.test.tsx`).
+- Historique : le 6 déc. 2026, la section « ne s'affichait pas » parce que `ScrollUnboxing.tsx` et `unboxing.css` manquaient dans l'archive et n'étaient branchés ni dans `page.tsx` ni dans le layout. Ils sont maintenant présents, branchés, et couverts par `tests/unit/unboxing.test.tsx`.
 - `src/styles/unboxing.css` (importé dans `(boutique)/layout.tsx`). « Moins d'animations » : pas d'épinglage, coffret ouvert.
 - Sans images dans `public/scroll/meera-kinks`, un décor CSS de secours (couvercle + 2 soins du loader) suit la même progression.
 

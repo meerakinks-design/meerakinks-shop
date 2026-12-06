@@ -1,0 +1,92 @@
+/* Coffret piloté par le scroll (src/components/shop/ScrollUnboxing.tsx, réglages dans src/content/unboxing.ts).
+   La scène est épinglée par `position: sticky` : aucun ancêtre ne doit avoir d'`overflow` autre que visible (sinon l'épinglage disparaît).
+   Longueur du défilement : --screens (hauteurs d'écran) + 1. Le cadre suit le format des images (16/9 sur ordinateur, 9/16 en portrait). */
+
+.unboxing { --frame-ratio: 1.7778; padding-bottom: clamp(1rem, 4vw, 3rem); }
+@media (orientation: portrait) { .unboxing { --frame-ratio: 0.5625; } }
+
+.unboxing-track { position: relative; height: calc((var(--screens, 4) + 1) * 100vh); height: calc((var(--screens, 4) + 1) * 100svh); margin-top: var(--space-4, 1rem); }
+
+.unboxing-stage {
+  --p: 0;
+  position: sticky; top: 0; height: 100vh; height: 100svh;
+  display: grid; place-items: center;
+  padding: 4.75rem var(--gutter, 1rem) 1.25rem;
+}
+
+.unboxing-frame {
+  position: relative; isolation: isolate; overflow: hidden;
+  width: min(100%, calc((100vh - 6.25rem) * var(--frame-ratio)), 1240px);
+  width: min(100%, calc((100svh - 6.25rem) * var(--frame-ratio)), 1240px);
+  aspect-ratio: var(--frame-ratio);
+  border-radius: 1.75rem; border: 2px solid var(--color-brown-deep);
+  background: #ecd3b0;
+  box-shadow: 0 2rem 3.5rem -2rem rgb(74 34 16 / 0.5);
+}
+.unboxing-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.unboxing[data-mode='fallback'] .unboxing-canvas { display: none; }
+
+/* Décor de secours (pas d'image) : une boîte dont le couvercle se soulève avec la progression --p. */
+.unboxing-decor { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(160deg, #f3dcbc, #e5bd91); }
+.unboxing[data-mode='frames'] .unboxing-decor { display: none; }
+.unboxing-box {
+  position: relative; width: 58%; aspect-ratio: 1.5; display: grid; place-items: center;
+  border: 2px solid var(--color-brown-deep); border-radius: 1rem; background: #ebc89d;
+  font: 400 clamp(1.6rem, 6vw, 3.4rem) / 1 var(--font-logo); color: var(--color-orange);
+}
+.unboxing-box::after {
+  content: ''; position: absolute; inset: -7% -4% auto; height: 36%;
+  border: 2px solid var(--color-brown-deep); border-radius: 1rem; background: #ddb483;
+  transform-origin: left bottom;
+  transform: translateY(calc(var(--p) * -170%)) rotate(calc(var(--p) * -20deg));
+  opacity: calc(1.2 - var(--p) * 1.6);
+}
+
+.unboxing-hint {
+  position: absolute; z-index: 3; left: 50%; bottom: 1rem; translate: -50% 0; margin: 0;
+  max-width: calc(100% - 1.5rem); padding: 0.55rem 1.1rem; border-radius: 999px; text-align: center;
+  background: rgb(255 249 240 / 0.92); color: var(--color-brown-deep); border: 1.5px solid var(--color-brown-deep);
+  font: 600 0.85rem / 1.25 var(--font-body); letter-spacing: 0.02em;
+}
+.unboxing-hint::after { content: '↓'; display: inline-block; margin-left: 0.5em; animation: unboxing-nudge 1.6s ease-in-out infinite; }
+@keyframes unboxing-nudge { 50% { transform: translateY(0.25em); } }
+
+.unboxing-cards { position: absolute; z-index: 3; left: 0.75rem; right: 0.75rem; bottom: 0.75rem; margin: 0; padding: 0; list-style: none; display: flex; justify-content: center; gap: 0.5rem; }
+.unboxing-card { flex: 0 1 11.5rem; min-width: 0; opacity: var(--on, 1); transform: translateY(calc((1 - var(--on, 1)) * 1.1rem)); }
+.unboxing-card[data-on='false'] { visibility: hidden; pointer-events: none; }
+.unboxing-card a {
+  display: grid; gap: 0.15rem; padding: 0.65rem 0.9rem; text-decoration: none; color: var(--color-brown-deep);
+  background: rgb(255 249 240 / 0.93); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1.5px solid var(--color-brown-deep); border-radius: 1rem; box-shadow: 0 0.8rem 1.4rem -0.9rem rgb(74 34 16 / 0.55);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.unboxing-card a:hover { transform: translateY(-3px); background: var(--color-surface); }
+.unboxing-card b { font: 800 0.85rem / 1.1 var(--font-body); letter-spacing: 0.08em; overflow-wrap: anywhere; }
+.unboxing-card span { font: 500 0.8rem / 1.2 var(--font-body); color: var(--color-text-muted); }
+
+.unboxing-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(74 34 16 / 0.1); }
+.unboxing-progress i { display: block; height: 100%; background: var(--color-orange); transform-origin: left; transform: scaleX(var(--p, 0)); }
+
+@media (orientation: portrait), (max-width: 560px) {
+  .unboxing-stage { padding-top: 4.25rem; }
+  .unboxing-cards { gap: 0.35rem; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; }
+  .unboxing-card a { padding: 0.5rem 0.55rem; border-radius: 0.8rem; }
+  .unboxing-card b { font-size: 0.68rem; letter-spacing: 0.04em; }
+  .unboxing-card span { font-size: 0.7rem; }
+  .unboxing-hint { font-size: 0.78rem; padding: 0.5rem 0.9rem; }
+}
+
+/* Moins d'animations : pas d'épinglage, le coffret reste ouvert (dernière image) et les cartes sont visibles. */
+@media (prefers-reduced-motion: reduce) {
+  .unboxing-track { height: auto; }
+  .unboxing-stage { position: relative; height: auto; padding-block: 1.25rem; }
+  .unboxing-hint, .unboxing-progress { display: none; }
+  .unboxing-card { opacity: 1; transform: none; }
+  .unboxing-card[data-on='false'] { visibility: visible; pointer-events: auto; }
+  .unboxing-box::after { transform: translateY(-170%) rotate(-20deg); opacity: 0; }
+}
+.unboxing[data-still] .unboxing-track { height: auto; }
+.unboxing[data-still] .unboxing-stage { position: relative; height: auto; padding-block: 1.25rem; }
+.unboxing[data-still] .unboxing-hint, .unboxing[data-still] .unboxing-progress { display: none; }
+.unboxing[data-still] .unboxing-card { opacity: 1; transform: none; }
+.unboxing[data-still] .unboxing-card[data-on='false'] { visibility: visible; pointer-events: auto; }

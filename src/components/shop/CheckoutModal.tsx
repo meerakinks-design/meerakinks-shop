@@ -44,7 +44,8 @@ interface CheckoutModalProps {
 
 export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }: CheckoutModalProps) {
   const { hydrated, cart, quote, quoteIsCurrent, quoteStatus, clear, retryQuote } = useCart();
-  const { isOpen, close } = useModal(MODAL_HASHES.checkout);
+  // `leave` : le lien « Découvrir la boutique » mène ailleurs (voir useModal : jamais `close` dans l'onClick d'un lien).
+  const { isOpen, leave } = useModal(MODAL_HASHES.checkout);
   const idPrefix = useId();
 
   const [values, setValues] = useState<CheckoutValues>(emptyCheckoutValues);
@@ -184,7 +185,7 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }
   }
 
   const shopLink = (
-    <Link className="btn" href={PUBLIC_ROUTES.shop} onClick={close}>
+    <Link className="btn" href={PUBLIC_ROUTES.shop} {...leave}>
       Découvrir la boutique
     </Link>
   );
