@@ -233,7 +233,7 @@ describe('formulaire de commande — prix de la livraison et accordéon', () => 
     expect(html).toContain(`Un acompte de ${formatFcfa(2000)} est demandé pour confirmer votre commande.`);
     expect(html).toContain('Paiement et suivi');
     expect(html).toContain('Moyens de paiement');
-    expect(html).toContain('Les paiements par carte bancaire ne sont pas disponibles actuellement sur le site.');
+    expect(html).toContain('Paiement en ligne via SasPay, juste après la validation de votre commande');
     // La grille et le texte annoncent les mêmes frais : la rubrique n'écrit aucun montant à la main.
     expect(html.split(deliveryFeeDisplay('ABIDJAN')).length - 1).toBeGreaterThanOrEqual(2);
   });
@@ -455,7 +455,7 @@ describe('page de confirmation', () => {
       expect(html).toContain('WhatsApp s’ouvre sur la conversation avec notre équipe');
       expect(html).toContain('wa.me/2250102030405');
       expect(html).toContain('Ouvrir WhatsApp avec ma commande');
-      expect(html).toContain('Les paiements bancaires ne sont pas encore disponibles sur le site');
+      expect(html).toContain('Le paiement ne se fait pas sur le site pour une livraison hors d’Afrique');
       expect(html).toContain('TapTap Send');
     });
 
@@ -477,7 +477,7 @@ describe('page de confirmation', () => {
       const html = renderToStaticMarkup(<OrderConfirmation order={abroad({ whatsappUrl: null })} depositAmount={2000} />);
       expect(html).not.toContain('wa.me');
       expect(html).toContain('Notre équipe vous contactera sur WhatsApp');
-      expect(html).toContain('Les paiements bancaires ne sont pas encore disponibles sur le site');
+      expect(html).toContain('Le paiement ne se fait pas sur le site pour une livraison hors d’Afrique');
     });
 
     it('une commande sans le champ « hors Afrique » (gardée dans l’onglet avant ce changement) n’ouvre jamais WhatsApp', () => {

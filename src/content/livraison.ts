@@ -122,7 +122,7 @@ export const DELIVERY_PARTNER = 'Licy Express';
  * par l'équipe) hors d'Afrique, pas de carte bancaire pour l'instant. Même texte que la rubrique « Moyens de paiement » de l'accordéon.
  */
 export const PAYMENT_METHODS_TEXT =
-  'SasPay pour les paiements en Côte d’Ivoire et en Afrique ; TapTap Send, ou un autre moyen proposé par notre équipe, pour les commandes hors d’Afrique. Les paiements par carte bancaire ne sont pas disponibles actuellement sur le site.';
+  'Paiement en ligne via SasPay, juste après la validation de votre commande, pour la Côte d’Ivoire et l’Afrique. Hors d’Afrique : carte bancaire, TapTap Send ou un autre moyen proposé par notre équipe, dont vous convenez avec elle sur WhatsApp après la validation de votre commande.';
 
 export interface DeliveryInfoSection {
   title: string;
@@ -153,7 +153,7 @@ export const deliveryZoneInfo = (zoneType: ZoneTypeValue, depositAmount: number)
         title: 'À l’international',
         paragraphs: [
           `Frais d’expédition : ${deliveryFeeDisplay('INTERNATIONAL')}, selon le poids de la commande, ajoutés au montant de la commande. Notre équipe vous confirme le montant exact et les modalités d’expédition après validation de votre commande.`,
-          'Le paiement intégral est demandé avant l’expédition. En Afrique, il se fait en ligne via SasPay. Hors Afrique, il se fait par TapTap Send ou par un autre moyen proposé par notre équipe, qui vous contacte après validation de votre commande pour le processus.',
+          'Le paiement intégral est demandé avant l’expédition. En Afrique, il se fait en ligne via SasPay, juste après la validation de votre commande. Hors Afrique, WhatsApp s’ouvre après la validation pour convenir du paiement avec notre équipe (carte bancaire, TapTap Send ou un autre moyen).',
         ],
       };
   }
@@ -197,7 +197,7 @@ export const CONFIRMATION_NEXT = {
     /** Pas de lien (numéro de la vendeuse non configuré, ou ancienne commande « e-mail seulement ») : l'équipe écrit au client. */
     noLink: 'Un e-mail de confirmation vous est envoyé. Notre équipe vous contactera sur WhatsApp, au numéro indiqué dans votre commande.',
     /** Ajouté sous chacun des deux textes ci-dessus. */
-    payment: 'Les paiements bancaires ne sont pas encore disponibles sur le site : notre équipe vous propose les moyens de paiement disponibles (par exemple TapTap Send).',
+    payment: 'Le paiement ne se fait pas sur le site pour une livraison hors d’Afrique : notre équipe vous propose les moyens de paiement disponibles (carte bancaire, TapTap Send ou autre).',
   },
 } as const;
 
@@ -242,3 +242,12 @@ export const CHECKOUT_CONTACT_HELP = {
 /** Sous la liste des étapes : e-mail à chaque étape, WhatsApp seulement en cas de souci. */
 export const ORDER_NOTICE_CONTACT = 'Un e-mail vous prévient à chaque étape de votre commande. Notre équipe ne vous écrit sur WhatsApp qu’en cas de souci avec votre commande.';
 export const ORDER_THANKS = 'Merci pour votre confiance !';
+
+/** Note affichée juste au-dessus du bouton de commande : ce qui se passe au clic, selon la destination (6 déc. 2026 : le paiement se fait dans le parcours de commande). */
+export const checkoutPayNote = (zoneType: ZoneTypeValue, outsideAfrica: boolean, depositAmount: number): string => {
+  if (outsideAfrica) {
+    return 'Livraison hors d’Afrique : après la validation, votre reçu se télécharge puis WhatsApp s’ouvre avec votre commande déjà rédigée, pour convenir du paiement (carte bancaire ou autre moyen) avec notre équipe.';
+  }
+  const what = zoneType === 'ABIDJAN' ? `L’acompte de ${formatFcfa(depositAmount)} se règle en ligne (SasPay) pour confirmer la commande ; le solde se règle à la livraison.` : 'Le paiement intégral se règle en ligne (SasPay) avant l’expédition.';
+  return `${what} Une fois le paiement confirmé, votre reçu « PAIEMENT CONFIRMÉ » se télécharge.`;
+};

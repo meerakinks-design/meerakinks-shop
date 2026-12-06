@@ -583,3 +583,6 @@ select option { background: var(--color-beige); color: var(--color-brown); font-
 /* Choix de l'option d'un produit (fiche produit), jusqu'ici sans aucun style. */
 .purchase-row select { flex: 1 1 10rem; min-width: 0; max-width: 16rem; min-height: 2.75rem; padding-inline-start: 1rem; border: 1.5px solid var(--color-brown); border-radius: 12px; background-color: var(--color-beige); color: var(--color-brown); font: inherit; font-weight: 700; }
 .purchase-row select:focus-visible { outline: 3px solid var(--color-orange); outline-offset: 2px; }
+
+/* Note de paiement au-dessus du bouton de commande : ce qui se passe au clic (SasPay, ou WhatsApp hors d'Afrique). */
+.checkout-pay-note { margin: 0; padding: 0.75rem 0.9rem; border-radius: 0.9rem; background: rgb(242 181 144 / 0.28); color: var(--color-brown); font-size: 0.875rem; line-height: 1.4; }

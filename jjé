@@ -1,6 +1,6 @@
 
 git add .
-git commit -m "39"
+git commit -m "40 scroll driven video"
 git branch -M main
 git remote add origin https://github.com/meerakinks-design/meerakinks-shop.git
 git push -u origin main

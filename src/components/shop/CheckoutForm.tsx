@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { ORDER_LIMITS, PLACE_LABELS, ZONE_TYPES, ZONE_TYPE_LABELS, type ZoneTypeValue } from '@/lib/constants/order';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
-import { CHECKOUT_ADDRESS, CHECKOUT_CONTACT_HELP, deliveryFeeTag } from '@/content/livraison';
+import { CHECKOUT_ADDRESS, CHECKOUT_CONTACT_HELP, checkoutPayNote, deliveryFeeTag } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import { controlIdFor, type CheckoutAmounts, type CheckoutErrors, type CheckoutValues } from '@/lib/shop/checkout-form';
 import { deliveryNoticeLines, type DeliveryNotes } from '@/lib/shop/delivery-delay';
@@ -16,7 +16,7 @@ import { NEWSLETTER_TEXT } from '@/content/newsletter';
 import { OTHER_NEIGHBORHOOD } from '@/lib/shop/neighborhoods';
 import { shouldHandOffToWhatsapp } from '@/lib/shop/whatsapp';
 
-export type CheckoutStatus = 'idle' | 'sending' | 'done';
+export type CheckoutStatus = 'idle' | 'sending' | 'redirecting' | 'done';
 
 export interface CheckoutAlert {
   tone: 'error' | 'conflict';
@@ -86,6 +86,7 @@ function a11y(id: string, error: string | undefined, hasHelp = false) {
 const SENDING_LABELS: Record<CheckoutStatus, string> = {
   idle: 'Confirmer ma commande',
   sending: 'Enregistrement de votre commande…',
+  redirecting: 'Redirection vers le paiement…',
   done: 'Commande enregistrée',
 };
 
@@ -118,6 +119,8 @@ export function CheckoutForm(props: CheckoutFormProps) {
   const otherNeighborhood = values.neighborhoodId === OTHER_NEIGHBORHOOD;
   const neighborhoodControlId = otherNeighborhood ? id('neighborhood') : id('address');
   const neighborhoodError = errors.neighborhoodId ?? (!otherNeighborhood && errors.address ? CHECKOUT_ADDRESS.chooseNeighborhood : undefined);
+  // Bouton : en Côte d'Ivoire et en Afrique, la commande se règle tout de suite (acompte à Abidjan, total ailleurs) ; hors d'Afrique, WhatsApp prend le relais.
+  const idleLabel = handOffToSeller ? SENDING_LABELS.idle : values.zoneType === 'ABIDJAN' ? `Payer l’acompte de ${formatFcfa(amounts.upfrontAmount ?? depositAmount)}` : amounts.total !== null ? `Payer ${formatFcfa(amounts.total)}` : 'Payer ma commande';
   const phoneError = errors.phone;
   const emailError = errors.email;
   // Deux coordonnées OBLIGATOIRES, plus aucun choix : le numéro WhatsApp (l'équipe s'en sert pour joindre le client en cas de souci) et
@@ -330,6 +333,10 @@ export function CheckoutForm(props: CheckoutFormProps) {
         </div>
       )}
 
+      <p className="checkout-pay-note" role="note">
+        {checkoutPayNote(values.zoneType, handOffToSeller, depositAmount)}
+      </p>
+
       {/* Pied collant : le total estimé et le bouton restent visibles pendant que le client remplit les champs (plus de défilement jusqu'en bas pour valider). */}
       <div className="checkout-submit">
         {amounts.total !== null && (
@@ -339,7 +346,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
           </p>
         )}
         <button type="submit" className="btn btn-block" disabled={!canSubmit || status !== 'idle'}>
-          {SENDING_LABELS[status]}
+          {status === 'idle' ? idleLabel : SENDING_LABELS[status]}
         </button>
       </div>
     </form>

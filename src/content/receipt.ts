@@ -50,7 +50,7 @@ export const upfrontLabel = (zoneType: ZoneTypeValue): string => (zoneType === '
  * jamais sur la seule redirection de retour (RM-10). Le montant reçu et le reste à régler viennent du registre, pas du navigateur.
  */
 export const RECEIPT_PAID_TEXT = {
-  stamp: 'PAIEMENT REÇU',
+  stamp: 'PAIEMENT CONFIRMÉ',
   receivedLabel: 'Paiement reçu',
   remainingLabel: 'Reste à régler',
   stepsIntro: 'Et maintenant :',

@@ -62,7 +62,7 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }
 
   // Après une commande réussie, le modal se rouvrira pour un nouveau panier : on repart d'un bouton actif.
   useEffect(() => {
-    if (isOpen) setStatus((current) => (current === 'done' ? 'idle' : current));
+    if (isOpen) setStatus((current) => (current === 'done' || current === 'redirecting' ? 'idle' : current));
   }, [isOpen]);
 
   const billableLines = useMemo(() => (quote ? quote.lines.filter((line) => line.quantity > 0) : []), [quote]);
@@ -157,6 +157,21 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }
       return;
     }
 
+    // Côte d'Ivoire et Afrique : on ouvre tout de suite la session de paiement SasPay (le montant est recalculé par le serveur). Le reçu ne se télécharge
+    // qu'au retour, une fois le paiement VÉRIFIÉ (« PAIEMENT CONFIRMÉ »). Si la session ne s'ouvre pas, on retombe sur la confirmation, où « Payer en ligne » reste disponible.
+    if (result.data.outsideAfrica !== true) {
+      const started = await postJson<{ checkoutUrl: string }>(`/api/v1/orders/${encodeURIComponent(result.data.reference)}/pay`, undefined, { timeoutMs: ORDER_TIMEOUT_MS });
+      if (started.ok && started.data.checkoutUrl) {
+        setStatus('redirecting');
+        keyRef.current = null;
+        saveConfirmedOrder(result.data);
+        clear();
+        setValues(emptyCheckoutValues());
+        window.location.assign(started.data.checkoutUrl); // la page quitte le site : on reste « en redirection »
+        return;
+      }
+    }
+
     // Commande enregistrée : le panier est vidé et le modal de confirmation prend le relais, à droite (le bouton WhatsApp s'y trouve).
     setStatus('done');
     keyRef.current = null;
@@ -179,6 +194,12 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }
     body = (
       <p role="status" className="empty-state">
         Votre commande est enregistrée. Nous préparons la suite.
+      </p>
+    );
+  } else if (status === 'redirecting') {
+    body = (
+      <p role="status" className="empty-state">
+        Votre commande est enregistrée. Redirection vers le paiement sécurisé…
       </p>
     );
   } else if (!hydrated) {
@@ -208,7 +229,7 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }
     body = (
       <>
         <p className="help-text checkout-intro">
-          Renseignez vos coordonnées pour transmettre votre commande. Vous recevez une confirmation par e-mail ; notre équipe ne vous écrit sur WhatsApp qu’en cas de souci.
+          Renseignez vos coordonnées, puis réglez en ligne pour confirmer votre commande (hors d’Afrique, WhatsApp s’ouvre pour convenir du paiement). Vous recevez aussi une confirmation par e-mail.
         </p>
         <CheckoutForm
           idPrefix={idPrefix}
