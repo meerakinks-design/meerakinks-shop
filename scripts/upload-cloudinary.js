@@ -3,6 +3,7 @@
  *
  *   npm run media:sync            envoie ce qui a changé
  *   npm run media:sync -- --force renvoie tout
+ *   npm run media:sync -- --include scroll/portrait --include scroll/landscape
  *   npm run media:sync:dry        simule, n'envoie rien
  *
  * - Tous les formats médias partent : images (png, jpg, webp, gif, avif, svg…), vidéos (webm, mp4, mov…), sons (mp3, wav…)
@@ -39,6 +40,18 @@ for (const envFile of ['.env', '.env.local']) {
 
 const FORCE = process.argv.includes('--force');
 const DRY_RUN = process.argv.includes('--dry-run');
+const INCLUDE_PATHS = [];
+for (let index = 2; index < process.argv.length; index += 1) {
+  if (process.argv[index] !== '--include') continue;
+  const value = process.argv[index + 1];
+  const normalized = value?.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  if (!normalized || normalized.startsWith('--') || normalized.split('/').some((part) => part === '.' || part === '..')) {
+    console.error('❌ Chaque --include doit être suivi d’un chemin de dossier public valide.');
+    process.exit(1);
+  }
+  INCLUDE_PATHS.push(normalized);
+  index += 1;
+}
 const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
 const apiKey = process.env.CLOUDINARY_API_KEY;
 const apiSecret = process.env.CLOUDINARY_API_SECRET;
@@ -63,6 +76,10 @@ function resourceTypeFor(relativePath) {
 
 function isLocalOnly(relativePath) {
   return media.localOnly.some((entry) => (entry.endsWith('/') ? relativePath.startsWith(entry) : relativePath === entry));
+}
+
+function isIncluded(relativePath) {
+  return INCLUDE_PATHS.length === 0 || INCLUDE_PATHS.some((folder) => relativePath === folder || relativePath.startsWith(`${folder}/`));
 }
 
 /** Identifiant déterministe : chemin public sans extension (image, vidéo), avec extension pour « raw ». */
@@ -131,14 +148,15 @@ async function uploadAll() {
   const manifest = loadManifest();
   const files = getFilesRecursively(publicDir).filter((filePath) => {
     const relativePath = path.relative(publicDir, filePath).replace(/\\/g, '/');
-    return !path.basename(filePath).startsWith('.') && !isLocalOnly(relativePath);
+    return !path.basename(filePath).startsWith('.') && !isLocalOnly(relativePath) && isIncluded(relativePath);
   });
+  if (INCLUDE_PATHS.length && files.length === 0) throw new Error(`Aucun média trouvé dans : ${INCLUDE_PATHS.join(', ')}`);
   let uploaded = 0;
   let skipped = 0;
   let failed = 0;
   const seenPaths = new Set();
 
-  console.log(`🚀 Synchronisation de ${files.length} médias vers Cloudinary${DRY_RUN ? ' (dry-run)' : ''}${FORCE ? ' (force)' : ''}`);
+  console.log(`🚀 Synchronisation de ${files.length} médias vers Cloudinary${INCLUDE_PATHS.length ? ` (${INCLUDE_PATHS.join(', ')})` : ''}${DRY_RUN ? ' (dry-run)' : ''}${FORCE ? ' (force)' : ''}`);
 
   for (const filePath of files) {
     const relativePath = path.relative(publicDir, filePath).replace(/\\/g, '/');
@@ -166,7 +184,7 @@ async function uploadAll() {
   }
 
   for (const knownPath of Object.keys(manifest)) {
-    if (!seenPaths.has(knownPath)) delete manifest[knownPath];
+    if (isIncluded(knownPath) && !seenPaths.has(knownPath)) delete manifest[knownPath];
   }
   if (!DRY_RUN) fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
   console.log(`\nTerminé — envoyés: ${uploaded}, inchangés: ${skipped}, échecs: ${failed}`);

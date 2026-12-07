@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Transforme la vidéo du coffret en séquence d'images WebP pilotée par le scroll (voir src/components/shop/ScrollUnboxing.tsx).
 # Usage : scripts/extract-scroll-frames.sh meera-kinks-scroll.mp4 [meera-kinks-scroll-16x9.mp4] [images_par_seconde=12]
-# Sortie : public/scroll/meera-kinks/{portrait,landscape}/0001.webp… + manifest.json (variable OUT_DIR pour changer le dossier).
+# Sortie : public/scroll/{portrait,landscape}/0001.webp… + manifest.json (variable OUT_DIR pour changer le dossier).
 set -euo pipefail
 PORTRAIT="${1:?Vidéo 9:16 manquante}"; LANDSCAPE="${2:-}"; FPS="${3:-12}"
-OUT="${OUT_DIR:-public/scroll/meera-kinks}"
+OUT="${OUT_DIR:-public/scroll}"
 mkdir -p "$OUT"
 # Les images gardent la taille de la vidéo (le canvas les agrandit) ; qualité réglable avec Q=80.
 extract() { # nom fichier → écrit les images et affiche « nombre largeur hauteur »

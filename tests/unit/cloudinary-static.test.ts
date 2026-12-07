@@ -51,6 +51,7 @@ describe('cld', () => {
     process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME = 'demo';
     expect(cld('/brand/logo-meera-kinks.png')).toBe('https://res.cloudinary.com/demo/image/upload/f_auto,q_auto/meera/public/brand/logo-meera-kinks');
     expect(cld('/brand/logo-meera-kinks.png', { width: 400 })).toBe('https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_400/meera/public/brand/logo-meera-kinks');
+    expect(cld('/scroll/portrait/0001.webp')).toBe('https://res.cloudinary.com/demo/image/upload/f_auto,q_auto/meera/public/scroll/portrait/0001');
   });
 
   it('vidéo et son : adresse /video/upload', () => {

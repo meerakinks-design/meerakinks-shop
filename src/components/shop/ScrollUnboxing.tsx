@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Spaghetti from '@/components/shop/Spaghetti';
 import { UNBOXING } from '@/content/unboxing';
 import { productPath } from '@/lib/constants/routes';
+import { cld } from '@/lib/cloudinary-static';
 import { prefersReducedMotion } from '@/lib/shop/motion';
 
 /**
@@ -12,8 +13,8 @@ import { prefersReducedMotion } from '@/lib/shop/motion';
  * qui puisse casser avec Lenis) : le défilement de la page fait avancer une séquence d'images WebP tirées de la vidéo, dessinées sur un
  * canvas ; les trois cartes des soins apparaissent aux seuils `from` de src/content/unboxing.ts.
  *
- *  - Images : public/scroll/meera-kinks/{portrait,landscape}/0001.webp… + manifest.json (scripts/extract-scroll-frames.sh). Le format suit
- *    l'orientation de l'écran. Les images se chargent par proximité avec la position de défilement : la première suffit à afficher la scène.
+ *  - Images : public/scroll/{portrait,landscape}/0001.webp… (scripts/extract-scroll-frames.sh), servies depuis Cloudinary si configuré.
+ *    Le format suit l'orientation de l'écran. Les images se chargent par proximité avec la position de défilement : la première suffit à afficher la scène.
  *  - Sans image (404, fichier absent) : un décor CSS de secours (couvercle qui se soulève) suit la même progression.
  *  - « Moins d'animations » : pas d'épinglage, coffret ouvert (dernière image), cartes visibles.
  * Le texte (titre, cartes, liens) est dans le HTML dès le rendu serveur.
@@ -30,7 +31,7 @@ const ease = (value: number) => {
   const t = clamp(value, 0, 1);
   return t * t * (3 - 2 * t);
 };
-const frameUrl = (kind: Kind, index: number) => `${UNBOXING.basePath}/${kind}/${String(index + 1).padStart(4, '0')}.webp`;
+const frameUrl = (kind: Kind, index: number) => cld(`${UNBOXING.basePath}/${kind}/${String(index + 1).padStart(4, '0')}.webp`);
 
 export function ScrollUnboxing() {
   const trackRef = useRef<HTMLDivElement>(null);

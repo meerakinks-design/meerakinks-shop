@@ -7,7 +7,7 @@ export const UNBOXING = {
   hint: 'Faites défiler : le coffret s’ouvre',
   alt: 'Un coffret beige s’ouvre et laisse apparaître Mousse Kinky, Brume et Velvet.',
   /** Dossier public des images extraites de meera-kinks-scroll.mp4 (voir scripts/extract-scroll-frames.sh). */
-  basePath: '/scroll/meera-kinks',
+  basePath: '/scroll',
   /** Longueur du défilement épinglé, en hauteurs d'écran. */
   scrollScreens: 4,
   /**

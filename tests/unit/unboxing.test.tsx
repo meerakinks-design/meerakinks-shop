@@ -54,6 +54,12 @@ describe('coffret piloté par le scroll : fichiers et branchement', () => {
     }
   });
 
+  it('les URL de la séquence passent par Cloudinary', () => {
+    const component = read('src/components/shop/ScrollUnboxing.tsx');
+    expect(component).toContain("import { cld } from '@/lib/cloudinary-static';");
+    expect(component).toContain('cld(`${UNBOXING.basePath}/${kind}/${String(index + 1).padStart(4, \'0\')}.webp`)');
+  });
+
   it('les seuils des cartes sont croissants et chaque carte pointe vers un produit du catalogue', () => {
     const froms = UNBOXING.products.map((product) => product.from);
     expect([...froms].sort((a, b) => a - b)).toEqual(froms);
