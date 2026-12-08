@@ -184,5 +184,17 @@
     "publicId": "meera/public/google05ba56cc037993d6.html",
     "resourceType": "raw",
     "updatedAt": "2026-12-03T04:57:05.220Z"
+  },
+  "scroll/manifest.json": {
+    "hash": "ae94fc3ca1eca088838ed573e78bc02de7e7d60f8e496744fba3e4a41f849c6f",
+    "publicId": "meera/public/scroll/manifest.json",
+    "resourceType": "raw",
+    "updatedAt": "2026-12-08T07:48:38.237Z"
+  },
+  "stage/affiche-soins.webp": {
+    "hash": "7f5eae3521ecfcfe21b4308088833fc4d3c269e139826551dc35a12dbac2546b",
+    "publicId": "meera/public/stage/affiche-soins",
+    "resourceType": "image",
+    "updatedAt": "2026-12-08T07:48:42.802Z"
   }
 }
