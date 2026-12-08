@@ -29,20 +29,50 @@
 
 @media (prefers-reduced-motion: reduce) { .testi-btn { transition: none; } .testi-btn:active { transform: translateY(-50%); } }
 
-/* ---------- Retours écrits des clientes : une carte par cliente (avatar à initiales, prénom, date, message en bulle) ----------
-   Téléphone : cartes balayées au doigt (accroche). 900 px et plus : colonnes (maçonnerie), tout est visible.
+/* ---------- Retours écrits des clientes : boucle cinétique de trois pistes (7 déc. 2026) ----------
+   Ordinateur : trois COLONNES verticales qui tournent sans fin, celles de gauche et de droite dans un sens, celle du milieu dans l'autre, avec l'affiche des soins
+   qui passe dans la colonne du milieu. Téléphone : trois LIGNES horizontales, mêmes sens, sans l'affiche. Le sens et l'élan suivent le défilement de la page
+   (VoicesRegion + lib/shop/kinetic-loop.ts). La boucle n'existe que si le JavaScript l'allume (data-loop='on') et si « moins d'animations » n'est pas demandé :
+   sinon, mise en page à l'arrêt : colonnes visibles en entier sur ordinateur, lignes balayées au doigt sur téléphone.
    Couleurs : uniquement celles de la charte ; chaque avatar associe un fond et un texte lisible. */
 
 .voices { max-width: 80rem; margin-inline: auto; padding-inline: clamp(1rem, 6vw, 5rem); }
 .voices:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: 1.25rem; }
-.voices-list { list-style: none; margin: 0; padding: var(--space-3) 0; display: flex; align-items: flex-start; gap: var(--space-4); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.voices-list::-webkit-scrollbar { display: none; }
-.voice { flex: 0 0 min(82vw, 21rem); scroll-snap-align: center; }
+
+.voices-window { display: grid; gap: var(--space-3); }
+.voices-lane { min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.voices-lane::-webkit-scrollbar { display: none; }
+/* Une piste = ses copies côte à côte (la boucle les déplace d'un bloc) ; l'espace entre deux copies est le même qu'entre deux cartes, sans quoi le raccord se verrait. */
+.voices-track { display: flex; gap: var(--space-4); width: max-content; padding-block: var(--space-2); }
+.voices-list { list-style: none; margin: 0; padding: 0; flex: none; display: flex; align-items: flex-start; gap: var(--space-4); }
+.voice { flex: 0 0 min(86vw, 23rem); scroll-snap-align: center; display: grid; }
+.voice > .voice-card { align-content: start; }
 @media (min-width: 700px) { .voice { flex-basis: 20rem; scroll-snap-align: start; } }
+/* L'affiche n'existe que sur ordinateur : sur téléphone, la ligne du milieu n'a que des retours (rien ne casse la mise en page étroite). */
+.voice-poster { display: none; }
+
+/* Boucle allumée : les pistes ne défilent plus au doigt, la boucle les déplace ; le défilement vertical de la page reste libre (touch-action). */
+.voices[data-loop='on'] .voices-lane { overflow: hidden; scroll-snap-type: none; touch-action: pan-y; }
+.voices[data-loop='on'] .voices-track { will-change: transform; }
+.voices[data-loop='on'] .voices-window { -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent); }
+
+.voices-controls { margin: var(--space-4) 0 0; text-align: center; }
+
 @media (min-width: 900px) {
-  .voices-list { display: block; columns: 3; column-gap: var(--space-4); overflow: visible; }
-  .voice { margin-bottom: var(--space-4); break-inside: avoid; }
+  .voices-window { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+  .voices-lane { overflow: visible; scroll-snap-type: none; }
+  .voices-track { flex-direction: column; width: auto; padding-block: 0; }
+  .voices-list { flex-direction: column; align-items: stretch; }
+  .voice { flex: none; }
+  .voice-poster { display: block; }
+  /* Boucle allumée : une fenêtre à hauteur fixe, fondue en haut et en bas, dans laquelle les trois colonnes tournent. */
+  .voices[data-loop='on'] .voices-window { height: clamp(32rem, 84vh, 50rem); overflow: hidden; align-items: stretch; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); }
+  .voices[data-loop='on'] .voices-lane { height: 100%; }
 }
+
+/* L'affiche : même cadre que les cartes (trait marron, coins arrondis), l'image entière, jamais déformée. */
+.voice-poster-frame { margin: 0; overflow: hidden; border: 2px solid var(--color-brown); border-radius: 1.25rem; background: #ff8a0b; aspect-ratio: 900 / 1120; }
+.voice-poster-frame img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
 
 .voice-card { display: grid; gap: var(--space-3); padding: var(--space-4); border: 2px solid var(--color-brown); border-radius: 1.25rem; background: var(--color-surface); }
 .voice-head { display: flex; align-items: center; gap: var(--space-3); }

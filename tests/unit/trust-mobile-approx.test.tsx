@@ -72,22 +72,20 @@ describe('panier : frais de livraison estimés', () => {
   });
 });
 
-describe('chiffres clés sur téléphone : tout est centré', () => {
+// 8 déc. 2026 : le centrage vaut aussi sur ordinateur (chaque bloc est centré dans la colonne de droite).
+describe('chiffres clés : tout est centré dans sa colonne, sur téléphone comme sur ordinateur', () => {
   const css = read('src/styles/stage.css');
-  const mobile = css.slice(css.indexOf('@media (max-width: 899.98px)'));
-  const mobileBlock = mobile.slice(0, mobile.indexOf('\n}\n') + 3);
+  const body = css.slice(css.indexOf('.trust-body {'), css.indexOf('}', css.indexOf('.trust-body {')));
 
-  it('sous 900 px (une seule colonne), chaque chiffre, l’anneau, le globe, le tarif et leur légende sont centrés', () => {
-    expect(css).toContain('@media (max-width: 899.98px)');
-    expect(mobileBlock).toMatch(/\.trust-body \{ justify-items: center; text-align: center; \}/);
-    expect(mobileBlock).toMatch(/\.trust \.trust-label \{ margin-inline: auto; \}/);
+  it('la règle de base centre chaque chiffre, l’anneau, le globe et le tarif (justify-items et text-align)', () => {
+    expect(body).toContain('justify-items: center');
+    expect(body).toContain('text-align: center');
+    expect(body).toContain('width: 100%');
   });
 
-  it('le centrage ne touche pas l’ordinateur : la colonne de droite y reste alignée à gauche (≥ 900 px)', () => {
-    // La règle de base reste à gauche ; le centrage n'est que dans la requête « moins de 900 px ».
-    const base = css.slice(css.indexOf('.trust-body {'));
-    expect(base.slice(0, base.indexOf('}'))).toContain('justify-items: start');
-    expect(css.indexOf('@media (max-width: 899.98px)')).toBeGreaterThan(css.indexOf('.trust-body {'));
+  it('la légende est centrée à toutes les largeurs, plus seulement sous 900 px', () => {
+    expect(css).toMatch(/\.trust \.trust-label \{ margin-inline: auto; \}/);
+    expect(css).not.toMatch(/@media \(max-width: 899\.98px\) \{[^}]*\.trust-body \{ justify-items: center/);
   });
 
   it('les quatre blocs utilisent bien .trust-body (compteur, anneau, globe, tarif) : le centrage les couvre tous', () => {

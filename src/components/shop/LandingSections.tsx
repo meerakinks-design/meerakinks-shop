@@ -355,7 +355,7 @@ export function Instagram({ settings }: { settings: PublicSettings }) {
  * Retours de clientes, juste avant la FAQ : leurs messages écrits, puis leurs captures d'écran.
  * Même mise en page sur ordinateur et sur téléphone, sans épinglage : le titre et le texte prennent leur place normale en haut de la
  * section et les retours suivent tout de suite en dessous, visibles au fil du défilement. Ordinateur : les cartes en trois colonnes ;
- * téléphone : cartes balayées au doigt, qui avancent seules toutes les 4 s (VoicesRegion) ; les captures sont dans un slide (TestimonialsSlider).
+ * boucle cinétique de trois pistes pilotée par le défilement (VoicesRegion : colonnes sur ordinateur avec l'affiche au milieu, lignes sur téléphone) ; les captures sont dans un slide (TestimonialsSlider).
  * Rien n'est affiché sans retour écrit ni capture publiée (onglet Témoignages du back-office).
  */
 export function Testimonials({ items, feedback = CLIENT_FEEDBACK }: { items: readonly TestimonialSlide[]; feedback?: readonly ClientFeedback[] }) {
@@ -369,7 +369,7 @@ export function Testimonials({ items, feedback = CLIENT_FEEDBACK }: { items: rea
         <Spaghetti as="h2" id="temoignages-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
         <p className="lead lead-wide">{hasFeedback ? copy.textWritten : copy.text}</p>
       </div>
-      {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} />}
+      {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} controls={{ pause: copy.pause, play: copy.play }} />}
       {hasCaptures && (
         <>
           {hasFeedback && <h3 className="testi-subtitle">{copy.capturesTitle}</h3>}

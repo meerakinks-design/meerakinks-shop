@@ -99,12 +99,16 @@ describe('retours clientes écrits : date, avatar, tri', () => {
 describe('retours clientes écrits : l’affichage', () => {
   const html = renderToStaticMarkup(<ClientFeedbackWall items={CLIENT_FEEDBACK} label={LANDING.testimonials.feedbackRegion} />);
 
-  it('une carte par cliente, la plus récente en premier, la plus ancienne en dernier', () => {
+  it('une carte par cliente, réparties une à une sur trois pistes : dans chaque piste la plus récente en premier, la plus ancienne en dernier', () => {
     expect(html.match(/class="voice-card"/g)).toHaveLength(10);
-    expect(html.indexOf('Miss Doumbia')).toBeLessThan(html.indexOf('Andrea'));
-    expect(html.indexOf('Andrea')).toBeLessThan(html.indexOf('Ayou'));
-    expect(html.indexOf('Angelilique')).toBeGreaterThan(html.indexOf('Angela'));
-    expect(html.lastIndexOf('class="voice-card"')).toBeLessThan(html.indexOf('Angelilique') + 40);
+    const lanes = html.split('class="voices-lane"').slice(1);
+    expect(lanes).toHaveLength(3);
+    const names = lanes.map((lane) => [...lane.matchAll(/class="voice-name">([^<]+)</g)].map((match) => match[1]));
+    const sorted = sortFeedback(CLIENT_FEEDBACK).map((entry) => entry.name);
+    expect(names).toEqual([0, 1, 2].map((start) => sorted.filter((_, index) => index % 3 === start)));
+    expect(names[0]![0]).toBe('Miss Doumbia'); // la plus récente ouvre la première piste
+    expect(names[0]!.at(-1)).toBe('Angelilique'); // la plus ancienne la ferme
+    expect(names.flat()).toHaveLength(10); // aucune carte perdue ni dupliquée
   });
 
   it('chaque carte montre un avatar décoratif, le prénom, la date lisible (et machine) et le message', () => {

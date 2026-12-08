@@ -43,23 +43,28 @@ describe('section Témoignages : même mise en page sur ordinateur et sur télé
     expect(onlyWritten).not.toContain('testi-track');
   });
 
-  it('les retours écrits sont dans une zone qui avance seule sur téléphone', () => {
+  it('les retours écrits sont une région au clavier, en trois pistes (le HTML du serveur garde chaque carte une seule fois)', () => {
     const wall = renderToStaticMarkup(<ClientFeedbackWall items={CLIENT_FEEDBACK} label="Retours" />);
     expect(wall).toContain('role="region"');
     expect(wall).toContain('tabindex="0"');
-    expect(wall).toContain('voices-list');
-    expect(read('src/components/shop/VoicesRegion.tsx')).toContain("useAutoSlide(ref, '.voices-list', '.voice')");
+    expect(wall).toContain('data-loop="off"');
+    expect(wall.match(/class="voices-lane"/g)).toHaveLength(3);
+    expect(wall.match(/class="voices-list"/g)).toHaveLength(3);
+    expect(wall).not.toContain('aria-hidden="true"><li'); // aucune copie de boucle dans le HTML du serveur
   });
 
-  it('défilement automatique toutes les 4 s (captures et retours écrits)', () => {
+  it('défilement automatique toutes les 4 s pour les captures (le mur des retours écrits a sa propre boucle, voir kinetic-loop.test.ts)', () => {
     expect(AUTOPLAY_INTERVAL_MS).toBe(4000);
-    expect(read('src/components/shop/useAutoSlide.ts')).toContain('AUTOPLAY_INTERVAL_MS');
-    expect(read('src/components/shop/useAutoSlide.ts')).toContain("'(max-width: 899px)'");
+    expect(read('src/components/shop/TestimonialsSlider.tsx')).toContain('AUTOPLAY_INTERVAL_MS');
+    expect(read('src/components/shop/VoicesRegion.tsx')).not.toContain('useAutoSlide');
   });
 
-  it('ordinateur : les retours écrits sont en trois colonnes, tous visibles (aucune zone qui défile seule)', () => {
+  it('ordinateur : les retours sont en trois colonnes ; mobile : trois lignes qui défilent côte à côte', () => {
     const css = read('src/styles/testimonials.css');
-    expect(css).toMatch(/@media \(min-width: 900px\) \{\s*\.voices-list \{ display: block; columns: 3;[^}]*overflow: visible;/);
+    expect(css).toMatch(/@media \(min-width: 900px\) \{\s*\.voices-window \{ display: grid;|@media \(min-width: 900px\) \{\s*\.voices-window \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/\.voices-track \{ display: flex;/);
+    expect(css).toMatch(/\.voices-track \{ flex-direction: column;/);
+    expect(css).toContain(".voices[data-loop='on'] .voices-window { height: clamp(");
   });
 
   it('ordinateur : le titre et le texte sont resserrés pour que les retours soient vite à l’écran', () => {

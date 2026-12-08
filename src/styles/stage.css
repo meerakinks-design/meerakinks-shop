@@ -33,7 +33,7 @@
 
 /* ---------- Section « guide » : chiffres clés (50+ clientes · 99 % de satisfaction · livraison · tarif à partir de) ----------
    Juste après les cartes empilées. Même mise en page que le Contact et la FAQ (ui.css) et que la référence « VREX » : le titre et le texte restent FIXES
-   à gauche (sticky sur ordinateur), les chiffres forment la colonne de droite et défilent. Téléphone : tout s'empile, chiffres alignés à gauche.
+   à gauche (sticky sur ordinateur), les chiffres forment la colonne de droite et défilent, CENTRÉS dans cette colonne (8 déc. 2026). Téléphone : tout s'empile, chiffres centrés.
    Titre : même police (Modak) et même taille (--text-title) que les titres de section. Texte : même taille (--text-content) que les textes d'accroche
    (.lead) de la landing. Les chiffres sont posés directement sur le fond de la page : AUCUN fond de carte, seulement un filet pointillé marron entre
    deux chiffres. Couleurs : uniquement la charte. Les animations (compteurs, anneau, globe) sont pilotées par TrustStats ; ici, seulement le décor. */
@@ -54,7 +54,7 @@
 .trust-card { display: grid; align-items: center; padding-block: clamp(2rem, 7vw, 4.5rem); border-top: 2px dashed color-mix(in srgb, var(--color-brown) 40%, transparent); background: transparent; color: var(--color-brown); }
 .trust-card:first-child { padding-top: 0; border-top: 0; }
 .trust-card:last-child { padding-bottom: 0; }
-.trust-body { display: grid; justify-items: start; gap: var(--space-3); width: 100%; }
+.trust-body { display: grid; justify-items: center; gap: var(--space-3); width: 100%; text-align: center; }
 .trust .trust-figure { margin: 0; font-family: var(--font-logo); font-size: clamp(4.5rem, 17vw, 9.5rem); font-weight: 400; font-synthesis: none; line-height: 0.95; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 /* Le tarif « à partir de » est plus long qu'un compteur (« 1 000 FCFA ») : un cran plus petit pour tenir sur une ligne, dans n'importe quelle devise. */
 .trust .trust-figure.trust-figure-price { font-size: clamp(2.75rem, 9.5vw, 6rem); line-height: 1; white-space: nowrap; }
@@ -63,12 +63,9 @@
 /* « environ » devant le tarif de livraison (7 déc. 2026) : petit, sur la même ligne que le montant, pour ne pas allonger le chiffre. */
 .trust .trust-approx { margin-right: 0.15em; font-family: var(--font-body); font-size: 0.3em; font-weight: 600; letter-spacing: 0; text-transform: lowercase; }
 
-/* Mobile et tablette (une seule colonne, moins de 900 px) : chiffres, anneau, globe, tarif et leurs légendes sont CENTRÉS (7 déc. 2026).
-   Le titre et le texte d'introduction restent alignés à gauche ; sur ordinateur, tout reste à gauche dans la colonne de droite. */
-@media (max-width: 899.98px) {
-  .trust-body { justify-items: center; text-align: center; }
-  .trust .trust-label { margin-inline: auto; }
-}
+/* Chiffres clés CENTRÉS (7 déc. 2026) : chaque chiffre, l'anneau, le globe, le tarif et sa légende sont centrés dans leur colonne : toute la largeur sur téléphone,
+   la colonne de DROITE sur ordinateur (le titre et le texte d'introduction, eux, restent alignés à gauche). */
+.trust .trust-label { margin-inline: auto; }
 
 /* Anneau de satisfaction : le chiffre au centre, le trait se remplit avec le compteur. */
 .trust-ring { position: relative; display: grid; place-items: center; width: var(--trust-visual); aspect-ratio: 1; }

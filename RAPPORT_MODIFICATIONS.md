@@ -1,3 +1,31 @@
+# Rapport des modifications : MAJ du 8 décembre 2026 — témoignages en boucle cinétique (colonnes sur ordinateur, lignes sur téléphone) avec l'affiche des soins ; chiffres clés centrés dans leur colonne sur ordinateur
+
+Base : **la livraison du 7 décembre** (boutique-23.zip + coffret). Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Aucune migration, aucune dépendance ajoutée, rien à supprimer, rien à envoyer sur Cloudinary** (la nouvelle image est locale).
+
+## 1. Témoignages : boucle cinétique liée au défilement (Lenis)
+- **Ordinateur** : trois colonnes verticales qui tournent en boucle sans fin. Page défilée vers le **haut** : colonnes de gauche et de droite **vers le haut**, colonne du milieu **vers le bas**. Page défilée vers le **bas** : les trois **inversent**. Au repos, elles continuent doucement dans le dernier sens ; elles accélèrent avec la vitesse du défilement ; un changement de sens ralentit puis repart, sans à-coup.
+- **Téléphone** : trois **lignes horizontales**, même fonctionnement, **sans l'affiche** au milieu (pour rester lisible et fluide sur petit écran).
+- **L'affiche** (image 2 : les soins Elixir Winter, Mousse Kinky et Fluffy Kinks dans deux mains) **tourne dans la colonne du milieu**, entre les retours. Fichier : `public/stage/affiche-soins.webp` (900 x 1120, ~90 Ko), **local** : pas de `media:sync`.
+- **Pause** : souris sur les retours, bouton « Mettre en pause / Lecture », clavier dans la zone, zone hors écran, onglet caché. Avec **« Réduire les animations »** : aucune boucle, la mise en page reste fixe.
+- Le HTML du serveur contient chaque retour **une seule fois** (référencement et lecteurs d'écran) ; les copies de la boucle naissent dans le navigateur.
+- Fichiers : `src/lib/shop/kinetic-loop.ts` (calculs), `src/components/shop/VoicesRegion.tsx` (boucle), `VoiceCard.tsx` (carte), `ClientFeedback.tsx`, `src/content/retours.ts` (`VOICES_POSTER`), `LandingSections.tsx` (libellés du bouton), `src/styles/testimonials.css`. Détail : `docs/TEMOIGNAGES.md`.
+- **Lecture de votre consigne** : « défiler vers le haut » = la page remonte. Si vous vouliez l'inverse, un seul endroit à changer : `laneSign` dans `src/lib/shop/kinetic-loop.ts` (échanger `1` et `-1`).
+- `src/components/shop/useAutoSlide.ts` (ancien défilement automatique des retours) n'est plus utilisé ; laissé en place.
+
+## 2. Chiffres clés sur ordinateur : centrés dans la colonne de droite
+- Chaque bloc (« 50+ », anneau 98 %, globe, « environ 1 000 FCFA ») et sa légende sont **centrés dans la colonne de droite** (avant : alignés à gauche). Le titre et le texte d'introduction restent à gauche. Même règle sur téléphone (`src/styles/stage.css`).
+
+## À faire chez vous
+1. Extraire le zip par-dessus le projet.
+2. `npm run typecheck`, `npm run build` (rien d'autre : pas de migration, pas d'envoi d'images).
+
+## Vérifié
+- Dans un vrai navigateur (Chromium) : ordinateur 1440 x 900 : 3 colonnes, deux copies par colonne, affiche dans la colonne du milieu ; vitesses mesurées par colonne : page vers le bas **[+188, −188, +188] px/s** (gauche/droite descendent, milieu monte), page vers le haut **[−182, +182, −182] px/s** (gauche/droite montent, milieu descend) ; pause au survol, reprise à la sortie ; bouton Pause/Lecture ; aucun saut au raccord ; aucune erreur. Mobile 390 x 844 : 3 lignes qui défilent côte à côte dans les mêmes sens, affiche absente. « Réduire les animations » : aucun mouvement. Chiffres clés : centre de chaque bloc = centre de la colonne (écart 0 px) à 1100, 1440 et 1920 px, aucun débordement.
+- Tests : `kinetic-loop.test.ts` (15) et `voices-loop.test.tsx` (13) ajoutés ; `testimonial-wall`, `trust-mobile-approx` et `client-feedback` mis à jour. Suite complète comparée à la base : **0 nouvel échec** (les échecs restants existaient déjà : images, polices et modèles 3D absents du zip, client Prisma non généré). Typage : mêmes 270 erreurs qu'avant (client Prisma), aucune dans les fichiers touchés.
+- Non testé ici : l'affichage depuis Cloudinary (pas d'accès réseau) ; ce lot n'en dépend pas.
+
+---
+
 # Rapport des modifications : MAJ du 7 décembre 2026 — vidéo du coffret refaite avec noms et flèches de la marque, avant les chiffres clés ; chiffres clés centrés sur téléphone ; « environ » devant les frais de livraison
 
 Base : **boutique-23.zip**, tel que reçu (le scroll-driven y est lu depuis Cloudinary). Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Aucune migration, aucun fichier à supprimer, aucune dépendance ajoutée.** Fusionné sur boutique-23 : les images de la séquence sont donc au chemin `public/scroll/{portrait,landscape}` et lues par `cld()`.
