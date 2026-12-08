@@ -23,7 +23,7 @@ export interface ClientFeedback {
 }
 
 /**
- * Affiche des soins (7 déc. 2026) : l'image que la marque a fournie (Elixir Winter, Mousse Kinky « Shampooing », Fluffy Kinks tenus dans deux mains).
+ * Affiche des soins (7 déc. 2026) : l'image que la marque a fournie (Elixir Wunter, Mousse Kinky « Shampooing », Fluffy Kinks tenus dans deux mains).
  * Elle passe au milieu de la boucle des retours, dans la colonne du milieu, sur ordinateur seulement (jamais sur téléphone : voir testimonials.css).
  * Fichier du site (public/stage/), comme la photo du CTA : il n'a pas besoin de la synchro Cloudinary.
  */
@@ -31,7 +31,7 @@ export const VOICES_POSTER = {
   src: '/stage/affiche-soins.webp',
   width: 900,
   height: 1120,
-  alt: 'Les soins Meëra Kinks tenus dans deux mains : Elixir Winter, Mousse Kinky (shampooing) et Fluffy Kinks.',
+  alt: 'Les soins Meëra Kinks tenus dans deux mains : Elixir Wunter, Mousse Kinky (shampooing) et Fluffy Kinks.',
 } as const;
 
 /** Ordre de la source (le plus récent d'abord, comme sur la page) ; la page les trie de toute façon par date. */

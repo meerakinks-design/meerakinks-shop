@@ -1,10 +1,10 @@
 // Boucle cinétique des retours clientes (section Témoignages, 7 déc. 2026) : fonctions pures, sans navigateur, donc testables telles quelles.
 // Le composant (VoicesRegion) les appelle à chaque image ; il lit la position de la page, déjà lissée par Lenis (SmoothScroll), comme le logo du pied de page.
 //
-// Trois pistes (colonnes verticales sur ordinateur, lignes horizontales sur téléphone) :
-//   piste 0 (gauche / haut) et piste 2 (droite / bas) vont dans un sens, la piste 1 (milieu) dans le sens inverse ;
-//   le sens dépend du défilement de la page : vers le HAUT, les pistes 0 et 2 montent (ou vont vers la gauche) et la piste 1 descend (vers la droite) ;
-//   vers le BAS, c'est l'inverse pour les trois. Un léger défilement continu les fait vivre même quand la page ne bouge pas, dans le dernier sens pris.
+// Téléphone : TROIS pistes, des lignes horizontales. Ordinateur (8 déc. 2026) : DEUX pistes, des colonnes verticales (gauche et droite), avec l'affiche fixe entre elles.
+//   Trois pistes : la 0 (haut) et la 2 (bas) vont dans un sens, la 1 (milieu) dans le sens inverse. Deux pistes : les deux vont dans le même sens.
+//   Le sens dépend du défilement de la page : vers le HAUT, les pistes montent (ou vont vers la gauche) sauf la piste du milieu, qui descend (vers la droite) ;
+//   vers le BAS, c'est l'inverse pour toutes. Un léger défilement continu les fait vivre même quand la page ne bouge pas, dans le dernier sens pris.
 
 /** Sens du défilement de la page : 1 = vers le bas, -1 = vers le haut. */
 export type ScrollDirection = 1 | -1;
@@ -22,10 +22,11 @@ export const SCROLL_DEAD_ZONE = 0.5;
 
 /**
  * Sens d'une piste : +1 = le contenu avance vers le haut (ou vers la gauche), -1 = vers le bas (ou vers la droite).
- * Page défilée vers le haut : pistes 0 et 2 = +1, piste 1 = -1. Page défilée vers le bas : l'inverse pour les trois.
+ * Trois pistes (téléphone), page défilée vers le haut : pistes 0 et 2 = +1, piste 1 = -1 ; vers le bas : l'inverse pour les trois.
+ * Deux pistes (ordinateur : colonnes de gauche et de droite, l'affiche du milieu reste fixe) : les deux vont dans le même sens, +1 vers le haut, -1 vers le bas.
  */
-export function laneSign(lane: number, scroll: ScrollDirection): 1 | -1 {
-  const whenScrollingUp = lane % 2 === 1 ? -1 : 1;
+export function laneSign(lane: number, scroll: ScrollDirection, lanes = 3): 1 | -1 {
+  const whenScrollingUp = lanes >= 3 && lane % 2 === 1 ? -1 : 1;
   return scroll === -1 ? whenScrollingUp : (-whenScrollingUp as 1 | -1);
 }
 
@@ -52,7 +53,7 @@ export function copiesNeeded(windowSize: number, length: number): number {
   return Math.max(2, Math.ceil(windowSize / length) + 1);
 }
 
-/** Répartit les retours sur trois pistes, un par un (0, 1, 2, 0, 1, 2…), en gardant l'ordre : les plus récents sont en haut (ou à gauche). */
+/** Répartit les retours sur les pistes, un par un (0, 1, 2, 0, 1, 2… ; ou 0, 1, 0, 1… à deux pistes), en gardant l'ordre : les plus récents sont en haut (ou à gauche). */
 export function splitLanes<T>(items: readonly T[], lanes = 3): T[][] {
   const result: T[][] = Array.from({ length: lanes }, () => []);
   items.forEach((item, index) => result[index % lanes]!.push(item));

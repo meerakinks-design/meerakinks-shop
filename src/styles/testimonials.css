@@ -29,9 +29,10 @@
 
 @media (prefers-reduced-motion: reduce) { .testi-btn { transition: none; } .testi-btn:active { transform: translateY(-50%); } }
 
-/* ---------- Retours écrits des clientes : boucle cinétique de trois pistes (7 déc. 2026) ----------
-   Ordinateur : trois COLONNES verticales qui tournent sans fin, celles de gauche et de droite dans un sens, celle du milieu dans l'autre, avec l'affiche des soins
-   qui passe dans la colonne du milieu. Téléphone : trois LIGNES horizontales, mêmes sens, sans l'affiche. Le sens et l'élan suivent le défilement de la page
+/* ---------- Retours écrits des clientes : boucle cinétique (7 déc. 2026, deux colonnes sur ordinateur depuis le 8 déc.) ----------
+   Ordinateur : DEUX COLONNES verticales (gauche et droite, même sens) qui tournent sans fin autour de l'affiche des soins, FIXE au milieu (data-lanes='2').
+   Téléphone : trois LIGNES horizontales (celle du milieu dans l'autre sens), sans l'affiche. Avant que le navigateur ne compte les pistes, ou sans JavaScript,
+   la mise en page sûre est celle de trois pistes (data-lanes='3'), sans l'affiche. Le sens et l'élan suivent le défilement de la page
    (VoicesRegion + lib/shop/kinetic-loop.ts). La boucle n'existe que si le JavaScript l'allume (data-loop='on') et si « moins d'animations » n'est pas demandé :
    sinon, mise en page à l'arrêt : colonnes visibles en entier sur ordinateur, lignes balayées au doigt sur téléphone.
    Couleurs : uniquement celles de la charte ; chaque avatar associe un fond et un texte lisible. */
@@ -48,8 +49,8 @@
 .voice { flex: 0 0 min(86vw, 23rem); scroll-snap-align: center; display: grid; }
 .voice > .voice-card { align-content: start; }
 @media (min-width: 700px) { .voice { flex-basis: 20rem; scroll-snap-align: start; } }
-/* L'affiche n'existe que sur ordinateur : sur téléphone, la ligne du milieu n'a que des retours (rien ne casse la mise en page étroite). */
-.voice-poster { display: none; }
+/* L'affiche n'existe que sur ordinateur, entre les deux colonnes : sur téléphone (et avant que le navigateur compte les pistes), rien ne casse la mise en page étroite. */
+.voices-poster { display: none; }
 
 /* Boucle allumée : les pistes ne défilent plus au doigt, la boucle les déplace ; le défilement vertical de la page reste libre (touch-action). */
 .voices[data-loop='on'] .voices-lane { overflow: hidden; scroll-snap-type: none; touch-action: pan-y; }
@@ -64,10 +65,16 @@
   .voices-track { flex-direction: column; width: auto; padding-block: 0; }
   .voices-list { flex-direction: column; align-items: stretch; }
   .voice { flex: none; }
-  .voice-poster { display: block; }
-  /* Boucle allumée : une fenêtre à hauteur fixe, fondue en haut et en bas, dans laquelle les trois colonnes tournent. */
-  .voices[data-loop='on'] .voices-window { height: clamp(32rem, 84vh, 50rem); overflow: hidden; align-items: stretch; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); }
-  .voices[data-loop='on'] .voices-lane { height: 100%; }
+  /* Deux colonnes (gauche, droite) et l'affiche fixe entre elles : trois colonnes de grille, placées une à une. */
+  .voices[data-lanes='2'] .voices-window > * { grid-row: 1; }
+  .voices[data-lanes='2'] .voices-lane[data-lane='0'] { grid-column: 1; }
+  .voices[data-lanes='2'] .voices-poster { display: block; grid-column: 2; align-self: start; }
+  .voices[data-lanes='2'] .voices-lane[data-lane='1'] { grid-column: 3; }
+  .voices-poster .voice-poster-frame { max-height: 100%; }
+  /* Boucle allumée : une fenêtre à hauteur fixe dans laquelle les colonnes tournent, fondues en haut et en bas (le fondu ne touche que les colonnes : l'affiche reste entière, centrée). */
+  .voices[data-loop='on'] .voices-window { height: clamp(32rem, 84vh, 50rem); overflow: hidden; align-items: stretch; -webkit-mask-image: none; mask-image: none; }
+  .voices[data-loop='on'] .voices-lane { height: 100%; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); }
+  .voices[data-loop='on'][data-lanes='2'] .voices-poster { align-self: center; }
 }
 
 /* L'affiche : même cadre que les cartes (trait marron, coins arrondis), l'image entière, jamais déformée. */

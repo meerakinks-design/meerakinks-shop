@@ -10,7 +10,6 @@
 .unboxing-track { position: relative; height: calc((var(--screens, 4) + 1) * 100vh); height: calc((var(--screens, 4) + 1) * 100svh); margin-top: var(--space-4, 1rem); }
 
 .unboxing-stage {
-  --p: 0;
   position: sticky; top: 0; height: 100vh; height: 100svh;
   display: grid; place-items: center;
   padding: 4.75rem var(--gutter, 1rem) 1.25rem;
@@ -55,10 +54,6 @@
 .unboxing-name:focus-visible { outline: 3px solid var(--color-brown-deep); outline-offset: 4px; }
 .unboxing-arrow img { opacity: var(--arrow, 1); transform: scale(calc(0.8 + 0.2 * var(--arrow, 1))); }
 
-.unboxing-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(74 34 16 / 0.1); transition: opacity 0.5s ease; }
-.unboxing-progress i { display: block; height: 100%; background: var(--color-orange); transform-origin: left; transform: scaleX(var(--p, 0)); }
-.unboxing:not([data-mode='frames']) .unboxing-progress { opacity: 0; }
-
 @media (orientation: portrait), (max-width: 560px) {
   .unboxing-stage { padding-top: 4.25rem; }
   .unboxing-hint { font-size: 0.78rem; padding: 0.5rem 0.9rem; }
@@ -69,13 +64,13 @@
   .unboxing-frame { transition: none; }
   .unboxing-track { height: auto; }
   .unboxing-stage { position: relative; height: auto; padding-block: 1.25rem; }
-  .unboxing-hint, .unboxing-progress { display: none; }
+  .unboxing-hint { display: none; }
   .unboxing-name img { opacity: 1; transform: none; }
   .unboxing-arrow img { opacity: 1; transform: none; }
   .unboxing-tag[data-on='false'] { visibility: visible; }
 }
 .unboxing[data-still] .unboxing-track { height: auto; }
 .unboxing[data-still] .unboxing-stage { position: relative; height: auto; padding-block: 1.25rem; }
-.unboxing[data-still] .unboxing-hint, .unboxing[data-still] .unboxing-progress { display: none; }
+.unboxing[data-still] .unboxing-hint { display: none; }
 .unboxing[data-still] .unboxing-name img, .unboxing[data-still] .unboxing-arrow img { opacity: 1; transform: none; }
 .unboxing[data-still] .unboxing-tag[data-on='false'] { visibility: visible; }

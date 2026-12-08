@@ -1,3 +1,34 @@
+# Rapport des modifications : MAJ du 8 décembre 2026 (2e lot) — témoignages sur ordinateur en deux colonnes avec l'affiche fixe au milieu ; « Brume » rapproché du flacon dans le coffret ; trait orange du scroll retiré
+
+Base : **la livraison du 8 décembre (témoignages en boucle)**. Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Aucune migration, aucune dépendance ajoutée, rien à supprimer, rien à envoyer sur Cloudinary.**
+
+## 1. Témoignages sur ordinateur : deux colonnes, l'affiche reste fixe au milieu
+- **Ordinateur (≥ 900 px)** : il n'y a plus que **deux colonnes qui tournent** (gauche et droite) ; **l'affiche des soins ne bouge plus** : elle est posée **fixe au milieu**, centrée dans la fenêtre. Les retours de l'ancienne colonne du milieu sont **répartis dans les deux colonnes** (un retour après l'autre : le plus récent en haut à gauche, le suivant en haut à droite…).
+- **Sens** (inchangé pour la gauche et la droite) : page défilée vers le **haut**, les deux colonnes **montent** ; page défilée vers le **bas**, les deux **descendent**. Mesuré dans Chromium : **[+180, +180] px/s** vers le bas, **[−174, −174] px/s** vers le haut. Les deux colonnes allant dans le même sens, c'est le seul réglage : `laneSign` dans `src/lib/shop/kinetic-loop.ts` (pour que la colonne de droite aille à contre-sens de celle de gauche, il suffit de lui donner le signe opposé).
+- **Téléphone : rien ne change** (trois lignes horizontales, la ligne du milieu à contre-sens, pas d'affiche). Mesuré : **[+35, −35, +35] px/s** au repos, sens inversé quand on remonte.
+- Le fondu en haut et en bas ne touche plus que les colonnes : **l'affiche reste entière**. Avec « Réduire les animations » : deux colonnes et l'affiche, à l'arrêt, sans aucune boucle.
+- Le nombre de pistes est choisi **dans le navigateur** (il sait si l'écran est un ordinateur) : le HTML du serveur garde la mise en page sûre à trois pistes, avec chaque retour **une seule fois** ; sur ordinateur, la page passe à deux colonnes aussitôt après le chargement (la section est bien plus bas dans la page : rien ne se voit). Sans JavaScript sur ordinateur : trois colonnes de retours, sans l'affiche.
+- Fichiers : `src/components/shop/VoicesRegion.tsx` (nombre de pistes, affiche à part), `ClientFeedback.tsx`, `src/lib/shop/kinetic-loop.ts` (`laneSign` accepte le nombre de pistes ; la valeur par défaut, 3, garde le téléphone tel quel), `src/styles/testimonials.css` (`data-lanes`). Détail : `docs/TEMOIGNAGES.md`.
+- Au passage : **coquille corrigée** dans le texte alternatif de l'affiche et les docs : « Elixir **Wunter** » (et non « Winter »). ⚠️ L'**image** de l'affiche elle-même (fournie par la marque) porte « ELIXIR WINTER » sur le flacon : à faire corriger par la marque si ce n'est pas voulu, puis remplacer `public/stage/affiche-soins.webp`.
+
+## 2. Coffret au scroll : « Brume » et sa flèche près du flacon (ordinateur)
+- Le nom **Brume** et sa flèche étaient trop loin du flacon (coin bas-droit du cadre). Nouvelle position (`landscape` de `brume` dans `src/content/unboxing.ts`) : nom à x 80 % / y 89 % (avant 87 / 88), flèche à x 77 % / y 71 % (avant 83 / 69), comme Velvet par rapport à son pot. **Téléphone inchangé.**
+- Si vous voulez la rapprocher ou l'éloigner encore : les deux chiffres `x` et `y` de cette ligne (en % du cadre).
+
+## 3. Trait orange du scroll retiré (ordinateur et téléphone)
+- La ligne orange en bas du cadre du coffret (barre de progression du scroll) n'existe plus : ni dans la page, ni dans la feuille de style, ni dans le composant (`ScrollUnboxing.tsx`, `unboxing.css`). Rien d'autre n'a changé dans le comportement du coffret.
+
+## À faire chez vous
+1. Extraire le zip par-dessus le projet.
+2. `npm run typecheck`, `npm run build` (rien d'autre : pas de migration, pas d'envoi d'images).
+
+## Vérifié
+- Dans un vrai navigateur (Chromium, page de contrôle sans base de données) : ordinateur 1 440 x 900 : **deux colonnes + affiche** (affiche à 379 px du bord gauche de la fenêtre, **décalage identique à 0,1 px près pendant la boucle**), pause au survol (−1 px/s) et reprise à la sortie ; « Réduire les animations » : deux colonnes et l'affiche, aucun mouvement. Téléphone 390 x 844 : **trois lignes, affiche non affichée**. Coffret : **0 trait de progression** dans la page, nom Brume mesuré à x 80 % / y 89 % du cadre ; captures avant/après contrôlées à l'œil. Aucune erreur de console, aucune erreur d'hydratation.
+- Tests : `kinetic-loop.test.ts`, `voices-loop.test.tsx` et `unboxing.test.tsx` mis à jour. Suite complète comparée à la base : voir le message de livraison.
+- Non testé ici : l'affichage depuis Cloudinary (pas d'accès réseau) ; ce lot n'en dépend pas.
+
+---
+
 # Rapport des modifications : MAJ du 8 décembre 2026 — témoignages en boucle cinétique (colonnes sur ordinateur, lignes sur téléphone) avec l'affiche des soins ; chiffres clés centrés dans leur colonne sur ordinateur
 
 Base : **la livraison du 7 décembre** (boutique-23.zip + coffret). Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Aucune migration, aucune dépendance ajoutée, rien à supprimer, rien à envoyer sur Cloudinary** (la nouvelle image est locale).
@@ -5,7 +36,7 @@ Base : **la livraison du 7 décembre** (boutique-23.zip + coffret). Zip différe
 ## 1. Témoignages : boucle cinétique liée au défilement (Lenis)
 - **Ordinateur** : trois colonnes verticales qui tournent en boucle sans fin. Page défilée vers le **haut** : colonnes de gauche et de droite **vers le haut**, colonne du milieu **vers le bas**. Page défilée vers le **bas** : les trois **inversent**. Au repos, elles continuent doucement dans le dernier sens ; elles accélèrent avec la vitesse du défilement ; un changement de sens ralentit puis repart, sans à-coup.
 - **Téléphone** : trois **lignes horizontales**, même fonctionnement, **sans l'affiche** au milieu (pour rester lisible et fluide sur petit écran).
-- **L'affiche** (image 2 : les soins Elixir Winter, Mousse Kinky et Fluffy Kinks dans deux mains) **tourne dans la colonne du milieu**, entre les retours. Fichier : `public/stage/affiche-soins.webp` (900 x 1120, ~90 Ko), **local** : pas de `media:sync`.
+- **L'affiche** (image 2 : les soins Elixir Wunter, Mousse Kinky et Fluffy Kinks dans deux mains) **tourne dans la colonne du milieu**, entre les retours. Fichier : `public/stage/affiche-soins.webp` (900 x 1120, ~90 Ko), **local** : pas de `media:sync`.
 - **Pause** : souris sur les retours, bouton « Mettre en pause / Lecture », clavier dans la zone, zone hors écran, onglet caché. Avec **« Réduire les animations »** : aucune boucle, la mise en page reste fixe.
 - Le HTML du serveur contient chaque retour **une seule fois** (référencement et lecteurs d'écran) ; les copies de la boucle naissent dans le navigateur.
 - Fichiers : `src/lib/shop/kinetic-loop.ts` (calculs), `src/components/shop/VoicesRegion.tsx` (boucle), `VoiceCard.tsx` (carte), `ClientFeedback.tsx`, `src/content/retours.ts` (`VOICES_POSTER`), `LandingSections.tsx` (libellés du bouton), `src/styles/testimonials.css`. Détail : `docs/TEMOIGNAGES.md`.

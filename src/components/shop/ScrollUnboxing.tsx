@@ -101,7 +101,6 @@ export function ScrollUnboxing() {
     const frameIndex = () => Math.round(clamp(current, 0, 1) * (count - 1));
 
     const render = () => {
-      stage.style.setProperty('--p', current.toFixed(4));
       if (hintRef.current) hintRef.current.style.opacity = String(1 - ease(current / 0.06));
       UNBOXING.products.forEach((product, position) => {
         const tag = tagRefs.current[position];
@@ -277,9 +276,6 @@ export function ScrollUnboxing() {
                 );
               })}
             </ul>
-          </div>
-          <div className="unboxing-progress" aria-hidden="true">
-            <i />
           </div>
         </div>
       </div>

@@ -54,7 +54,7 @@ export const UNBOXING = {
       from: 0.84,
       nameSize: [528, 183],
       arrowSize: [214, 241],
-      landscape: { name: { x: 87, y: 88, w: 22, r: 3 }, arrow: { x: 83, y: 69, w: 9, r: -8, flipX: true } },
+      landscape: { name: { x: 80, y: 89, w: 21, r: 3 }, arrow: { x: 77, y: 71, w: 9, r: -8, flipX: true } },
       portrait: { name: { x: 54, y: 78, w: 46, r: 2 }, arrow: { x: 46, y: 67, w: 22, r: 5 } },
     },
   ],

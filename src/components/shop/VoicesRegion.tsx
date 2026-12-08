@@ -1,25 +1,49 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { SCROLL_DEAD_ZONE, approach, copiesNeeded, laneSign, targetSpeed, wrap, type ScrollDirection } from '@/lib/shop/kinetic-loop';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { SCROLL_DEAD_ZONE, approach, copiesNeeded, laneSign, splitLanes, targetSpeed, wrap, type ScrollDirection } from '@/lib/shop/kinetic-loop';
 
 interface VoicesRegionProps {
   label: string;
-  /** Les trois pistes (cartes déjà rendues par le serveur). Le HTML du serveur contient chaque carte UNE seule fois ; les copies de la boucle naissent dans le navigateur. */
-  lanes: readonly (readonly ReactNode[])[];
+  /** Les cartes, dans l'ordre (déjà rendues par le serveur). Le HTML du serveur contient chaque carte UNE seule fois ; les copies de la boucle naissent dans le navigateur. */
+  cards: readonly ReactNode[];
+  /** L'affiche des soins : sur ordinateur seulement, FIXE entre les deux colonnes (elle ne tourne pas) ; cachée sur téléphone et sans JavaScript. */
+  poster?: ReactNode;
   controls?: { pause: string; play: string };
 }
 
+const DESKTOP_QUERY = '(min-width: 900px)';
+/** Ordinateur : deux colonnes (gauche et droite) autour de l'affiche. Téléphone : trois lignes. */
+const DESKTOP_LANES = 2;
+const PHONE_LANES = 3;
+
+/** Vrai sur ordinateur (≥ 900 px). Le serveur et la première image du navigateur disent « téléphone » (trois pistes, la mise en page sûre sans JavaScript) ; l'ordinateur passe à deux colonnes aussitôt après. */
+function useDesktop(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia(DESKTOP_QUERY);
+      query.addEventListener('change', notify);
+      return () => query.removeEventListener('change', notify);
+    },
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => false,
+  );
+}
+
 /**
- * Boucle cinétique des retours écrits (7 déc. 2026). Trois pistes : colonnes verticales sur ordinateur (≥ 900 px), lignes horizontales sur téléphone.
- * Chaque piste tourne en boucle sans fin (son contenu est répété, puis remis à zéro sans saut) ; les pistes 1 et 3 vont dans un sens, la piste du milieu dans
- * l'autre, et tout s'inverse quand la page change de sens (voir lib/shop/kinetic-loop.ts). La vitesse suit celle du défilement : le sens et l'élan sont lus
- * sur la position de la page, déjà lissée par Lenis (SmoothScroll) : image par image, comme le logo du pied de page.
+ * Boucle cinétique des retours écrits (7 déc. 2026, deux colonnes sur ordinateur depuis le 8 déc.). Ordinateur (≥ 900 px) : DEUX colonnes verticales, gauche et
+ * droite, qui vont dans le même sens, avec l'affiche des soins FIXE au milieu ; téléphone : TROIS lignes horizontales (celle du milieu va dans l'autre sens).
+ * Chaque piste tourne en boucle sans fin (son contenu est répété, puis remis à zéro sans saut) ; tout s'inverse quand la page change de sens (voir
+ * lib/shop/kinetic-loop.ts). La vitesse suit celle du défilement : le sens et l'élan sont lus sur la position de la page, déjà lissée par Lenis (SmoothScroll) :
+ * image par image, comme le logo du pied de page.
  * Elle s'arrête quand les retours sont survolés à la souris ou prise au clavier, par le bouton, hors de l'écran, onglet caché, et n'existe pas du tout si
  * « moins d'animations » est demandé : la mise en page reste alors à l'arrêt (voir testimonials.css).
  */
-export function VoicesRegion({ label, lanes, controls }: VoicesRegionProps) {
+export function VoicesRegion({ label, cards, poster, controls }: VoicesRegionProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const desktopNow = useDesktop();
+  const laneCount = desktopNow ? DESKTOP_LANES : PHONE_LANES;
+  const lanes = splitLanes(cards, laneCount);
   const [looping, setLooping] = useState(false);
   const [copies, setCopies] = useState(1);
   const [paused, setPaused] = useState(false);
@@ -43,7 +67,7 @@ export function VoicesRegion({ label, lanes, controls }: VoicesRegionProps) {
     if (!looping || !root) return undefined;
     const laneElements = Array.from(root.querySelectorAll<HTMLElement>('.voices-lane'));
     const tracks = laneElements.map((lane) => lane.querySelector<HTMLElement>('.voices-track'));
-    const desktop = window.matchMedia('(min-width: 900px)');
+    const desktop = window.matchMedia(DESKTOP_QUERY);
     const lengths = laneElements.map(() => 0);
     const positions = laneElements.map(() => 0);
     const speeds = laneElements.map(() => 0);
@@ -90,7 +114,7 @@ export function VoicesRegion({ label, lanes, controls }: VoicesRegionProps) {
       tracks.forEach((track, index) => {
         const length = lengths[index]!;
         if (!track || length <= 0) return;
-        speeds[index] = approach(speeds[index]!, stopped ? 0 : targetSpeed(laneSign(index, direction), pageSpeed), seconds);
+        speeds[index] = approach(speeds[index]!, stopped ? 0 : targetSpeed(laneSign(index, direction, laneElements.length), pageSpeed), seconds);
         positions[index] = wrap(positions[index]! + speeds[index]! * seconds, length);
         const offset = -positions[index]!;
         track.style.transform = vertical ? `translate3d(0, ${offset}px, 0)` : `translate3d(${offset}px, 0, 0)`;
@@ -135,14 +159,7 @@ export function VoicesRegion({ label, lanes, controls }: VoicesRegionProps) {
     root.addEventListener('focusout', onFocusOut);
     document.addEventListener('visibilitychange', sync);
 
-    // Changement d'axe (rotation de l'écran, fenêtre redimensionnée) : on repart de zéro dans la bonne direction.
-    const onBreakpoint = () => {
-      positions.fill(0);
-      speeds.fill(0);
-      tracks.forEach((track) => track && (track.style.transform = ''));
-      measure();
-    };
-    desktop.addEventListener('change', onBreakpoint);
+    // Changement d'axe (rotation de l'écran, fenêtre redimensionnée) : le nombre de pistes change, donc cet effet repart de zéro (voir ses dépendances).
 
     measure();
     const resize = new ResizeObserver(measure);
@@ -159,13 +176,12 @@ export function VoicesRegion({ label, lanes, controls }: VoicesRegionProps) {
       root.removeEventListener('focusin', onFocusIn);
       root.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('visibilitychange', sync);
-      desktop.removeEventListener('change', onBreakpoint);
       tracks.forEach((track) => track && (track.style.transform = ''));
     };
-  }, [looping]);
+  }, [looping, laneCount]);
 
   return (
-    <div ref={rootRef} className="voices" role="region" aria-label={label} tabIndex={0} data-loop={looping ? 'on' : 'off'}>
+    <div ref={rootRef} className="voices" role="region" aria-label={label} tabIndex={0} data-loop={looping ? 'on' : 'off'} data-lanes={laneCount}>
       <div className="voices-window">
         {lanes.map((items, lane) => (
           <div key={lane} className="voices-lane" data-lane={lane}>
@@ -179,6 +195,7 @@ export function VoicesRegion({ label, lanes, controls }: VoicesRegionProps) {
             </div>
           </div>
         ))}
+        {poster && <div className="voices-poster">{poster}</div>}
       </div>
       {looping && controls && (
         <p className="voices-controls">

@@ -12,13 +12,13 @@ import {
   wrap,
 } from '@/lib/shop/kinetic-loop';
 
-// 8 déc. 2026 : section Témoignages, boucle cinétique (3 colonnes sur ordinateur, 3 lignes sur téléphone) pilotée par le défilement de la page (Lenis).
+// 8 déc. 2026 : section Témoignages, boucle cinétique (2 colonnes sur ordinateur autour de l'affiche fixe, 3 lignes sur téléphone) pilotée par le défilement de la page (Lenis).
 describe('boucle cinétique : sens des pistes selon le défilement', () => {
-  it('page défilée vers le HAUT : les pistes de gauche et de droite montent (+1), celle du milieu descend (-1)', () => {
+  it('téléphone (3 pistes), page défilée vers le HAUT : les lignes du haut et du bas vont vers la gauche (+1), celle du milieu vers la droite (-1)', () => {
     expect([0, 1, 2].map((lane) => laneSign(lane, -1))).toEqual([1, -1, 1]);
   });
 
-  it('page défilée vers le BAS : les trois pistes font l’inverse', () => {
+  it('téléphone (3 pistes), page défilée vers le BAS : les trois pistes font l’inverse', () => {
     expect([0, 1, 2].map((lane) => laneSign(lane, 1))).toEqual([-1, 1, -1]);
   });
 
@@ -28,6 +28,15 @@ describe('boucle cinétique : sens des pistes selon le défilement', () => {
       expect(laneSign(2, scroll)).toBe(laneSign(0, scroll));
     }
     for (const lane of [0, 1, 2]) expect(laneSign(lane, 1)).toBe(-laneSign(lane, -1));
+  });
+
+  it('ordinateur (2 colonnes, gauche et droite) : page défilée vers le HAUT les deux montent (+1), vers le BAS les deux descendent (-1)', () => {
+    expect([0, 1].map((lane) => laneSign(lane, -1, 2))).toEqual([1, 1]);
+    expect([0, 1].map((lane) => laneSign(lane, 1, 2))).toEqual([-1, -1]);
+  });
+
+  it('le nombre de pistes ne change rien à trois pistes (valeur par défaut) : le téléphone garde son comportement', () => {
+    for (const scroll of [1, -1] as const) for (const lane of [0, 1, 2]) expect(laneSign(lane, scroll)).toBe(laneSign(lane, scroll, 3));
   });
 });
 
@@ -117,6 +126,12 @@ describe('boucle cinétique : répartition des retours', () => {
   it('aucun retour n’est perdu ni dupliqué', () => {
     const items = Array.from({ length: 11 }, (_, i) => i);
     expect(splitLanes(items).flat().sort((a, b) => a - b)).toEqual(items);
+  });
+
+  it('ordinateur : deux colonnes, un retour après l’autre (gauche, droite, gauche…), sans rien perdre', () => {
+    expect(splitLanes([1, 2, 3, 4, 5, 6, 7], 2)).toEqual([[1, 3, 5, 7], [2, 4, 6]]);
+    const items = Array.from({ length: 10 }, (_, i) => i);
+    expect(splitLanes(items, 2).flat().sort((a, b) => a - b)).toEqual(items);
   });
 
   it('peu de retours : les pistes restent au nombre demandé (certaines peuvent être vides)', () => {

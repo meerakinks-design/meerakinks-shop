@@ -156,6 +156,26 @@ describe('étiquettes dessinées par la marque (noms néon et flèches détouré
   });
 });
 
+describe('coffret : retouches du 8 déc. 2026', () => {
+  it('le trait orange de progression du scroll n’existe plus (ordinateur comme mobile) : ni dans le HTML, ni dans la feuille de style, ni dans le composant', () => {
+    expect(renderToStaticMarkup(<ScrollUnboxing />)).not.toContain('unboxing-progress');
+    expect(read('src/styles/unboxing.css')).not.toContain('unboxing-progress');
+    expect(read('src/styles/unboxing.css')).not.toMatch(/scaleX\(var\(--p/);
+    const component = read('src/components/shop/ScrollUnboxing.tsx');
+    expect(component).not.toContain('unboxing-progress');
+    expect(component).not.toContain("setProperty('--p'");
+  });
+
+  it('ordinateur : « Brume » et sa flèche sont posés tout près du flacon (nom dans le dernier quart du cadre, flèche collée au flacon), comme Velvet', () => {
+    const brume = UNBOXING.products.find((product) => product.slug === 'brume')!;
+    expect(brume.landscape.name.x).toBeLessThanOrEqual(82);
+    expect(brume.landscape.arrow.x).toBeLessThanOrEqual(79);
+    // La flèche reste entre le nom et le flacon : au-dessus du nom, à gauche de lui.
+    expect(brume.landscape.arrow.y).toBeLessThan(brume.landscape.name.y);
+    expect(brume.landscape.arrow.x).toBeLessThan(brume.landscape.name.x);
+  });
+});
+
 describe('<ScrollUnboxing /> : rendu serveur', () => {
   const html = renderToStaticMarkup(<ScrollUnboxing />);
 
