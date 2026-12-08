@@ -60,6 +60,16 @@
 .trust .trust-figure.trust-figure-price { font-size: clamp(2.75rem, 9.5vw, 6rem); line-height: 1; white-space: nowrap; }
 .trust .trust-label { margin: 0; max-width: 22rem; font-size: clamp(1.125rem, 3.6vw, 1.5rem); font-weight: 600; line-height: 1.25; text-wrap: balance; }
 
+/* « environ » devant le tarif de livraison (7 déc. 2026) : petit, sur la même ligne que le montant, pour ne pas allonger le chiffre. */
+.trust .trust-approx { margin-right: 0.15em; font-family: var(--font-body); font-size: 0.3em; font-weight: 600; letter-spacing: 0; text-transform: lowercase; }
+
+/* Mobile et tablette (une seule colonne, moins de 900 px) : chiffres, anneau, globe, tarif et leurs légendes sont CENTRÉS (7 déc. 2026).
+   Le titre et le texte d'introduction restent alignés à gauche ; sur ordinateur, tout reste à gauche dans la colonne de droite. */
+@media (max-width: 899.98px) {
+  .trust-body { justify-items: center; text-align: center; }
+  .trust .trust-label { margin-inline: auto; }
+}
+
 /* Anneau de satisfaction : le chiffre au centre, le trait se remplit avec le compteur. */
 .trust-ring { position: relative; display: grid; place-items: center; width: var(--trust-visual); aspect-ratio: 1; }
 .trust-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }

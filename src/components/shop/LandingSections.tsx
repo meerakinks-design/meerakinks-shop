@@ -4,7 +4,7 @@ import { INSTAGRAM_POSTS, MAX_INSTAGRAM_POSTS, MIN_INSTAGRAM_POSTS } from '@/con
 import { faqItems } from '@/content/faq';
 import { TestimonialsSlider, type TestimonialSlide } from '@/components/shop/TestimonialsSlider';
 import type { DelaySummary, DeliveryNotes } from '@/lib/shop/delivery-delay';
-import { DELIVERY_FEE_MIN } from '@/content/livraison';
+import { DELIVERY_FEE_APPROX, DELIVERY_FEE_MIN } from '@/content/livraison';
 import { LANDING } from '@/content/landing';
 import { REVIEWS } from '@/content/avis';
 import { CLIENT_FEEDBACK, type ClientFeedback } from '@/content/retours';
@@ -238,7 +238,7 @@ export function Trust() {
             <Spaghetti as="h2" id="trust-title" mode="chars" className="trust-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
             <p className="trust-text">{copy.text}</p>
           </div>
-          <TrustStats copy={{ ...copy, fees: { label: copy.fees.label, amount: DELIVERY_FEE_MIN } }} />
+          <TrustStats copy={{ ...copy, fees: { label: copy.fees.label, amount: DELIVERY_FEE_MIN, approx: DELIVERY_FEE_APPROX } }} />
         </div>
       </div>
     </section>

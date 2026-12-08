@@ -1,23 +1,32 @@
 # Coffret Meëra Kinks piloté par le scroll
 
 ## Ce qui est en place (code)
-- `src/components/shop/ScrollUnboxing.tsx` : section épinglée par `position: sticky` (SANS GSAP ni ScrollTrigger : rien à enregistrer, rien qui casse avec Lenis), progression du scroll → image dessinée sur un canvas, cartes des 3 soins qui apparaissent aux seuils `from` de `src/content/unboxing.ts`. Insérée dans `page.tsx` juste après la section guide (`<Why />`).
+- `src/components/shop/ScrollUnboxing.tsx` : section épinglée par `position: sticky` (SANS GSAP ni ScrollTrigger : rien à enregistrer, rien qui casse avec Lenis), progression du scroll → image dessinée sur un canvas, puis, une fois le coffret ouvert, les noms et les flèches de la marque qui apparaissent PAR-DESSUS les produits aux seuils `from` de `src/content/unboxing.ts`.
+- Place sur la landing (7 déc. 2026) : `<Hero />` → `<Marquee />` → `<ScrollUnboxing />` → `<Trust />` (chiffres clés) → `<Why />` (guide) → boutique. Test : `tests/unit/unboxing.test.tsx`.
 - IMPORTANT : aucun ancêtre de la section ne doit avoir d'`overflow` autre que `visible`, sinon l'épinglage disparaît (test dans `tests/unit/unboxing.test.tsx`).
-- Historique : le 6 déc. 2026, la section « ne s'affichait pas » parce que `ScrollUnboxing.tsx` et `unboxing.css` manquaient dans l'archive et n'étaient branchés ni dans `page.tsx` ni dans le layout. Ils sont maintenant présents, branchés, et couverts par `tests/unit/unboxing.test.tsx`.
-- `src/styles/unboxing.css` (importé dans `(boutique)/layout.tsx`). « Moins d'animations » : pas d'épinglage, coffret ouvert.
-- Sans images dans `public/scroll/{portrait,landscape}`, un décor CSS de secours (couvercle + 2 soins du loader) suit la même progression.
+- `src/styles/unboxing.css` (importé dans `(boutique)/layout.tsx`). « Moins d'animations » : pas d'épinglage, coffret ouvert, noms et flèches visibles.
+- **Chargement : aucun dessin de remplacement.** Tant que la première image n'est pas là, la scène reste transparente (l'espace est vide, le titre seul est visible) ; elle apparaît en fondu avec la première image. Si cette image ne vient jamais (fichier absent, Cloudinary injoignable), la section entière est masquée plutôt que d'afficher un grand vide. Les anciennes cartes génériques et le décor de secours en CSS ont été supprimés.
 
-## État (6 déc. 2026)
-Les deux vidéos (9:16 et 16:9, 360p / 10 s) sont déjà extraites dans `public/scroll/{portrait,landscape}/` (120 images chacune, 2,4 Mo) ; les cartes MOUSSE KINKY, BRUME et VELVET correspondent à ce que montre la vidéo. Pour plus de netteté sur ordinateur, refaire la 16:9 en 720p ou plus, puis relancer le script ci-dessous.
+## Les étiquettes (noms néon + flèches de la marque)
+- Fichiers : `public/scroll/etiquettes/<soin>-nom.webp` et `<soin>-fleche.webp` (`mousse`, `velvet`, `brume`). Ce sont les dessins de la marque, détourés (fond transparent), le nom et la flèche séparés pour pouvoir orienter chaque flèche vers son produit. Ils passent par `cld()`, comme les images de la séquence.
+- Réglage dans `src/content/unboxing.ts`, soin par soin et format par format (`landscape` pour l'ordinateur, `portrait` pour le téléphone) : `x` et `y` = centre de la pièce en % du cadre, `w` = largeur en % du cadre, `r` = rotation en degrés, `flipX` / `flipY` = miroir. Le nom apparaît à `from`, la flèche juste après. Le test vérifie que chaque pièce reste dans le cadre et que les noms ne se chevauchent pas.
+- Le nom est un lien vers la fiche du produit (nom accessible « MOUSSE KINKY, 250 ml ») ; la flèche est décorative et ne bloque aucun clic.
+- Si la vidéo change (autre cadrage), il suffit de recaler `x`, `y`, `w`, `r` ; les fichiers ne changent pas. Les largeurs et hauteurs d'origine sont dans `nameSize` / `arrowSize` (le test les compare aux fichiers).
 
-## Brancher la vidéo finale
-1. Générer les deux vidéos (prompts ci-dessous), les nommer `meera-kinks-scroll.mp4` (9:16) et `meera-kinks-scroll-16x9.mp4`.
+## État (7 déc. 2026)
+Séquence refaite à partir des deux nouvelles vidéos (16:9 en 640 x 360 et 9:16 en 360 x 640, 10 s, 24 i/s à l'origine) : 120 images WebP chacune, soit 12 images par seconde. Pour plus de netteté sur grand écran, refaire la 16:9 en 720p ou plus et relancer le script ci-dessous.
+
+## Brancher une nouvelle vidéo
+1. Nommer les deux vidéos `meera-kinks-scroll.mp4` (9:16) et `meera-kinks-scroll-16x9.mp4`.
 2. `scripts/extract-scroll-frames.sh meera-kinks-scroll.mp4 meera-kinks-scroll-16x9.mp4 12` (ffmpeg requis) → `public/scroll/{portrait,landscape}/` + `manifest.json`.
-3. Réglages : `scrollScreens` (longueur du scroll) et `from` (moment où chaque carte apparaît) dans `src/content/unboxing.ts`.
+3. Réglages : `scrollScreens` (longueur du scroll) et `from` (moment où chaque nom apparaît) dans `src/content/unboxing.ts` ; recaler les étiquettes si le cadrage a changé.
 Le mp4 reste utilisable ailleurs ; la landing ne charge que les images WebP de l’orientation de l’écran.
 
 ## Charger les images depuis Cloudinary
-Les images de la séquence utilisent `cld()` : elles viennent de Cloudinary lorsque `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` est défini, et restent servies depuis `public/` sinon. Pour envoyer seulement les deux séries, chacune dans son dossier Cloudinary (`portrait` et `landscape`), lancer `npm run media:sync -- --include scroll/portrait --include scroll/landscape`. Définir ensuite `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` avec le même nom de cloud que `CLOUDINARY_CLOUD_NAME` (dans `.env.local` et dans l’environnement de déploiement). Les identifiants Cloudinary suivent le chemin sous `public/`, par exemple `meera/public/scroll/portrait/0001`.
+Les images de la séquence ET les étiquettes utilisent `cld()` : elles viennent de Cloudinary lorsque `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` est défini, et restent servies depuis `public/` sinon. Pour envoyer tout le coffret (chaque série dans son dossier Cloudinary), lancer `npm run media:sync -- --include scroll/portrait --include scroll/landscape --include scroll/etiquettes`. Les identifiants Cloudinary suivent le chemin sous `public/`, par exemple `meera/public/scroll/portrait/0001` et `meera/public/scroll/etiquettes/mousse-nom`. Le `manifest.json` reste local (il est lu depuis `/scroll/manifest.json`) : ne pas l'envoyer.
+- **Nouvelles images, mêmes noms** : le script écrase les anciennes et invalide le cache du CDN. Les navigateurs qui avaient déjà chargé les anciennes images peuvent les garder en mémoire : faire un rechargement forcé (Ctrl+Maj+R, ou vider le cache sur téléphone) pour voir la nouvelle séquence.
+- Sans l'envoi des étiquettes, les noms et flèches n'apparaissent pas (404 sur Cloudinary) alors que la vidéo s'affiche : penser à `--include scroll/etiquettes`.
+- Une fois envoyées, les images peuvent être retirées de `public/scroll/portrait` et `landscape` pour alléger le projet (le test du manifest ne vérifie alors que le manifest).
 
 ## Prompts (image-vers-vidéo : Veo, Kling, Runway, Sora…)
 Références à joindre : image de la vidéo de référence (cadrage/mains), photos des 3 produits (Mousse Kinky, Slik, Fluffy Kinks) pour conserver emballages, logos et proportions.

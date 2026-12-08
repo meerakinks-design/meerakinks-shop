@@ -18,7 +18,7 @@ export interface TrustStatsCopy {
   satisfaction: CounterCopy;
   delivery: { label: string };
   /** Tarif « à partir de » de la livraison et de l'expédition : `amount` en FCFA (table des frais), affiché dans la devise choisie. */
-  fees: { label: string; amount: number };
+  fees: { label: string; amount: number; /** « environ » : le tarif réel dépend de la commune ou du poids, ce n'est qu'une estimation. */ approx: string };
 }
 
 const COUNT_MS = 1800;
@@ -83,12 +83,14 @@ function ClientsCounter({ value, suffix, label }: CounterCopy) {
  * le HTML du serveur contient déjà le tarif final, aucun défilement en « mouvement réduit », les lecteurs d'écran lisent toujours le tarif final).
  * Le défilement se joue en FCFA et chaque étape est convertie par le même `format` que tous les prix du site : le dernier pas tombe exactement sur `format(amount)`.
  */
-function FeesFrom({ amount, label }: { amount: number; label: string }) {
+function FeesFrom({ amount, label, approx }: { amount: number; label: string; approx: string }) {
   const { format } = useCurrency();
   const { ref, t } = useInViewProgress<HTMLDivElement>(COUNT_MS, 150);
   return (
     <div ref={ref} className="trust-body">
+      {/* « environ » (7 déc. 2026) : le prix de livraison dépend de la commune ou du poids, on n'en connaît qu'une fourchette. Lu par les lecteurs d'écran (pas aria-hidden) ; l'espace après le mot sépare « environ » du montant à la lecture. */}
       <p className="trust-figure trust-figure-price">
+        <span className="trust-approx">{approx} </span>
         <Figure shown={format(countAt(amount, t))} final={format(amount)} />
       </p>
       <p className="trust-label">{label}</p>

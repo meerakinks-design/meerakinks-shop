@@ -46,17 +46,17 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* Parcours : héros (le pot Fluffy Kinks 3D sort de l'affiche) → chiffres clés → section « guide » (Vos cheveux ont des besoins…) → coffret qui s'ouvre au scroll → boutique
+      {/* Parcours : héros (le pot Fluffy Kinks 3D sort de l'affiche) → coffret qui s'ouvre au scroll → chiffres clés → section « guide » (Vos cheveux ont des besoins…) → boutique
           (l'ancienne page /boutique, déplacée ici : vitrine photo tant que SHOWCASE_ENABLED, sinon catalogue avec recherche, catégories,
           offres, tri) → collections par besoin → produits par catégorie → témoignages (slide automatique) → FAQ (la brume prend le relais) → contact (titre fixe à gauche,
           formulaire à droite) → CTA (la brume glisse sous sa carte). Pas d'avis chiffrés ni de notes : seulement les captures déposées par la vendeuse. */}
       <Hero showCollections={layout.mode === 'categories'} iconSrc={cld('/brand/favicon-icon.png')} media={heroMedia} promo={promo} />
       <Marquee />
+      {/* Coffret piloté par le scroll (7 déc. 2026) : la vidéo du coffret qui s'ouvre, image par image, AVANT les chiffres clés. Réglages : src/content/unboxing.ts. */}
+      <ScrollUnboxing />
       {/* Chiffres clés AVANT le guide (6 déc. 2026) : la preuve sociale d'abord, puis l'explication de la gamme. */}
       <Trust />
       <Why storeName={settings.storeName} />
-      {/* Coffret piloté par le scroll (6 déc. 2026) : la vidéo du coffret qui s'ouvre, image par image, juste après le guide. Réglages : src/content/unboxing.ts. */}
-      <ScrollUnboxing />
 
       {/* Vitrine photo : chaque soin, puis les duos, puis la gamme complète, en grille asymétrique (réf. Hello Hello). Pas de prix sur les cartes : ils sont sur
           les fiches /produit/<id>. /boutique renvoie ici (#boutique). */}

@@ -1,3 +1,41 @@
+# Rapport des modifications : MAJ du 7 décembre 2026 — vidéo du coffret refaite avec noms et flèches de la marque, avant les chiffres clés ; chiffres clés centrés sur téléphone ; « environ » devant les frais de livraison
+
+Base : **boutique-23.zip**, tel que reçu (le scroll-driven y est lu depuis Cloudinary). Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Aucune migration, aucun fichier à supprimer, aucune dépendance ajoutée.** Fusionné sur boutique-23 : les images de la séquence sont donc au chemin `public/scroll/{portrait,landscape}` et lues par `cld()`.
+
+## 1. Vidéo scroll-driven refaite avec les deux nouvelles vidéos
+- Les deux vidéos (16:9 640 x 360 et 9:16 360 x 640, 10 s) sont découpées en 120 images WebP chacune (12 i/s), `public/scroll/portrait`, `public/scroll/landscape`, `manifest.json` inchangé (mêmes nombres et mêmes tailles). **Ces 240 fichiers remplacent les anciens aux mêmes noms : à renvoyer sur Cloudinary** (voir plus bas).
+
+## 2. Vos noms et flèches posés par-dessus les produits, à la place des cartes génériques
+- Les trois dessins (MOUSSE KINKY, VELVET, BRUME) sont détourés à partir de votre image : le nom et la flèche sont séparés, fond transparent, `public/scroll/etiquettes/<soin>-nom.webp` et `-fleche.webp`.
+- Une fois le coffret ouvert, le nom de chaque soin apparaît sur la vidéo, puis sa flèche, qui pointe vers le bon flacon. Position, taille et rotation réglées séparément pour l'ordinateur et pour le téléphone (`src/content/unboxing.ts`). Le nom est un lien vers la fiche produit ; la flèche ne bloque aucun clic.
+- Les cartes génériques et le décor de secours sont supprimés.
+
+## 3. Pendant le chargement : rien n'est dessiné
+- Tant que la première image n'est pas arrivée, la scène est transparente : l'espace reste vide. Elle apparaît en fondu avec la première image. Si l'image ne vient jamais, la section est masquée.
+
+## 4. La vidéo passe AVANT les chiffres clés
+- Ordre de la landing : héros → bandeau → **coffret** → chiffres clés → guide → boutique (`src/app/(boutique)/page.tsx`).
+
+## 5. Chiffres clés sur téléphone : tout est centré
+- Sous 900 px (une seule colonne) : « 50+ », l'anneau 99 %, le globe, le tarif et leurs légendes sont centrés. Le titre et le texte d'introduction restent à gauche, l'ordinateur ne change pas (`src/styles/stage.css`).
+
+## 6. « environ » devant les prix de livraison estimés
+- Tuile des chiffres clés : « **environ** 1 000 FCFA » (le mot vient de `DELIVERY_FEE_APPROX` dans `src/content/livraison.ts`, le montant de la table des frais ; le compteur défile toujours jusqu'au tarif).
+- Panier : l'international (simple minimum, selon le poids) s'écrit « environ … ». Abidjan garde sa fourchette « de 1 000 à 2 500 FCFA » et l'intérieur du pays son tarif fixe : une fourchette dit déjà que le prix n'est pas arrêté.
+
+## À faire chez vous
+1. Extraire le zip par-dessus le projet.
+2. Envoyer les nouvelles images et les étiquettes : `npm run media:sync -- --include scroll/portrait --include scroll/landscape --include scroll/etiquettes`. Sans l'envoi des étiquettes, les noms et flèches n'apparaissent pas. Les navigateurs qui avaient les anciennes images demandent un rechargement forcé (Ctrl+Maj+R).
+3. `npx prisma generate`, `npm run typecheck`, `npm run build`.
+
+## Vérifié
+- Dans un vrai navigateur (Chromium) : ordinateur 1440 x 900 et mobile 390 x 844 : espace vide pendant le chargement (première image retenue volontairement), noms puis flèches dans l'ordre Mousse, Velvet, Brume, les trois liens cliquables, chiffres clés centrés sur mobile (centre du visuel et de la légende à l'axe de l'écran) et alignés à gauche sur ordinateur, « environ 1 000 FCFA » affiché après le compteur.
+- Tests : `tests/unit/unboxing.test.tsx` réécrit (23) et `tests/unit/trust-mobile-approx.test.tsx` (11) : passent. Suite complète comparée à boutique-23 : **0 nouvel échec** (les échecs restants existaient déjà : images, polices et modèles 3D absents du zip, client Prisma non généré, tests de la section chiffres clés qui cherchent encore `<Trust>` à l'intérieur de `<Why>`). Typage : 0 nouvelle erreur.
+- Non testé ici : l'affichage depuis Cloudinary (pas d'accès réseau) ; les URL sont couvertes par un test (`cld()`), le rendu navigateur l'a été avec les fichiers locaux.
+- Dans votre `.env`, `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` est défini : en local, les images viennent donc de Cloudinary tant qu'elles n'y sont pas.
+
+---
+
 # Rapport des modifications : MAJ du 6 décembre 2026 — coffret au scroll qui s'affiche, liens du menu qui ne naviguaient qu'un clic sur deux, nettoyage des commandes de test
 
 Base : **7d4dafc3-boutique.zip**, tel que reçu. Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Aucune migration, aucun fichier à supprimer, aucune dépendance ajoutée.**

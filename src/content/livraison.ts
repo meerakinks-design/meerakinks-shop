@@ -38,6 +38,13 @@ export const DELIVERY_FEE_DEPENDS_ON: Partial<Record<ZoneTypeValue, string>> = {
 /** « à partir de » : à écrire devant le montant quand un tarif n'a qu'un minimum (chiffres clés de la landing : le plus bas de toutes les zones). */
 export const DELIVERY_FEE_FROM = 'à partir de';
 
+/**
+ * « environ » : à écrire devant un montant de livraison ISOLÉ qui n'est qu'une estimation (le vrai prix dépend de la commune ou du poids : on connaît
+ * une fourchette ou un minimum, pas le prix). Chiffres clés de la landing et frais du panier hors Abidjan et hors tarif fixe. Une fourchette
+ * (« de 1 000 à 2 500 FCFA ») ou un tarif fixe (intérieur du pays) n'en a pas besoin.
+ */
+export const DELIVERY_FEE_APPROX = 'environ';
+
 /** Fourchette d'une zone à tarif variable avec plafond ({ min, max } en FCFA, Abidjan) ; null pour un tarif fixe ou un simple minimum (international). */
 export const deliveryFeeRange = (zoneType: ZoneTypeValue): { min: number; max: number } | null => {
   const max = DELIVERY_FEE_MAX[zoneType];

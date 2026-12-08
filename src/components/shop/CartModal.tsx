@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ZONE_SHORT_LABELS, deliveryFeeFor, deliveryFeeRange } from '@/content/livraison';
+import { DELIVERY_FEE_APPROX, DELIVERY_FEE_IS_MINIMUM, ZONE_SHORT_LABELS, deliveryFeeFor, deliveryFeeRange } from '@/content/livraison';
 import type { ZoneTypeValue } from '@/lib/constants/order';
 import { cld } from '@/lib/cloudinary-static';
 import { PUBLIC_ROUTES, MODAL_HASHES, productPath } from '@/lib/constants/routes';
@@ -137,7 +137,8 @@ export function CartModal({ depositAmount, storeName }: { depositAmount: number;
             <div className="cart-summary" aria-live="polite">
               <p className="cart-row">
                 <span>Frais de livraison ({ZONE_SHORT_LABELS[zone]})</span>
-                <span>{feeRange ? <>de <Price amount={feeRange.min} /> à <Price amount={feeRange.max} /></> : <Price amount={deliveryFeeFor(zone)} />}</span>
+                {/* Fourchette à Abidjan ; tarif fixe à l'intérieur du pays ; à l'international on ne connaît qu'un minimum (selon le poids) : « environ ». */}
+                <span>{feeRange ? <>de <Price amount={feeRange.min} /> à <Price amount={feeRange.max} /></> : DELIVERY_FEE_IS_MINIMUM[zone] ? <>{DELIVERY_FEE_APPROX} <Price amount={deliveryFeeFor(zone)} /></> : <Price amount={deliveryFeeFor(zone)} />}</span>
               </p>
               <p className="cart-row cart-subtotal">
                 <span>Sous-total</span>

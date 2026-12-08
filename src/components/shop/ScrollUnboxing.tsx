@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Spaghetti from '@/components/shop/Spaghetti';
-import { UNBOXING } from '@/content/unboxing';
+import { UNBOXING, type LabelPiece } from '@/content/unboxing';
 import { productPath } from '@/lib/constants/routes';
 import { cld } from '@/lib/cloudinary-static';
 import { prefersReducedMotion } from '@/lib/shop/motion';
@@ -11,13 +11,16 @@ import { prefersReducedMotion } from '@/lib/shop/motion';
 /**
  * Coffret piloté par le scroll (voir docs/SCROLL-COFFRET.md). Une scène épinglée (`position: sticky`, sans GSAP : rien à enregistrer, rien
  * qui puisse casser avec Lenis) : le défilement de la page fait avancer une séquence d'images WebP tirées de la vidéo, dessinées sur un
- * canvas ; les trois cartes des soins apparaissent aux seuils `from` de src/content/unboxing.ts.
+ * canvas. Une fois le coffret ouvert, le nom de chaque soin (dessiné par la marque, détouré) apparaît par-dessus l'image avec sa flèche
+ * qui pointe le produit, aux seuils `from` de src/content/unboxing.ts. Chaque nom mène à la fiche du soin.
  *
- *  - Images : public/scroll/{portrait,landscape}/0001.webp… (scripts/extract-scroll-frames.sh), servies depuis Cloudinary si configuré.
- *    Le format suit l'orientation de l'écran. Les images se chargent par proximité avec la position de défilement : la première suffit à afficher la scène.
- *  - Sans image (404, fichier absent) : un décor CSS de secours (couvercle qui se soulève) suit la même progression.
- *  - « Moins d'animations » : pas d'épinglage, coffret ouvert (dernière image), cartes visibles.
- * Le texte (titre, cartes, liens) est dans le HTML dès le rendu serveur.
+ *  - Images : public/scroll/{portrait,landscape}/0001.webp… + manifest.json (scripts/extract-scroll-frames.sh), servies depuis Cloudinary si configuré
+ *    (`cld()`). Le format suit l'orientation de l'écran. Les images se chargent par proximité avec la position de défilement : la première suffit à afficher la scène.
+ *  - Étiquettes : public/scroll/etiquettes/<soin>-nom.webp et -fleche.webp (aussi via `cld()`), placées en % du cadre (positions par format dans
+ *    src/content/unboxing.ts).
+ *  - Pendant le chargement : l'espace reste VIDE (aucun dessin de remplacement). Sans image du tout (404) : la section est masquée.
+ *  - « Moins d'animations » : pas d'épinglage, coffret ouvert (dernière image), étiquettes visibles.
+ * Le texte (titre, liens vers les fiches) est dans le HTML dès le rendu serveur.
  */
 
 type Kind = 'portrait' | 'landscape';
@@ -32,15 +35,20 @@ const ease = (value: number) => {
   return t * t * (3 - 2 * t);
 };
 const frameUrl = (kind: Kind, index: number) => cld(`${UNBOXING.basePath}/${kind}/${String(index + 1).padStart(4, '0')}.webp`);
+// Position, taille, rotation et miroirs d'une pièce d'étiquette (variables lues par unboxing.css).
+const pieceStyle = (piece: LabelPiece) =>
+  ({ left: `${piece.x}%`, top: `${piece.y}%`, width: `${piece.w}%`, '--r': `${piece.r ?? 0}deg`, '--fx': piece.flipX ? -1 : 1, '--fy': piece.flipY ? -1 : 1 }) as CSSProperties;
 
 export function ScrollUnboxing() {
   const trackRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hintRef = useRef<HTMLParagraphElement>(null);
-  const cardRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const tagRefs = useRef<(HTMLLIElement | null)[]>([]);
   const [mode, setMode] = useState<Mode>('loading');
   const [still, setStill] = useState(false);
+  // Format affiché : il choisit la série d'images ET la position des étiquettes (le serveur démarre en paysage ; rien n'est visible avant la première image).
+  const [orientation, setOrientation] = useState<Kind>('landscape');
 
   useEffect(() => {
     const track = trackRef.current;
@@ -58,6 +66,7 @@ export function ScrollUnboxing() {
 
     let alive = true;
     let kind: Kind = portrait.matches ? 'portrait' : 'landscape';
+    setOrientation(kind);
     let count = DEFAULT_COUNT;
     let manifest: Manifest | null = null;
     let frames: (HTMLImageElement | undefined)[] = [];
@@ -95,11 +104,14 @@ export function ScrollUnboxing() {
       stage.style.setProperty('--p', current.toFixed(4));
       if (hintRef.current) hintRef.current.style.opacity = String(1 - ease(current / 0.06));
       UNBOXING.products.forEach((product, position) => {
-        const card = cardRefs.current[position];
-        if (!card) return;
-        const on = reduced ? 1 : ease((current - product.from) / 0.07);
-        card.style.setProperty('--on', on.toFixed(3));
-        card.dataset.on = on > 0.02 ? 'true' : 'false';
+        const tag = tagRefs.current[position];
+        if (!tag) return;
+        // Le nom apparaît à `from`, sa flèche le suit un peu après (elle « désigne » le soin une fois son nom lu).
+        const name = reduced ? 1 : ease((current - product.from) / 0.06);
+        const arrow = reduced ? 1 : ease((current - product.from - 0.03) / 0.06);
+        tag.style.setProperty('--on', name.toFixed(3));
+        tag.style.setProperty('--arrow', arrow.toFixed(3));
+        tag.dataset.on = name > 0.02 ? 'true' : 'false';
       });
       const index = frameIndex();
       if (index !== shown) draw(index);
@@ -196,6 +208,7 @@ export function ScrollUnboxing() {
       const next: Kind = portrait.matches ? 'portrait' : 'landscape';
       if (next === kind) return;
       kind = next;
+      setOrientation(next);
       start();
       requestAnimationFrame(resize);
     };
@@ -239,27 +252,30 @@ export function ScrollUnboxing() {
         <div ref={stageRef} className="unboxing-stage">
           <div className="unboxing-frame">
             <canvas ref={canvasRef} className="unboxing-canvas" role="img" aria-label={UNBOXING.alt} />
-            <div className="unboxing-decor" aria-hidden="true">
-              <span className="unboxing-box">Meëra Kinks</span>
-            </div>
             <p ref={hintRef} className="unboxing-hint">
               {UNBOXING.hint}
             </p>
-            <ul className="unboxing-cards" aria-label="Les soins du coffret">
-              {UNBOXING.products.map((product, position) => (
-                <li
-                  key={product.slug}
-                  ref={(element) => {
-                    cardRefs.current[position] = element;
-                  }}
-                  className="unboxing-card"
-                >
-                  <Link href={productPath(product.slug)}>
-                    <b>{product.name}</b>
-                    <span>{product.size}</span>
-                  </Link>
-                </li>
-              ))}
+            <ul className="unboxing-tags" aria-label="Les soins du coffret">
+              {UNBOXING.products.map((product, position) => {
+                const layout = product[orientation];
+                return (
+                  <li
+                    key={product.slug}
+                    ref={(element) => {
+                      tagRefs.current[position] = element;
+                    }}
+                    className="unboxing-tag"
+                  >
+                    {/* Le nom dessiné est le lien vers la fiche ; le nom lu par les lecteurs d'écran est dans aria-label. */}
+                    <Link className="unboxing-piece unboxing-name" href={productPath(product.slug)} aria-label={`${product.name}, ${product.size}`} style={pieceStyle(layout.name)}>
+                      <img src={cld(`${UNBOXING.labelsPath}/${product.file}-nom.webp`)} alt="" width={product.nameSize[0]} height={product.nameSize[1]} decoding="async" draggable={false} />
+                    </Link>
+                    <span className="unboxing-piece unboxing-arrow" aria-hidden="true" style={pieceStyle(layout.arrow)}>
+                      <img src={cld(`${UNBOXING.labelsPath}/${product.file}-fleche.webp`)} alt="" width={product.arrowSize[0]} height={product.arrowSize[1]} decoding="async" draggable={false} />
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
           <div className="unboxing-progress" aria-hidden="true">
