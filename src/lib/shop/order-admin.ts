@@ -11,7 +11,7 @@ import { netPaid, remainingToPay, type PaymentLine } from '@/lib/shop/payments';
 
 /**
  * Montant à AFFICHER dans les listes du back-office. Une commande ancienne peut ne pas avoir de total enregistré (frais pas encore fixés) :
- * on montre alors sous-total + frais de la zone (minimum à Abidjan), marqué « estimé ». Ne sert qu'à l'affichage : les règles (paiement, tâches)
+ * on montre alors sous-total + frais de la zone (minimum à Abidjan et à l'international), marqué « estimé ». Ne sert qu'à l'affichage : les règles (paiement, tâches)
  * continuent d'utiliser le vrai `total`, qui reste null tant que les frais ne sont pas fixés.
  */
 export function displayTotal(order: { total: number | null; subtotal: number; deliveryFee: number | null; zoneType: ZoneTypeValue }): { amount: number; estimated: boolean } {
@@ -57,6 +57,31 @@ export function derivePaymentStatus(context: PaymentStatusContext): PaymentStatu
   const onlyDeposit = !live.some((payment) => payment.kind === 'BALANCE' || payment.kind === 'FULL');
   if (context.zoneType === 'ABIDJAN' && context.upfrontAmount !== null && paid >= context.upfrontAmount && onlyDeposit) return 'DEPOSIT_PAID';
   return 'PARTIALLY_PAID';
+}
+
+// ---------------------------------------------------------------------------
+// Frais d'expédition internationaux (9 déc. 2026)
+// ---------------------------------------------------------------------------
+// Pour une commande hors Côte d'Ivoire, le site ne fixe aucun montant : la vendeuse calcule les frais avec le transporteur,
+// les confirme au client sur WhatsApp, puis les saisit ici. Le total et le montant à régler en découlent.
+
+export interface DeliveryFeeContext {
+  deliveryStatus: DeliveryStatusValue;
+  zoneType: ZoneTypeValue;
+  subtotal: number;
+  payments: readonly PaymentLine[];
+}
+
+export type DeliveryFeeCheck = { ok: true; deliveryFee: number; total: number; upfrontAmount: number } | { ok: false; message: string };
+
+export function checkDeliveryFee(context: DeliveryFeeContext, fee: number): DeliveryFeeCheck {
+  if (context.zoneType !== 'INTERNATIONAL') return { ok: false, message: 'Les frais ne se saisissent que pour les commandes hors Côte d’Ivoire : ailleurs, ils sont fixes.' };
+  if (context.deliveryStatus === 'DELIVERED' || context.deliveryStatus === 'CANCELLED') return { ok: false, message: 'Cette commande est terminée : ses montants ne changent plus.' };
+  if (!Number.isInteger(fee) || fee < 0) return { ok: false, message: 'Les frais doivent être un nombre entier de FCFA.' };
+  const total = context.subtotal + fee;
+  const paid = netPaid(context.payments.filter((payment) => !payment.voidedAt));
+  if (paid > total) return { ok: false, message: `${formatFcfa(paid)} sont déjà encaissés, soit plus que ce nouveau total (${formatFcfa(total)}). Rembourse d’abord la différence.` };
+  return { ok: true, deliveryFee: fee, total, upfrontAmount: total };
 }
 
 /** Montant encaissé à rendre au client : commande annulée dont l'argent n'a pas encore été remboursé. */

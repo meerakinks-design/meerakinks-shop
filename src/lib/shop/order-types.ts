@@ -23,6 +23,8 @@ export interface OrderRecap {
   total: number | null;
   /** Montant à régler pour confirmer : acompte (Abidjan) ou paiement intégral ; null tant que non déterminé. */
   upfrontAmount: number | null;
+  /** Poids estimé du colis (grammes, articles + carton), calculé par le serveur ; seulement pour l'international. Absent ou null = inconnu (« à peser »). */
+  parcelWeightGrams?: number | null;
 }
 
 export interface OrderCreated extends OrderRecap {
@@ -30,13 +32,13 @@ export interface OrderCreated extends OrderRecap {
   createdAt?: string;
   /** Délai indicatif de la destination (RM-47) : celui de la zone, sinon celui de son type. Absent sur la réponse leurre. */
   deliveryDelay?: DelayRange;
-  /** Lien wa.me construit à partir de la commande ENREGISTRÉE ; null si le numéro de la vendeuse n'est pas configuré, s'il s'agit d'une ancienne commande « e-mail seulement », ou si la livraison n'est pas hors d'Afrique (seul cas où WhatsApp s'ouvre vers la vendeuse). */
+  /** Lien wa.me construit à partir de la commande ENREGISTRÉE ; null si le numéro de la vendeuse n'est pas configuré, s'il s'agit d'une ancienne commande « e-mail seulement », ou si la livraison n'est pas internationale (seul cas où WhatsApp s'ouvre vers la vendeuse : Afrique comme reste du monde). */
   whatsappUrl: string | null;
   /**
-   * Commande à livrer HORS d'Afrique (zone « international » et pays non africain) : le paiement en ligne n'est pas proposé, la vendeuse
-   * indique au client les moyens de paiement disponibles. Calculé par le serveur à partir du pays ENREGISTRÉ ; absent = non.
+   * Commande INTERNATIONALE (zone « international » : Afrique comme reste du monde, 8 déc. 2026) : les frais sont « à confirmer », le paiement en ligne n'est pas
+   * proposé, WhatsApp s'ouvre vers la vendeuse avec le message prérempli. Calculé par le serveur à partir de la zone ENREGISTRÉE ; absent = non.
    */
-  outsideAfrica?: boolean;
+  international?: boolean;
 }
 
 export function formatPlaceLabel(zoneType: ZoneTypeValue, city: string, country: string): string {

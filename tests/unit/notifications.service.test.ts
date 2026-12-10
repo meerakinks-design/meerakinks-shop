@@ -2,16 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmailSendError, type EmailTransport, type OutgoingEmail } from '@/server/integrations/resend';
 import { buildReceiptData } from '@/server/services/receipt.service';
 
-const { prismaMock, getEmailConfig, loadOrderDocument, logInfo, logError } = vi.hoisted(() => ({
+const { prismaMock, getEmailConfig, loadOrderDocument, renderReceiptPng, logInfo, logError } = vi.hoisted(() => ({
   prismaMock: { emailNotification: { findMany: vi.fn(), updateMany: vi.fn() }, storeSettings: { findUnique: vi.fn() } },
   getEmailConfig: vi.fn(),
   loadOrderDocument: vi.fn(),
+  renderReceiptPng: vi.fn(),
   logInfo: vi.fn(),
   logError: vi.fn(),
 }));
 vi.mock('@/server/db', () => ({ prisma: prismaMock }));
 vi.mock('@/server/logger', () => ({ logInfo, logError }));
 vi.mock('@/server/services/receipt-pdf.service', () => ({ loadOrderDocument }));
+vi.mock('@/server/integrations/receipt-image', () => ({ renderReceiptPng }));
 vi.mock('@/server/integrations/resend', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/server/integrations/resend')>()), getEmailConfig }));
 
 const { EMAIL_LEASE_MINUTES, EMAIL_MAX_ATTEMPTS, EMAIL_RETRY_DELAYS_MINUTES, processOutbox, requeueEmail, retryDelayMinutes, sendOrderEmailsNow } = await import('@/server/services/notifications.service');
@@ -70,6 +72,8 @@ const settleOf = () => claimOf(1);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Par défaut le dessin du ticket réussit : sans cela, le « mockRejectedValue » d'un test précédent persiste (clearAllMocks garde les implémentations) et un faux « receipt.png_failed » passe avant l'événement attendu.
+  renderReceiptPng.mockResolvedValue(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]));
   getEmailConfig.mockReturnValue(CONFIG);
   prismaMock.emailNotification.findMany.mockResolvedValue([row()]);
   prismaMock.emailNotification.updateMany.mockResolvedValue({ count: 1 });
@@ -114,7 +118,8 @@ describe('processOutbox — envoi réussi', () => {
     expect(claim.data).toEqual({ status: 'PROCESSING', attempts: { increment: 1 }, nextAttemptAt: minutes(EMAIL_LEASE_MINUTES) });
   });
 
-  it('envoie l’alerte à la vendeuse avec le reçu PDF joint, puis marque la ligne envoyée', async () => {
+  it('envoie l’alerte à la vendeuse avec le MÊME ticket PNG que la cliente en pièce jointe, puis marque la ligne envoyée', async () => {
+    renderReceiptPng.mockResolvedValue(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]));
     const transport = transportReturning('msg_42');
     const summary = await processOutbox({ now: clock, transport });
     expect(summary).toMatchObject({ configured: true, claimed: 1, sent: 1, retrying: 0, failed: 0, skipped: 0 });
@@ -128,12 +133,27 @@ describe('processOutbox — envoi réussi', () => {
     expect(sent.replyTo).toBe('awa@example.com');
     expect(sent.idempotencyKey).toBe('CMD-7K3M9QXP:NEW_ORDER_SELLER:a1');
     expect(sent.attachments).toHaveLength(1);
-    expect(sent.attachments![0]!.filename).toBe('REC-7K3M9QXP.pdf');
-    expect(Buffer.from(sent.attachments![0]!.content, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+    // Même nom que le fichier téléchargé par la cliente (receiptFilename) : le ticket est celui de la commande, sans donnée personnelle.
+    expect(sent.attachments![0]!.filename).toBe('recu-CMD-7K3M9QXP.png');
+    expect(Buffer.from(sent.attachments![0]!.content, 'base64').subarray(1, 4).toString()).toBe('PNG');
+    expect(renderReceiptPng.mock.calls[0]![0]).toMatchObject({ reference: 'CMD-7K3M9QXP', barcodeText: 'CMD-7K3M9QXP' });
+    expect(sent.html).toContain('même ticket');
 
     const settle = settleOf();
     expect(settle.where).toEqual({ id: 'mail_1', status: 'PROCESSING' });
     expect(settle.data).toEqual({ status: 'SENT', sentAt: NOW, providerMessageId: 'msg_42', lastError: null });
+  });
+
+  it('si le dessin du ticket échoue, la vendeuse reçoit quand même le reçu, en PDF', async () => {
+    renderReceiptPng.mockRejectedValue(new Error('moteur d’images indisponible'));
+    const transport = transportReturning('msg_43');
+    const summary = await processOutbox({ now: clock, transport });
+    expect(summary).toMatchObject({ claimed: 1, sent: 1, failed: 0 });
+    const sent = transport.send.mock.calls[0]![0];
+    expect(sent.attachments![0]!.filename).toBe('REC-7K3M9QXP.pdf');
+    expect(Buffer.from(sent.attachments![0]!.content, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+    expect(sent.html).toContain('joint en PDF');
+    expect(logError).toHaveBeenCalledWith('receipt.png_failed', expect.objectContaining({ reference: 'CMD-7K3M9QXP' }));
   });
 
   it('l’accusé au client n’a pas de pièce jointe et répond à la boutique', async () => {

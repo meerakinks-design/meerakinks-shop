@@ -19,6 +19,11 @@ const serverEnvSchema = z.object({
   CLOUDINARY_API_KEY: optional(z.string().min(1)),
   CLOUDINARY_API_SECRET: optional(z.string().min(1)),
   CRON_SECRET: optional(z.string().min(16)),
+  // Sauvegarde automatique (lot A) : clé AES-256 (32 octets en base64 ; `npx tsx scripts/restore-backup.ts --generate-key`) et 2e destinataire facultatif
+  // de la sauvegarde (le développeur). Sans clé, aucune sauvegarde n'est produite et la page Infrastructure le dit. Lues UNIQUEMENT côté serveur.
+  BACKUP_ENCRYPTION_KEY: optional(z.string().min(1)),
+  // Forme de l'adresse vérifiée à l'usage (backup.service.ts) : une valeur invalide ne doit pas empêcher le site de démarrer.
+  BACKUP_EMAIL_COPY_TO: optional(z.string().min(1)),
   // Surveillance des services (lot 4), facultative : sans ces clés, la carte Neon n'affiche que la taille de la base et la carte
   // Vercel passe par la saisie manuelle. Lues UNIQUEMENT côté serveur, jamais renvoyées au navigateur ni écrites dans les journaux.
   NEON_API_KEY: optional(z.string().min(1)),

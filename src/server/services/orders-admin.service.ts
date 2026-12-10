@@ -1,5 +1,5 @@
 // Traitement des commandes dans le back-office : statuts, paiements, annulation avec retour du stock, remboursement,
-// historique, frais de livraison, note interne, tableau de bord, clients.
+// historique, frais d'expédition internationaux, note interne, tableau de bord, clients.
 //
 // Règles : RM-16 (livré ou annulé = définitif), RM-17 (stock non suivi), RM-18 (tout changement est journalisé),
 // RM-19 (statut de paiement recalculé), RM-20 à RM-23 (registre des paiements : on annule, on ne supprime pas).
@@ -15,12 +15,13 @@ import { periodStart } from '@/lib/analytics/aggregate';
 import { DASHBOARD_SERIES_DAYS, collectedPerDay, lastDayKeys, monthCumulative, countPerDay, type SeriesPoint } from '@/lib/admin-series';
 import { bundleComponentSlugs, expandStockClaims } from '@/lib/shop/stock';
 import { loadComponents, refreshStockPagesById } from '@/server/services/stock.service';
-import { checkNewPayment, collectedSince, displayTotal, derivePaymentStatus, groupOrdersByTodo, planStockRestoration, refundDue, type OrderTodo } from '@/lib/shop/order-admin';
+import { checkDeliveryFee, checkNewPayment, collectedSince, displayTotal, derivePaymentStatus, groupOrdersByTodo, planStockRestoration, refundDue, type OrderTodo } from '@/lib/shop/order-admin';
 import { netPaid, type PaymentLine } from '@/lib/shop/payments';
 import { prisma } from '@/server/db';
 import { resolveFoldedIds } from '@/server/services/accent-search';
 import { NO_FOLDED, customerSearchWhere, orderTextConditions, type FoldedIds } from '@/server/services/search-where';
 import { HttpError } from '@/server/http';
+import { parseReceiptData } from '@/server/services/receipt.service';
 import { auditEntry, recordAudit } from '@/server/services/audit.service';
 import { requeueEmail, sendOrderEmailsNow } from '@/server/services/notifications.service';
 
@@ -197,7 +198,51 @@ export async function voidPayment(input: { orderId: string; paymentId: string; r
 }
 
 // ---------------------------------------------------------------------------
-// Note interne. Les frais de livraison ne se saisissent plus : ils sont FIXES selon la zone (content/livraison.ts) et calculés à la commande.
+// Frais d'expédition internationaux. À Abidjan et à l'intérieur du pays, les frais sont FIXES selon la zone (content/livraison.ts) et calculés à la
+// commande. Hors Côte d'Ivoire, la commande est créée SANS frais (donc sans total) : la vendeuse les calcule avec le transporteur, les confirme au
+// client sur WhatsApp, puis les saisit ici. Le total et le montant à régler sont recalculés, le reçu figé est mis à jour, le tout dans UNE transaction.
+// ---------------------------------------------------------------------------
+
+export interface DeliveryFeeResult {
+  deliveryFee: number;
+  total: number;
+  upfrontAmount: number;
+  paymentStatus: PaymentStatusValue;
+}
+
+export async function setDeliveryFee(input: { orderId: string; fee: number; admin: AdminActor }): Promise<DeliveryFeeResult> {
+  return prisma.$transaction(async (tx) => {
+    const order = await loadForUpdate(tx, input.orderId);
+    const check = checkDeliveryFee({ deliveryStatus: order.deliveryStatus, zoneType: order.zoneType, subtotal: order.subtotal, payments: order.payments }, input.fee);
+    if (!check.ok) throw new HttpError(422, 'VALIDATION_ERROR', 'Certaines informations sont invalides.', { fields: { fee: [check.message] } });
+
+    const nextPayment = derivePaymentStatus({ deliveryStatus: order.deliveryStatus, zoneType: order.zoneType, total: check.total, upfrontAmount: check.upfrontAmount, payments: order.payments });
+    await updateOrderGuarded(tx, order, { deliveryFee: check.deliveryFee, total: check.total, upfrontAmount: check.upfrontAmount, paymentStatus: nextPayment });
+
+    // Le reçu fige les montants (RM-24) : il garde tout le reste, mais ne doit pas rester sur « à confirmer » une fois les frais connus.
+    const receipt = await tx.receipt.findUnique({ where: { orderId: order.id }, select: { id: true, data: true } });
+    if (receipt) {
+      const data = parseReceiptData(receipt.data);
+      await tx.receipt.update({
+        where: { id: receipt.id },
+        data: { data: { ...data, amounts: { ...data.amounts, deliveryFee: check.deliveryFee, total: check.total, upfrontAmount: check.upfrontAmount } } },
+        select: { id: true },
+      });
+    }
+
+    // Trace visible dans l'historique de la fiche : une ligne « Paiement » dont la valeur ne change pas, avec le motif en note.
+    const previous = order.deliveryFee === null ? 'à confirmer' : formatFcfa(order.deliveryFee);
+    await tx.orderStatusHistory.create({
+      data: { orderId: order.id, kind: 'PAYMENT', previousValue: order.paymentStatus, newValue: nextPayment, changedById: input.admin.id, note: `Frais d’expédition confirmés : ${formatFcfa(check.deliveryFee)} (avant : ${previous}). Total : ${formatFcfa(check.total)}.` },
+      select: { id: true },
+    });
+    await auditEntry({ action: 'ORDER_FEE_SET', adminUserId: input.admin.id, details: { reference: order.reference, previousFee: order.deliveryFee, fee: check.deliveryFee, total: check.total } }, tx);
+    return { deliveryFee: check.deliveryFee, total: check.total, upfrontAmount: check.upfrontAmount, paymentStatus: nextPayment };
+  }, TX_OPTIONS);
+}
+
+// ---------------------------------------------------------------------------
+// Note interne
 // ---------------------------------------------------------------------------
 
 export async function setInternalNote(input: { orderId: string; note: string | null }): Promise<void> {
@@ -303,6 +348,7 @@ const DETAIL_SELECT = {
   deliveryFee: true,
   total: true,
   upfrontAmount: true,
+  parcelWeightGrams: true,
   stockRestoredAt: true,
   customer: { select: { id: true, fullName: true, phone: true, email: true, anonymizedAt: true } },
   items: { select: { id: true, productNameSnapshot: true, variantLabelSnapshot: true, unitPriceSnapshot: true, quantity: true, lineTotal: true }, orderBy: { id: 'asc' } },

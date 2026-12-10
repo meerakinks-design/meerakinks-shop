@@ -17,7 +17,7 @@ export interface ProductSheet {
   gamme: GammeKey | null;
   /** Besoin d'une offre (« Lavage & pousse »). */
   need: string | null;
-  /** Contenu d'une offre, en clair (« Mousse Kinky (250 ml) + Elixir Wunter (50 ml) »). */
+  /** Contenu d'une offre, en clair (« Mousse Kinky (300 ml) + Elixir Wunter (50 ml) »). */
   contents: string | null;
   precautions: string[];
   inci: string[];

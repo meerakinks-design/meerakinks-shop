@@ -14,7 +14,7 @@ interface ClientFeedbackWallProps {
 }
 
 /**
- * Retours clientes écrits (section Témoignages), en boucle. Ordinateur : DEUX colonnes verticales (gauche et droite, même sens) autour de l'affiche des soins, qui reste
+ * Retours clientes écrits (section Témoignages), en boucle. Ordinateur : DEUX colonnes verticales (gauche et droite, en sens contraires) autour de l'affiche des soins, qui reste
  * FIXE au milieu ; téléphone : trois lignes horizontales (celle du milieu dans l'autre sens), sans l'affiche. Le nombre de pistes est décidé par VoicesRegion.
  * Le sens suit le défilement de la page (voir VoicesRegion). Le texte est dans le HTML envoyé par le serveur, sans JavaScript, une seule fois chacun :
  * sans JavaScript ou avec « moins d'animations », c'est la même mise en page à l'arrêt (colonnes visibles en entier, ou lignes balayées au doigt).

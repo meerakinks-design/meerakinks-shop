@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryStatusInputSchema, internalNoteSchema, parseOrderListQuery, paymentInputSchema, voidPaymentSchema } from '@/lib/validation/order-admin.schema';
+import { deliveryFeeSchema, deliveryStatusInputSchema, internalNoteSchema, parseOrderListQuery, paymentInputSchema, voidPaymentSchema } from '@/lib/validation/order-admin.schema';
 
 const messages = (result: { success: boolean; error?: { issues: { message: string }[] } }) => (result.success ? [] : (result.error?.issues.map((issue) => issue.message) ?? []));
 
@@ -72,5 +72,19 @@ describe('parseOrderListQuery', () => {
   });
   it('borne la recherche à 80 caractères', () => {
     expect(parseOrderListQuery({ q: 'x'.repeat(200) }).q).toHaveLength(80);
+  });
+});
+
+describe('deliveryFeeSchema', () => {
+  it('accepte un entier de FCFA, zéro compris', () => {
+    expect(deliveryFeeSchema.parse({ fee: 9500 })).toEqual({ fee: 9500 });
+    expect(deliveryFeeSchema.parse({ fee: 0 })).toEqual({ fee: 0 });
+  });
+  it('refuse un montant manquant, négatif, décimal, texte ou démesuré, avec un message lisible', () => {
+    expect(messages(deliveryFeeSchema.safeParse({}))).toEqual(['Renseigne les frais d’expédition.']);
+    expect(deliveryFeeSchema.safeParse({ fee: -5 }).success).toBe(false);
+    expect(messages(deliveryFeeSchema.safeParse({ fee: 12.5 }))).toEqual(['Les frais doivent être un nombre entier de FCFA.']);
+    expect(deliveryFeeSchema.safeParse({ fee: '9500' }).success).toBe(false);
+    expect(messages(deliveryFeeSchema.safeParse({ fee: 5_000_000 }))).toEqual(['Ces frais sont trop élevés : vérifie le montant.']);
   });
 });

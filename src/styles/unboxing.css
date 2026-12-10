@@ -1,6 +1,8 @@
 /* Coffret piloté par le scroll (src/components/shop/ScrollUnboxing.tsx, réglages dans src/content/unboxing.ts).
    La scène est épinglée par `position: sticky` : aucun ancêtre ne doit avoir d'`overflow` autre que visible (sinon l'épinglage disparaît).
-   Longueur du défilement : --screens (hauteurs d'écran) + 1. Le cadre suit le format des images (16/9 sur ordinateur, 9/16 en portrait). */
+   Longueur du défilement : --screens (hauteurs d'écran) + 1.
+   PLEIN ÉCRAN (9 déc. 2026, ordinateur ET téléphone) : le cadre occupe tout l'écran (toute la largeur, toute la hauteur), sans bordure ni coins arrondis.
+   L'image le remplit en « cover » (le canvas la dessine ainsi) ; `--frame-ratio` est le format des images (16/9 sur ordinateur, 9/16 en portrait). */
 
 .unboxing { --frame-ratio: 1.7778; padding-bottom: clamp(1rem, 4vw, 3rem); }
 @media (orientation: portrait) { .unboxing { --frame-ratio: 0.5625; } }
@@ -11,26 +13,29 @@
 
 .unboxing-stage {
   position: sticky; top: 0; height: 100vh; height: 100svh;
-  display: grid; place-items: center;
-  padding: 4.75rem var(--gutter, 1rem) 1.25rem;
+  /* Le cadre (plein écran) est posé en absolu ; le padding ne sert plus qu'à définir la zone sûre des étiquettes : sous l'en-tête (haut) et au-dessus du bord bas (lu par fitLabels). */
+  padding: 4.75rem 0 1.25rem;
 }
 
 /* Pendant le chargement l'espace reste VIDE (pas de dessin de remplacement) : le cadre n'apparaît, en fondu, qu'avec la première image. */
 .unboxing-frame {
-  position: relative; isolation: isolate; overflow: hidden;
-  width: min(100%, calc((100vh - 6.25rem) * var(--frame-ratio)), 1240px);
-  width: min(100%, calc((100svh - 6.25rem) * var(--frame-ratio)), 1240px);
-  aspect-ratio: var(--frame-ratio);
-  border-radius: 1.75rem; border: 2px solid var(--color-brown-deep);
+  position: absolute; inset: 0; isolation: isolate; overflow: hidden;
   background: #ecd3b0;
-  box-shadow: 0 2rem 3.5rem -2rem rgb(74 34 16 / 0.5);
   opacity: 0; transition: opacity 0.5s ease;
 }
 .unboxing[data-mode='frames'] .unboxing-frame { opacity: 1; }
 .unboxing-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
+/* La « planche » des étiquettes : exactement l'image telle que le canvas la dessine en cover, donc plus grande que l'écran quand les formats diffèrent
+   (rognée par le cadre). Les étiquettes y sont placées en % : elles restent sur leur produit, quelle que soit la fenêtre. Largeur = max(écran, hauteur x format). */
+.unboxing-art {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none;
+  width: max(100%, calc(100vh * var(--frame-ratio))); width: max(100%, calc(100svh * var(--frame-ratio)));
+  aspect-ratio: var(--frame-ratio);
+}
+
 .unboxing-hint {
-  position: absolute; z-index: 3; left: 50%; bottom: 1rem; translate: -50% 0; margin: 0;
+  position: absolute; z-index: 3; left: 50%; bottom: max(1.25rem, env(safe-area-inset-bottom)); translate: -50% 0; margin: 0;
   max-width: calc(100% - 1.5rem); padding: 0.55rem 1.1rem; border-radius: 999px; text-align: center;
   background: rgb(255 249 240 / 0.92); color: var(--color-brown-deep); border: 1.5px solid var(--color-brown-deep);
   font: 600 0.85rem / 1.25 var(--font-body); letter-spacing: 0.02em;
@@ -41,9 +46,9 @@
 /* Étiquettes : le nom dessiné par la marque (lien vers la fiche) et sa flèche, posés par-dessus l'image une fois le coffret ouvert.
    Chaque pièce est placée en % du cadre (centre + largeur) avec rotation / miroirs : voir `pieceStyle` dans ScrollUnboxing.tsx. */
 .unboxing-tags { position: absolute; inset: 0; z-index: 3; margin: 0; padding: 0; list-style: none; pointer-events: none; }
-.unboxing-tag { position: absolute; inset: 0; }
+.unboxing-tag { position: absolute; inset: 0; translate: var(--dx, 0px) var(--dy, 0px); }
 .unboxing-tag[data-on='false'] { visibility: hidden; }
-.unboxing-piece { position: absolute; display: block; transform: translate(-50%, -50%) rotate(var(--r, 0deg)) scale(var(--fx, 1), var(--fy, 1)); }
+.unboxing-piece { position: absolute; display: block; transform: translate(-50%, -50%) rotate(var(--r, 0deg)) scale(calc(var(--fx, 1) * var(--k, 1)), calc(var(--fy, 1) * var(--k, 1))); }
 .unboxing-piece img {
   display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none;
   filter: drop-shadow(0 0.2rem 0.45rem rgb(74 34 16 / 0.4));
@@ -63,14 +68,14 @@
 @media (prefers-reduced-motion: reduce) {
   .unboxing-frame { transition: none; }
   .unboxing-track { height: auto; }
-  .unboxing-stage { position: relative; height: auto; padding-block: 1.25rem; }
+  .unboxing-stage { position: relative; height: 100vh; height: 100svh; }
   .unboxing-hint { display: none; }
   .unboxing-name img { opacity: 1; transform: none; }
   .unboxing-arrow img { opacity: 1; transform: none; }
   .unboxing-tag[data-on='false'] { visibility: visible; }
 }
 .unboxing[data-still] .unboxing-track { height: auto; }
-.unboxing[data-still] .unboxing-stage { position: relative; height: auto; padding-block: 1.25rem; }
+.unboxing[data-still] .unboxing-stage { position: relative; height: 100vh; height: 100svh; }
 .unboxing[data-still] .unboxing-hint { display: none; }
 .unboxing[data-still] .unboxing-name img, .unboxing[data-still] .unboxing-arrow img { opacity: 1; transform: none; }
 .unboxing[data-still] .unboxing-tag[data-on='false'] { visibility: visible; }

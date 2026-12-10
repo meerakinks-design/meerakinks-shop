@@ -1,4 +1,5 @@
-import { ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_CONTACT, ORDER_NOTICE_OUTSIDE, ORDER_THANKS, deliveryFeeText, orderNoticeAbidjan } from '@/content/livraison';
+import { ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_NOTICE_CONTACT, ORDER_NOTICE_OUTSIDE, INTERNATIONAL_SELLER_TODO, ORDER_THANKS, deliveryFeeText, orderNoticeAbidjan, totalText } from '@/content/livraison';
+import { formatKilograms } from '@/lib/shop/shipping-weight';
 import { NEWSLETTER_TEXT } from '@/content/newsletter';
 import { DELIVERY_STATUS_LABELS, type DeliveryStatusValue } from '@/lib/constants/order-status';
 import { LEVEL_ADVICE, LEVEL_LABELS, type UsageLevel } from '@/lib/monitoring/levels';
@@ -54,6 +55,8 @@ export function toSubject(value: string, max = 150): string {
 
 const money = (amount: number | null, fallback = 'à confirmer') => (amount === null ? fallback : formatFcfa(amount));
 const fullName = (receipt: ReceiptData) => receipt.customer.fullName;
+/** Poids du colis figé dans le reçu (grammes), international seulement ; null sinon ou sur les anciens reçus. */
+const parcelWeightOf = (receipt: ReceiptData): number | null => (receipt.delivery.zoneType === 'INTERNATIONAL' ? (receipt.delivery.parcelWeightGrams ?? null) : null);
 /** « Délai indicatif : 24 h. » : celui figé dans le reçu, sinon celui du type de zone (reçus plus anciens). */
 const delayOf = (receipt: ReceiptData): string => {
   const { zoneType, delay } = receipt.delivery;
@@ -136,7 +139,9 @@ function linesTable(receipt: ReceiptData): string {
   const total = (label: string, value: string, strong = false) =>
     `<tr><td style="padding:${strong ? '10px' : '4px'} 0 4px;font-family:${FONT};font-size:${strong ? '16px' : '14px'};color:${strong ? INK : MUTED};${strong ? 'font-weight:800;' : ''}">${escapeHtml(label)}</td><td style="padding:${strong ? '10px' : '4px'} 0 4px;font-family:${FONT};font-size:${strong ? '18px' : '14px'};text-align:right;color:${strong ? BROWN : INK};${strong ? 'font-weight:800;' : ''}">${escapeHtml(value)}</td></tr>`;
   const { amounts } = receipt;
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">${rows}${total('Sous-total', money(amounts.subtotal))}${total('Frais de livraison', deliveryFeeText(receipt.delivery.zoneType, amounts.deliveryFee))}${total('Total', money(amounts.total), true)}</table>`;
+  const weight = parcelWeightOf(receipt);
+  const weightRow = weight === null ? '' : total('Poids estimé du colis', formatKilograms(weight));
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">${rows}${total('Sous-total', money(amounts.subtotal))}${weightRow}${total('Frais de livraison', deliveryFeeText(receipt.delivery.zoneType, amounts.deliveryFee, 'à confirmer', weight))}${total('Total', totalText(receipt.delivery.zoneType, amounts.deliveryFee, amounts.total), true)}</table>`;
 }
 
 interface LayoutInput {
@@ -188,11 +193,15 @@ function layout(input: LayoutInput): string {
 const textLines = (receipt: ReceiptData): string[] =>
   receipt.lines.map((line) => `- ${line.name} — ${line.quantity} × ${formatFcfa(line.unitPrice)} = ${formatFcfa(line.lineTotal)}`);
 
-const textTotals = (receipt: ReceiptData): string[] => [
-  `Sous-total : ${money(receipt.amounts.subtotal)}`,
-  `Frais de livraison : ${deliveryFeeText(receipt.delivery.zoneType, receipt.amounts.deliveryFee)}`,
-  `Total : ${money(receipt.amounts.total)}`,
-];
+const textTotals = (receipt: ReceiptData): string[] => {
+  const weight = parcelWeightOf(receipt);
+  return [
+    `Sous-total : ${money(receipt.amounts.subtotal)}`,
+    ...(weight === null ? [] : [`Poids estimé du colis : ${formatKilograms(weight)}`]),
+    `Frais de livraison : ${deliveryFeeText(receipt.delivery.zoneType, receipt.amounts.deliveryFee, 'à confirmer', weight)}`,
+    `Total : ${totalText(receipt.delivery.zoneType, receipt.amounts.deliveryFee, receipt.amounts.total)}`,
+  ];
+};
 
 // ---------------------------------------------------------------------------
 // Alerte à la vendeuse — NEW_ORDER_SELLER (le reçu PDF est joint par l'envoi)
@@ -205,6 +214,8 @@ export interface SellerEmailInput {
   storeName: string;
   /** Adresse de la commande dans le back-office : ajoute le bouton « Ouvrir la commande » (absente = pas de bouton). */
   adminUrl?: string | null;
+  /** Format du reçu joint : « png » (le ticket de la cliente, par défaut) ou « pdf » (secours A4). */
+  receiptFormat?: 'png' | 'pdf';
 }
 
 export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent {
@@ -216,6 +227,9 @@ export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent 
   const upfront = receipt.amounts.upfrontAmount === null ? 'montant confirmé par notre équipe' : formatFcfa(receipt.amounts.upfrontAmount);
   const upfrontLabel = receipt.delivery.zoneType === 'ABIDJAN' ? 'Acompte pour confirmer' : 'À régler avant expédition';
   const steps = ORDER_NOTICE_CONFIRMATION_STEPS;
+  // Expédition internationale (8 déc. 2026) : la cliente est renvoyée vers WhatsApp ; la vendeuse confirme les frais, puis les saisit dans l'admin (le total se calcule alors).
+  const internationalTodo = receipt.delivery.zoneType === 'INTERNATIONAL' ? INTERNATIONAL_SELLER_TODO : null;
+  const attachedNote = input.receiptFormat === 'pdf' ? 'Le reçu est joint en PDF. Aucun paiement n’est enregistré à ce stade.' : 'Le reçu est joint en image : c’est le même ticket que celui de la cliente, prêt à imprimer sur l’imprimante à tickets (58 mm). Aucun paiement n’est enregistré à ce stade.';
 
   const body = [
     card('Client', `${paragraph(`<strong style="font-size:17px">${escapeHtml(name)}</strong><br>${escapeHtml(phone)}${receipt.customer.email ? `<br>${escapeHtml(receipt.customer.email)}` : ''}`)}${contactLink ? button('Écrire sur WhatsApp', contactLink) : ''}`),
@@ -224,9 +238,10 @@ export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent 
     callout(`${escapeHtml(upfrontLabel)} : <strong style="font-size:17px;color:${BROWN};white-space:nowrap">${escapeHtml(upfront)}</strong>`),
     ...(input.customerNote ? [card('Note du client', paragraph(escapeHtml(input.customerNote).replace(/\n/g, '<br>')))] : []),
     card('Modalité de paiement annoncée', paragraph(escapeHtml(receipt.paymentTerms))),
+    ...(internationalTodo ? [card('Expédition internationale', paragraph(escapeHtml(internationalTodo)))] : []),
     card('À faire', `${paragraph(emailOnly ? 'Ce client a choisi l’e-mail (pas de WhatsApp) : écrivez-lui à l’adresse ci-dessus afin de :' : 'Le client a reçu sa confirmation par e-mail. Pour cette commande, vous devez :')}${stepList(steps)}${emailOnly ? '' : paragraph(muted('Écrivez-lui sur WhatsApp (bouton ci-dessus) seulement en cas de souci avec sa commande.'))}`),
     ...(input.adminUrl ? [`<tr><td style="padding:0 24px 8px">${button('Ouvrir la commande', input.adminUrl)}</td></tr>`] : []),
-    intro(muted('Le reçu est joint en PDF. Aucun paiement n’est enregistré à ce stade.')),
+    intro(muted(escapeHtml(attachedNote))),
   ].join('');
 
   const text = [
@@ -248,10 +263,11 @@ export function buildSellerNewOrderEmail(input: SellerEmailInput): EmailContent 
     ...(input.customerNote ? ['', `Note du client : ${input.customerNote.replace(/\s*\n\s*/g, ' ')}`] : []),
     '',
     `Modalité de paiement annoncée : ${receipt.paymentTerms}`,
+    ...(internationalTodo ? ['', `Expédition internationale : ${internationalTodo}`] : []),
     '',
     emailOnly ? `À faire : écrivez au client par e-mail (pas de WhatsApp) afin de : ${steps.join(' ; ')}.` : `À faire : ${steps.join(' ; ')}.`,
     ...(emailOnly ? [] : ['Le client a reçu sa confirmation par e-mail. Écrivez-lui sur WhatsApp seulement en cas de souci avec sa commande.']),
-    'Le reçu est joint en PDF. Aucun paiement n’est enregistré à ce stade.',
+    attachedNote,
   ].join('\n');
 
   const preheader = `${name} · ${placeOf(receipt)} · ${money(receipt.amounts.total, 'total à confirmer')}`;
@@ -328,16 +344,20 @@ export interface StatusEmailInput {
   receipt: ReceiptData;
   storeName: string;
   deliveryStatus: DeliveryStatusValue;
+  /** Lien « donner mon avis » (commande livrée seulement) ; absent si les avis sont désactivés ou si l'adresse du site n'est pas configurée. */
+  feedbackUrl?: string | null;
 }
 
 export function buildStatusChangedEmail(input: StatusEmailInput): EmailContent {
   const label = DELIVERY_STATUS_LABELS[input.deliveryStatus];
   const name = input.receipt.customer.fullName;
+  const feedbackUrl = input.deliveryStatus === 'DELIVERED' ? (input.feedbackUrl ?? null) : null;
   const body = [
     intro(`Bonjour ${escapeHtml(name)},`),
     card(null, paragraph(`Le statut de votre commande <strong>${escapeHtml(input.reference)}</strong> est maintenant : <strong>${escapeHtml(label)}</strong>.`)),
+    ...(feedbackUrl ? [intro('Votre avis nous aide à nous améliorer :'), `<tr><td style="padding:0 24px 8px">${button('Donner mon avis', feedbackUrl)}</td></tr>`] : []),
   ].join('');
-  const text = [`Bonjour ${name},`, '', `Le statut de votre commande ${input.reference} est maintenant : ${label}.`].join('\n');
+  const text = [`Bonjour ${name},`, '', `Le statut de votre commande ${input.reference} est maintenant : ${label}.`, ...(feedbackUrl ? ['', `Donner mon avis : ${feedbackUrl}`] : [])].join('\n');
   return {
     subject: toSubject(`Votre commande ${input.reference} : ${label}`),
     html: layout({ title: `Commande ${input.reference}`, preheader: `Votre commande ${input.reference} : ${label}`, heading: 'Mise à jour de votre commande', badgeHtml: referencePill(input.reference), body, storeName: input.storeName }),
@@ -750,6 +770,154 @@ export function buildPaymentAlertEmail(input: PaymentAlertEmailInput): EmailCont
   return {
     subject: toSubject(`${heading} — ${input.reference} — ${input.customerName}`),
     html: layout({ title: `${heading} ${input.reference}`, preheader: `${input.customerName} · ${amount}`, heading, badgeHtml: referencePill(input.reference), body, storeName: input.storeName }),
+    text,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Sauvegarde hebdomadaire — l'e-mail qui PORTE la sauvegarde (pièces jointes) et l'alerte BACKUP_ALERT_SELLER.
+// Le corps ne contient aucune donnée de client : seulement des compteurs. Les pièces jointes, elles, en contiennent
+// (l'Excel est lisible tel quel, la sauvegarde restaurable est chiffrée) : le message le dit et demande de ne pas les transférer.
+// ---------------------------------------------------------------------------
+
+export interface BackupEmailInput {
+  storeName: string;
+  /** Date et heure d'Abidjan, déjà mises en forme. */
+  takenAt: string;
+  /** « Dimanche automatique » ou « Lancée à la main ». */
+  triggerLabel: string;
+  /** Compteurs affichés : « Commandes », « 42 »… */
+  summary: readonly [string, string][];
+  /** Pièces jointes : nom et taille lisible. */
+  files: readonly { name: string; sizeLabel: string; description: string }[];
+}
+
+export function buildBackupEmail(input: BackupEmailInput): EmailContent {
+  const body = [
+    intro('<strong>Voici la sauvegarde de votre boutique.</strong> Gardez ce message : c’est la copie qui permet de tout retrouver si la base de données avait un problème.'),
+    card('Ce que contient la sauvegarde', keyValueRows([['Réalisée le (Abidjan)', input.takenAt], ['Déclenchement', input.triggerLabel], ...input.summary])),
+    card('Les fichiers joints', keyValueRows(input.files.map((file) => [`${file.name} (${file.sizeLabel})`, file.description] as [string, string]))),
+    callout('<strong>Ne transférez pas ces fichiers.</strong> Le fichier Excel montre les noms, téléphones et adresses de vos clientes en clair. Le fichier de sauvegarde est chiffré : sans la clé de chiffrement, personne ne peut le lire, vous non plus. Rangez la clé dans votre gestionnaire de mots de passe.'),
+    intro(muted('Conservez ce message environ 30 jours, puis supprimez-le : une sauvegarde plus récente arrive chaque semaine. Une cliente qui demande l’effacement de ses données reste visible dans les anciens messages tant que vous ne les avez pas supprimés : c’est une raison de plus de ne pas les garder.')),
+  ].join('');
+  const text = [
+    'Voici la sauvegarde de votre boutique.',
+    '',
+    `Réalisée le (Abidjan) : ${input.takenAt}`,
+    `Déclenchement : ${input.triggerLabel}`,
+    ...input.summary.map(([label, value]) => `${label} : ${value}`),
+    '',
+    'Fichiers joints :',
+    ...input.files.map((file) => `- ${file.name} (${file.sizeLabel}) : ${file.description}`),
+    '',
+    'Ne transférez pas ces fichiers : l’Excel montre les coordonnées des clientes en clair ; le fichier de sauvegarde est chiffré, rangez sa clé dans votre gestionnaire de mots de passe.',
+    'Conservez ce message environ 30 jours, puis supprimez-le.',
+  ].join('\n');
+  return {
+    subject: toSubject(`Sauvegarde de la boutique — ${input.takenAt.split(' ')[0] ?? input.takenAt}`),
+    html: layout({ title: 'Sauvegarde de la boutique', preheader: `Sauvegarde du ${input.takenAt}`, heading: 'Sauvegarde de la boutique', body, storeName: input.storeName }),
+    text,
+  };
+}
+
+export type BackupAlertReason = 'STALE' | 'INCOMPLETE' | 'TOO_LARGE' | 'FAILED';
+
+export interface BackupAlertEmailInput {
+  storeName: string;
+  reason: BackupAlertReason;
+  /** Date de la dernière sauvegarde réussie (Abidjan), ou null s'il n'y en a jamais eu. */
+  lastSuccess: string | null;
+  adminUrl: string | null;
+}
+
+const BACKUP_ALERT_COPY: Record<BackupAlertReason, { heading: string; lead: string; advice: string }> = {
+  STALE: {
+    heading: 'Aucune sauvegarde récente',
+    lead: 'La sauvegarde hebdomadaire n’est pas arrivée depuis plus de neuf jours.',
+    advice: 'Ouvrez la page Infrastructure et lancez « Sauvegarder maintenant ». Si cela échoue, prévenez le développeur : la clé de chiffrement, l’envoi d’e-mails ou la tâche planifiée est peut-être en panne.',
+  },
+  INCOMPLETE: {
+    heading: 'Sauvegarde incomplète',
+    lead: 'La sauvegarde de cette semaine n’a pas pu aller jusqu’au bout (la base est devenue trop lente ou trop volumineuse). Aucun fichier n’a été joint, pour ne pas vous donner une copie à moitié vide.',
+    advice: 'Relancez-la depuis la page Infrastructure. Si le message revient, prévenez le développeur.',
+  },
+  TOO_LARGE: {
+    heading: 'Sauvegarde trop lourde pour l’e-mail',
+    lead: 'La sauvegarde est faite mais ses fichiers dépassent la taille qu’un e-mail peut transporter. Rien n’a été joint.',
+    advice: 'Prévenez le développeur : il faut passer à un autre mode de stockage de la sauvegarde avant la prochaine semaine.',
+  },
+  FAILED: {
+    heading: 'La sauvegarde a échoué',
+    lead: 'La sauvegarde de cette semaine n’a pas pu être réalisée.',
+    advice: 'Relancez-la depuis la page Infrastructure. Si elle échoue encore, prévenez le développeur (la clé de chiffrement est peut-être manquante).',
+  },
+};
+
+export function buildBackupAlertEmail(input: BackupAlertEmailInput): EmailContent {
+  const copy = BACKUP_ALERT_COPY[input.reason];
+  const last = input.lastSuccess ? `Dernière sauvegarde réussie : ${input.lastSuccess}.` : 'Aucune sauvegarde réussie n’a encore été enregistrée.';
+  const body = [
+    intro(`<strong>${escapeHtml(copy.lead)}</strong>`),
+    callout(escapeHtml(copy.advice)),
+    intro(muted(escapeHtml(last))),
+    ...(input.adminUrl ? [`<tr><td style="padding:0 24px 8px">${button('Ouvrir l’infrastructure', input.adminUrl)}</td></tr>`] : []),
+    intro(muted('Cette alerte ne contient aucune donnée de client.')),
+  ].join('');
+  const text = [copy.lead, '', copy.advice, '', last, ...(input.adminUrl ? ['', `Ouvrir l’infrastructure : ${input.adminUrl}`] : [])].join('\n');
+  return {
+    subject: toSubject(`⚠️ ${copy.heading} — ${input.storeName}`),
+    html: layout({ title: copy.heading, preheader: copy.lead.slice(0, 90), heading: copy.heading, body, storeName: input.storeName }),
+    text,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Retour client : alerte à la vendeuse. Contient la note et le message ; JAMAIS les coordonnées de la cliente (elles restent dans
+// le back-office, d'où l'on répond) : la boîte mail ne devient pas un second carnet d'adresses.
+// ---------------------------------------------------------------------------
+
+export interface FeedbackAlertEmailInput {
+  storeName: string;
+  siteRating: number;
+  serviceRating: number | null;
+  topicLabels: string[];
+  message: string | null;
+  verified: boolean;
+  wantsReply: boolean;
+  /** Une des deux notes est basse (≤ 2) : le sujet porte « ⚠️ ». */
+  low: boolean;
+  receivedAt: string;
+  adminUrl: string | null;
+}
+
+const starsText = (value: number): string => '★'.repeat(value) + '☆'.repeat(5 - value);
+
+export function buildFeedbackAlertEmail(input: FeedbackAlertEmailInput): EmailContent {
+  const lines: [string, string][] = [['Site', `${starsText(input.siteRating)} (${input.siteRating}/5)`]];
+  if (input.serviceRating !== null) lines.push(['Service', `${starsText(input.serviceRating)} (${input.serviceRating}/5)`]);
+  if (input.topicLabels.length > 0) lines.push(['À améliorer', input.topicLabels.join(', ')]);
+  lines.push(['Cliente', input.verified ? 'vérifiée (a commandé)' : 'non vérifiée']);
+  if (input.wantsReply) lines.push(['Réponse', 'souhaitée : coordonnées dans le back-office']);
+  const heading = input.low ? 'Un avis à lire rapidement' : 'Nouvel avis de cliente';
+  const rows = lines.map(([label, value]) => `<tr><td style="padding:2px 12px 2px 0;font-family:${FONT};font-size:14px;color:${MUTED};white-space:nowrap">${escapeHtml(label)}</td><td style="padding:2px 0;font-family:${FONT};font-size:14px;color:${INK}">${escapeHtml(value)}</td></tr>`).join('');
+  const body = [
+    intro(`Reçu le ${escapeHtml(input.receivedAt)}.`),
+    `<tr><td style="padding:0 24px 12px"><table role="presentation" cellpadding="0" cellspacing="0">${rows}</table></td></tr>`,
+    ...(input.message ? [callout(escapeHtml(input.message).replace(/\n/g, '<br>'))] : [intro(muted('Pas de message écrit.'))]),
+    ...(input.adminUrl ? [`<tr><td style="padding:0 24px 8px">${button('Ouvrir les retours', input.adminUrl)}</td></tr>`] : []),
+  ].join('');
+  const text = [
+    heading,
+    `Reçu le ${input.receivedAt}.`,
+    '',
+    ...lines.map(([label, value]) => `${label} : ${value}`),
+    '',
+    input.message ?? 'Pas de message écrit.',
+    ...(input.adminUrl ? ['', `Ouvrir les retours : ${input.adminUrl}`] : []),
+  ].join('\n');
+  return {
+    subject: toSubject(`${input.low ? '⚠️ ' : ''}${heading} — ${input.storeName}`),
+    html: layout({ title: heading, preheader: `Site ${input.siteRating}/5${input.serviceRating !== null ? ` · service ${input.serviceRating}/5` : ''}`, heading, body, storeName: input.storeName }),
     text,
   };
 }

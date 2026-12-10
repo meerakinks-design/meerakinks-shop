@@ -16,7 +16,10 @@ import { prefersReducedMotion } from '@/lib/shop/motion';
  *
  *  - Images : public/scroll/{portrait,landscape}/0001.webp… + manifest.json (scripts/extract-scroll-frames.sh), servies depuis Cloudinary si configuré
  *    (`cld()`). Le format suit l'orientation de l'écran. Les images se chargent par proximité avec la position de défilement : la première suffit à afficher la scène.
- *  - Étiquettes : public/scroll/etiquettes/<soin>-nom.webp et -fleche.webp (aussi via `cld()`), placées en % du cadre (positions par format dans
+ *  - PLEIN ÉCRAN (9 déc. 2026, ordinateur et téléphone) : le cadre couvre toute la scène (`object-fit: cover` : l'image remplit l'écran, le surplus est rogné).
+ *    Les étiquettes sont placées en % de l'IMAGE entière (la « planche » `.unboxing-art`, qui déborde de l'écran quand le format diffère), donc elles restent
+ *    sur leur produit ; `fitLabels` ramène dans la zone visible (sous l'en-tête, hors des bords) celles que le rognage repousserait dehors.
+ *  - Étiquettes : public/scroll/etiquettes/<soin>-nom.webp et -fleche.webp (aussi via `cld()`), placées en % de l'image (positions par format dans
  *    src/content/unboxing.ts).
  *  - Pendant le chargement : l'espace reste VIDE (aucun dessin de remplacement). Sans image du tout (404) : la section est masquée.
  *  - « Moins d'animations » : pas d'épinglage, coffret ouvert (dernière image), étiquettes visibles.
@@ -29,6 +32,10 @@ type Manifest = Partial<Record<Kind, { count: number; width: number; height: num
 
 const DEFAULT_COUNT = 120;
 const MAX_PARALLEL = 6;
+// Plein écran : le canvas ne dépasse pas cette taille (en pixels, sur son grand côté). Les images de la vidéo sont bien plus petites : au-delà, on dessine plus pour rien.
+const MAX_CANVAS_SIDE = 1920;
+// Marge (px) gardée entre une étiquette et le bord de l'écran quand le recadrage plein écran la repousse.
+const LABEL_EDGE = 12;
 const clamp = (value: number, min: number, max: number) => (value < min ? min : value > max ? max : value);
 const ease = (value: number) => {
   const t = clamp(value, 0, 1);
@@ -43,8 +50,10 @@ export function ScrollUnboxing() {
   const trackRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const artRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLParagraphElement>(null);
   const tagRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const fitRef = useRef<() => void>(() => {});
   const [mode, setMode] = useState<Mode>('loading');
   const [still, setStill] = useState(false);
   // Format affiché : il choisit la série d'images ET la position des étiquettes (le serveur démarre en paysage ; rien n'est visible avant la première image).
@@ -54,6 +63,7 @@ export function ScrollUnboxing() {
     const track = trackRef.current;
     const stage = stageRef.current;
     const canvas = canvasRef.current;
+    const art = artRef.current;
     const context = canvas?.getContext('2d');
     if (!track || !stage || !canvas || !context) {
       setMode('fallback');
@@ -137,12 +147,53 @@ export function ScrollUnboxing() {
       wake();
     };
 
+    // Plein écran : une étiquette posée près du bord de l'image peut tomber hors de l'écran quand l'image est rognée (fenêtre très large ou très haute).
+    // On la décale (avec sa flèche) juste assez pour qu'elle reste lisible : sous l'en-tête, à l'écart des bords. Mesuré au redimensionnement seulement.
+    const shift = (low: number, high: number, min: number, max: number) => (high - low >= max - min || low < min ? min - low : high > max ? max - high : 0);
+    const fitLabels = () => {
+      // Taille des étiquettes : l'image déborde de l'écran quand les formats diffèrent ; on réduit les étiquettes de la part rognée (jamais plus grandes que prévu),
+      // pour qu'elles gardent à l'écran la taille pour laquelle elles ont été dessinées et ne se chevauchent pas quand les bords sont rognés. Centres inchangés (sur les produits).
+      if (art && art.offsetWidth > 0 && art.offsetHeight > 0) {
+        const keep = Math.min(1, stage.clientWidth / art.offsetWidth, stage.clientHeight / art.offsetHeight);
+        art.style.setProperty('--k', keep.toFixed(3));
+      }
+      const bounds = stage.getBoundingClientRect();
+      const style = window.getComputedStyle(stage);
+      const safe = {
+        left: bounds.left + LABEL_EDGE,
+        right: bounds.right - LABEL_EDGE,
+        top: bounds.top + (parseFloat(style.paddingTop) || 0), // sous l'en-tête
+        bottom: bounds.bottom - Math.max(LABEL_EDGE, parseFloat(style.paddingBottom) || 0),
+      };
+      tagRefs.current.forEach((tag) => {
+        if (!tag) return;
+        tag.style.setProperty('--dx', '0px');
+        tag.style.setProperty('--dy', '0px');
+        let left = Infinity;
+        let top = Infinity;
+        let right = -Infinity;
+        let bottom = -Infinity;
+        tag.querySelectorAll('.unboxing-piece').forEach((piece) => {
+          const box = piece.getBoundingClientRect();
+          left = Math.min(left, box.left);
+          top = Math.min(top, box.top);
+          right = Math.max(right, box.right);
+          bottom = Math.max(bottom, box.bottom);
+        });
+        if (!Number.isFinite(left) || bounds.width === 0) return;
+        tag.style.setProperty('--dx', `${shift(left, right, safe.left, safe.right).toFixed(1)}px`);
+        tag.style.setProperty('--dy', `${shift(top, bottom, safe.top, safe.bottom).toFixed(1)}px`);
+      });
+    };
+    fitRef.current = fitLabels;
+
     const resize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const box = canvas.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, 2, MAX_CANVAS_SIDE / Math.max(1, box.width, box.height));
       canvas.width = Math.max(1, Math.round(box.width * ratio));
       canvas.height = Math.max(1, Math.round(box.height * ratio));
       shown = -1;
+      fitLabels();
       onScroll();
       render();
     };
@@ -231,6 +282,7 @@ export function ScrollUnboxing() {
 
     return () => {
       alive = false;
+      fitRef.current = () => {};
       generation += 1;
       if (raf) cancelAnimationFrame(raf);
       observer?.disconnect();
@@ -239,6 +291,11 @@ export function ScrollUnboxing() {
       portrait.removeEventListener('change', onOrientation);
     };
   }, []);
+
+  // Le format affiché change les positions des étiquettes : on les recale une fois la nouvelle mise en page posée.
+  useEffect(() => {
+    fitRef.current();
+  }, [orientation, mode]);
 
   return (
     <section id="coffret" className="section unboxing" aria-labelledby="unboxing-title" data-mode={mode} data-still={still ? '' : undefined}>
@@ -254,28 +311,30 @@ export function ScrollUnboxing() {
             <p ref={hintRef} className="unboxing-hint">
               {UNBOXING.hint}
             </p>
-            <ul className="unboxing-tags" aria-label="Les soins du coffret">
-              {UNBOXING.products.map((product, position) => {
-                const layout = product[orientation];
-                return (
-                  <li
-                    key={product.slug}
-                    ref={(element) => {
-                      tagRefs.current[position] = element;
-                    }}
-                    className="unboxing-tag"
-                  >
-                    {/* Le nom dessiné est le lien vers la fiche ; le nom lu par les lecteurs d'écran est dans aria-label. */}
-                    <Link className="unboxing-piece unboxing-name" href={productPath(product.slug)} aria-label={`${product.name}, ${product.size}`} style={pieceStyle(layout.name)}>
-                      <img src={cld(`${UNBOXING.labelsPath}/${product.file}-nom.webp`)} alt="" width={product.nameSize[0]} height={product.nameSize[1]} decoding="async" draggable={false} />
-                    </Link>
-                    <span className="unboxing-piece unboxing-arrow" aria-hidden="true" style={pieceStyle(layout.arrow)}>
-                      <img src={cld(`${UNBOXING.labelsPath}/${product.file}-fleche.webp`)} alt="" width={product.arrowSize[0]} height={product.arrowSize[1]} decoding="async" draggable={false} />
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <div ref={artRef} className="unboxing-art">
+              <ul className="unboxing-tags" aria-label="Les soins du coffret">
+                {UNBOXING.products.map((product, position) => {
+                  const layout = product[orientation];
+                  return (
+                    <li
+                      key={product.slug}
+                      ref={(element) => {
+                        tagRefs.current[position] = element;
+                      }}
+                      className="unboxing-tag"
+                    >
+                      {/* Le nom dessiné est le lien vers la fiche ; le nom lu par les lecteurs d'écran est dans aria-label. */}
+                      <Link className="unboxing-piece unboxing-name" href={productPath(product.slug)} aria-label={`${product.name}, ${product.size}`} style={pieceStyle(layout.name)}>
+                        <img src={cld(`${UNBOXING.labelsPath}/${product.file}-nom.webp`)} alt="" width={product.nameSize[0]} height={product.nameSize[1]} decoding="async" draggable={false} />
+                      </Link>
+                      <span className="unboxing-piece unboxing-arrow" aria-hidden="true" style={pieceStyle(layout.arrow)}>
+                        <img src={cld(`${UNBOXING.labelsPath}/${product.file}-fleche.webp`)} alt="" width={product.arrowSize[0]} height={product.arrowSize[1]} decoding="async" draggable={false} />
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </div>
         </div>
       </div>

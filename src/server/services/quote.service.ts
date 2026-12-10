@@ -2,6 +2,7 @@ import { MAX_QUANTITY_PER_LINE, effectivePrice, hasPromotion, isOutOfStock, maxO
 import { resolvePrice } from '@/lib/shop/promotion-pricing';
 import type { CartQuote, QuoteLine } from '@/lib/shop/quote-types';
 import { prisma } from '@/server/db';
+import { parcelWeightGrams } from '@/lib/shop/shipping-weight';
 import { computeSubtotal, lineTotal } from '@/server/services/pricing';
 import { loadActivePromotions } from '@/server/services/promotions.service';
 import { withBundleStock } from '@/server/services/stock.service';
@@ -27,7 +28,7 @@ export async function quoteCart(items: readonly QuoteRequestItem[]): Promise<Car
     const previous = requested.get(key)?.quantity ?? 0;
     requested.set(key, { productId: item.productId, variantId: item.variantId ?? null, quantity: Math.min(previous + item.quantity, MAX_QUANTITY_PER_LINE) });
   }
-  if (requested.size === 0) return { lines: [], subtotal: 0 };
+  if (requested.size === 0) return { lines: [], subtotal: 0, parcelWeightGrams: null };
   const now = new Date();
 
   // Stock d'un duo ou de la gamme complète : celui du soin le plus bas qu'il réunit.
@@ -39,6 +40,7 @@ export async function quoteCart(items: readonly QuoteRequestItem[]): Promise<Car
       name: true,
       price: true,
       salePrice: true,
+      weightGrams: true,
       stock: true,
       status: true,
       categoryId: true,
@@ -84,5 +86,6 @@ export async function quoteCart(items: readonly QuoteRequestItem[]): Promise<Car
     };
   });
 
-  return { lines, subtotal: computeSubtotal(lines.map((line) => ({ unitPrice: line.unitPrice, quantity: line.quantity }))) };
+  const weights = lines.map((line) => ({ slug: line.slug, quantity: line.quantity, weightGrams: byId.get(line.productId)?.weightGrams ?? null }));
+  return { lines, subtotal: computeSubtotal(lines.map((line) => ({ unitPrice: line.unitPrice, quantity: line.quantity }))), parcelWeightGrams: parcelWeightGrams(weights) };
 }

@@ -1,15 +1,20 @@
-// Reçu de commande façon ticket de caisse, dessiné en canvas puis exporté en PNG.
-// Une seule source de dessin : l'image affichée dans l'animation d'impression ET le fichier téléchargé
-// viennent du même code, ils ne peuvent pas diverger. Aucune dépendance externe.
+// Reçu de commande façon ticket de caisse, dessiné en canvas puis exporté en PNG, au format de l'imprimante à tickets POS-58 (papier 58 mm :
+// 384 points de large, texte noir sur fond blanc, ~32 caractères par ligne, logo de la marque en haut).
+// Une seule source de dessin : l'image de l'animation d'impression, le fichier téléchargé par la cliente et le PNG joint à l'e-mail de la
+// vendeuse (dessiné côté serveur par integrations/receipt-image.ts) viennent du MÊME code, ils ne peuvent pas diverger.
 //
 // Règles du cahier respectées : aucun paiement n'est présenté comme reçu (RM-10, RM-25), frais et total
 // « à confirmer » tant qu'ils ne sont pas fixés (RM-03), pied « ne constitue pas une facture » (P-35).
 // Le reçu ne contient aucune donnée personnelle du client (ni nom, ni téléphone, ni adresse précise).
 
-import { ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_THANKS, deliveryFeeText } from '@/content/livraison';
+import { ORDER_NOTICE_CONFIRMATION_INTRO, ORDER_NOTICE_CONFIRMATION_STEPS, ORDER_THANKS, deliveryFeeText, totalText } from '@/content/livraison';
 import { RECEIPT_PAID_TEXT, RECEIPT_TEXT, upfrontLabel } from '@/content/receipt';
+import { BRAND_TICKET_LOGO_SRC } from '@/lib/constants/brand';
+import { cld } from '@/lib/cloudinary-static';
 import { formatFcfa } from '@/lib/money';
 import type { OrderRecap } from '@/lib/shop/order-types';
+import { TICKET_FONT_FAMILY } from '@/lib/shop/receipt-font-name';
+import { formatKilograms } from '@/lib/shop/shipping-weight';
 
 // ---------------------------------------------------------------------------
 // Modèle (pur, testable sans navigateur)
@@ -82,10 +87,12 @@ export function buildTicketModel(
   const paidText = paidAmount === null ? null : money(paidAmount);
   const remaining = paidAmount === null || order.total === null ? null : Math.max(order.total - paidAmount, 0);
   const remainingText = remaining !== null && remaining > 0 ? money(remaining) : null;
+  const weight = order.zoneType === 'INTERNATIONAL' ? (order.parcelWeightGrams ?? null) : null;
   const totals: TicketTotal[] = [
     { label: RECEIPT_TEXT.subtotalLabel, value: money(order.subtotal), emphasis: false },
-    { label: RECEIPT_TEXT.deliveryFeeLabel, value: plain(deliveryFeeText(order.zoneType, order.deliveryFee, RECEIPT_TEXT.toConfirm)), emphasis: false },
-    { label: RECEIPT_TEXT.totalLabel, value: moneyOrPending(order.total), emphasis: true },
+    ...(weight === null ? [] : [{ label: RECEIPT_TEXT.parcelWeightLabel, value: plain(formatKilograms(weight)), emphasis: false }]),
+    { label: RECEIPT_TEXT.deliveryFeeLabel, value: plain(deliveryFeeText(order.zoneType, order.deliveryFee, RECEIPT_TEXT.toConfirm, weight)), emphasis: false },
+    { label: RECEIPT_TEXT.totalLabel, value: plain(totalText(order.zoneType, order.deliveryFee, order.total, RECEIPT_TEXT.toConfirm)), emphasis: true },
     { label: upfrontLabel(order.zoneType), value: moneyOrPending(order.upfrontAmount), emphasis: false },
   ];
   if (paidText !== null) {
@@ -212,48 +219,72 @@ export function clampLines(lines: string[], max: number, measure: (value: string
 }
 
 // ---------------------------------------------------------------------------
-// Dessin (navigateur)
+// Dessin (navigateur ET serveur : le même code, une fabrique de canvas est injectée)
 // ---------------------------------------------------------------------------
+
+/** Ce que le dessin attend d'un canvas : celui du navigateur ou celui de @napi-rs/canvas côté serveur. */
+export interface TicketCanvas {
+  width: number;
+  height: number;
+  getContext(type: '2d'): CanvasRenderingContext2D | null;
+}
+export type CanvasFactory = (width: number, height: number) => TicketCanvas;
+
+/** Logo de la marque, déjà converti en noir (voir `prepareLogo`) et à la taille du ticket. */
+export interface TicketLogo {
+  canvas: TicketCanvas;
+  /** Dimensions LOGIQUES (avant `TICKET_SCALE`). */
+  width: number;
+  height: number;
+}
 
 export interface TicketTheme {
   ink: string;
   muted: string;
   accent: string;
-  /** Tampon de la version « commande confirmée ». */
+  /** Tampon de la version « commande confirmée » ou « paiement reçu ». */
   success: string;
-  backdrop: string;
 }
 
-const FALLBACK_THEME: TicketTheme = { ink: '#231f1c', muted: '#6b625b', accent: '#b42318', success: '#2f6b2f', backdrop: '#faf7f2' };
+/** Ticket à imprimer : tout en noir pur (une imprimante thermique ne rend pas les gris fins), seul le tampon garde sa couleur (assez sombre pour sortir en noir). */
+export const THERMAL_THEME: TicketTheme = { ink: '#000000', muted: '#000000', accent: '#a3200f', success: '#1f5a1f' };
+const FALLBACK_SCREEN_THEME: TicketTheme = { ink: '#231f1c', muted: '#4a423c', accent: '#b42318', success: '#2f6b2f' };
 
-/** Couleurs de la charte (tokens.css) : le reçu suivra la marque quand la charte remplacera les tokens provisoires. */
+/** Couleurs de la charte pour l'aperçu à l'écran (animation d'impression). Le fichier téléchargé et le PNG de l'e-mail utilisent THERMAL_THEME. */
 export function readTicketTheme(): TicketTheme {
-  if (typeof document === 'undefined') return FALLBACK_THEME;
+  if (typeof document === 'undefined') return FALLBACK_SCREEN_THEME;
   const style = getComputedStyle(document.documentElement);
   const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
   return {
-    ink: token('--color-text', FALLBACK_THEME.ink),
-    muted: token('--color-text-muted', FALLBACK_THEME.muted),
-    accent: token('--color-danger', FALLBACK_THEME.accent),
+    ink: token('--color-text', FALLBACK_SCREEN_THEME.ink),
+    muted: token('--color-text-muted', FALLBACK_SCREEN_THEME.muted),
+    accent: token('--color-danger', FALLBACK_SCREEN_THEME.accent),
     // La teinte du jeton --color-success est claire : on la fonce pour que le tampon reste lisible sur le papier.
-    success: FALLBACK_THEME.success,
-    backdrop: token('--color-bg', FALLBACK_THEME.backdrop),
+    success: FALLBACK_SCREEN_THEME.success,
   };
 }
 
-const MONO = '"SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, "Courier New", ui-monospace, monospace';
+const MONO = `"${TICKET_FONT_FAMILY}", "DejaVu Sans Mono", Menlo, Consolas, "Courier New", monospace`;
 const PAPER_TOP = '#fffefb';
 const PAPER_BOTTOM = '#f5f1e8';
 
-/** Largeur logique du ticket ; l'image exportée est `TICKET_SCALE` fois plus large pour rester nette. */
-export const TICKET_WIDTH = 360;
-export const TICKET_SCALE = 3;
-const PAD = 24;
+/**
+ * Format POS-58 : 58 mm de papier = 384 points imprimables (203 dpi). La largeur LOGIQUE est ce nombre de points ; l'image exportée est 2 fois plus
+ * large (768 px) : le pilote de l'imprimante la réduit d'un facteur exact, les traits restent nets. Caractères : 18 px de haut → ~32 par ligne.
+ */
+export const TICKET_WIDTH = 384;
+export const TICKET_SCALE = 2;
+const PAD = 16;
 const TOOTH = 12;
 const TOOTH_DEPTH = 6;
-const MAX_NAME_LINES = 3;
-const BAR_NARROW = 4; // pixels de l'image (échelle comprise)
-const BAR_WIDE = 10;
+const MAX_NAME_LINES = 4;
+const LOGO_WIDTH = 300;
+/** Largeur d'image (px, échelle comprise) demandée au logo avant conversion en noir. */
+export const LOGO_SOURCE_WIDTH = 800;
+const SIZE = { small: 15, body: 18, big: 22, title: 17, note: 14 } as const;
+const LINE = 23;
+/** Code 39 : (étroit, large, espace entre caractères) en points, du plus gros au plus fin ; on prend le premier qui tient. */
+const BARCODE_GEOMETRIES = [[3, 7, 3], [2, 5, 2], [2, 4, 1], [1, 3, 1]] as const;
 
 interface Painter {
   ctx: CanvasRenderingContext2D;
@@ -289,14 +320,14 @@ function paintText(p: Painter, text: string, x: number, y: number, size: number,
   p.ctx.fillText(text, x, y);
 }
 
-function paintDashed(p: Painter, y: number, color: string): void {
+/** Séparateur en pointillés : trait de 2 points (un trait d'1 point disparaît à l'impression thermique). */
+function paintRule(p: Painter, y: number, color: string): void {
   if (!p.draw) return;
   const { ctx } = p;
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.globalAlpha = 0.55;
-  ctx.lineWidth = 1;
-  ctx.setLineDash([4, 3]);
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
   ctx.beginPath();
   ctx.moveTo(PAD, y);
   ctx.lineTo(TICKET_WIDTH - PAD, y);
@@ -304,30 +335,41 @@ function paintDashed(p: Painter, y: number, color: string): void {
   ctx.restore();
 }
 
-function paintBarcode(p: Painter, runs: BarcodeRun[], y: number, height: number, color: string): void {
-  // Largeur en pixels de l'image, ramenée en unités logiques ; on réduit si le code dépasse la largeur utile.
+/** Géométrie du code-barres : la première (barres les plus larges) qui tient dans la largeur utile. */
+export function barcodeGeometry(runs: BarcodeRun[], available: number): { narrow: number; wide: number; gap: number; total: number } {
   const widthAt = (narrow: number, wide: number) => runs.reduce((sum, run) => sum + (run.wide ? wide : narrow), 0);
-  const available = (TICKET_WIDTH - PAD * 2) * TICKET_SCALE;
-  let narrow = BAR_NARROW;
-  let wide = BAR_WIDE;
-  if (widthAt(narrow, wide) > available) {
-    narrow = 3;
-    wide = 7;
+  for (const [narrow, wide, gap] of BARCODE_GEOMETRIES) {
+    // Les « espaces entre caractères » sont des éléments étroits dans `runs` : on les remplace par `gap`.
+    const gaps = runs.filter((run, index) => !run.bar && !run.wide && index % 10 === 9).length;
+    const total = widthAt(narrow, wide) - gaps * narrow + gaps * gap;
+    if (total <= available) return { narrow, wide, gap, total };
   }
-  const total = widthAt(narrow, wide) / TICKET_SCALE;
+  const [narrow, wide, gap] = [1, 3, 1] as const;
+  return { narrow, wide, gap, total: widthAt(narrow, wide) };
+}
+
+function paintBarcode(p: Painter, runs: BarcodeRun[], y: number, height: number, color: string): void {
+  const geometry = barcodeGeometry(runs, TICKET_WIDTH - PAD * 2);
   if (!p.draw) return;
   const { ctx } = p;
   ctx.fillStyle = color;
-  let x = (TICKET_WIDTH - total) / 2;
-  for (const run of runs) {
-    const w = (run.wide ? wide : narrow) / TICKET_SCALE;
+  let x = (TICKET_WIDTH - geometry.total) / 2;
+  runs.forEach((run, index) => {
+    const isGap = !run.bar && !run.wide && index % 10 === 9;
+    const w = isGap ? geometry.gap : run.wide ? geometry.wide : geometry.narrow;
     if (run.bar) ctx.fillRect(x, y, w, height);
     x += w;
-  }
+  });
+}
+
+/** Texte centré sur plusieurs lignes ; renvoie la hauteur utilisée. */
+function paintCentered(p: Painter, lines: string[], center: number, y: number, size: number, weight: number, color: string, lineHeight: number): number {
+  lines.forEach((text, index) => paintText(p, text, center, y + index * lineHeight, size, weight, color, 'center'));
+  return lines.length * lineHeight;
 }
 
 /** Dessine tout le ticket ; en mode mesure (`draw` faux) ne peint rien et renvoie seulement la hauteur utile. */
-function paintTicket(p: Painter, model: TicketModel, theme: TicketTheme): number {
+function paintTicket(p: Painter, model: TicketModel, theme: TicketTheme, logo: TicketLogo | null): number {
   const { ctx } = p;
   const center = TICKET_WIDTH / 2;
   const inner = TICKET_WIDTH - PAD * 2;
@@ -335,115 +377,138 @@ function paintTicket(p: Painter, model: TicketModel, theme: TicketTheme): number
     setFont(ctx, size, weight);
     return ctx.measureText(value).width;
   };
-  let y = 38;
+  let y = 14;
 
-  // --- En-tête ---
-  paintSpaced(p, model.shopName.toUpperCase(), center, y, 16, 700, theme.ink, 2);
-  y += 22;
-  paintSpaced(p, model.title, center, y, 11, 700, theme.muted, 2.5);
-  y += 17;
-  paintText(p, model.issuedLabel, center, y, 11, 400, theme.muted, 'center');
-  y += 18;
-  paintDashed(p, y, theme.muted);
-  y += 20;
-
-  // --- Référence et destination ---
-  paintText(p, RECEIPT_TEXT.referenceLabel, PAD, y, 11, 400, theme.muted);
-  paintText(p, model.reference, TICKET_WIDTH - PAD, y, 13, 700, theme.ink, 'right');
-  y += 19;
-  if (model.placeLabel) {
-    const placeLines = clampLines(wrapText(model.placeLabel, inner - 92, measure(12, 400)), 2, measure(12, 400), inner - 92);
-    paintText(p, RECEIPT_TEXT.deliveryLabel, PAD, y, 11, 400, theme.muted);
-    placeLines.forEach((line, index) => paintText(p, line, TICKET_WIDTH - PAD, y + index * 16, 12, 400, theme.ink, 'right'));
-    y += placeLines.length * 16 + 3;
+  // --- En-tête : le logo de la marque ; à défaut (logo introuvable), le nom en lettres espacées ---
+  if (logo) {
+    if (p.draw) ctx.drawImage(logo.canvas as unknown as CanvasImageSource, (TICKET_WIDTH - logo.width) / 2, y, logo.width, logo.height);
+    y += logo.height + 18;
+  } else {
+    let size = SIZE.big;
+    setFont(ctx, size, 700);
+    while (size > 12 && spacedWidth(ctx, model.shopName.toUpperCase(), 2) > inner) {
+      size -= 1;
+      setFont(ctx, size, 700);
+    }
+    y += size;
+    paintSpaced(p, model.shopName.toUpperCase(), center, y, size, 700, theme.ink, 2);
+    y += 20;
   }
-  paintDashed(p, y, theme.muted);
-  y += 21;
-
-  // --- Articles ---
-  for (const line of model.lines) {
-    const priceWidth = measure(13, 700)(line.total);
-    const maxName = inner - priceWidth - 12;
-    const nameLines = clampLines(wrapText(line.label, maxName, measure(13, 400)), MAX_NAME_LINES, measure(13, 400), maxName);
-    nameLines.forEach((text, index) => paintText(p, text, PAD, y + index * 17, 13, 400, theme.ink));
-    paintText(p, line.total, TICKET_WIDTH - PAD, y, 13, 700, theme.ink, 'right');
-    y += (nameLines.length - 1) * 17;
-    y += 15;
-    paintText(p, line.unitNote, PAD + 18, y, 10.5, 400, theme.muted);
-    y += 24;
-  }
-  y -= 6;
-  paintDashed(p, y, theme.muted);
-  y += 22;
-
-  // --- Montants ---
-  for (const row of model.totals) {
-    const size = row.emphasis ? 15 : 12;
-    const weight = row.emphasis ? 700 : 400;
-    if (row.emphasis) y += 4;
-    paintText(p, row.label, PAD, y, size, weight, row.emphasis ? theme.ink : theme.muted);
-    paintText(p, row.value, TICKET_WIDTH - PAD, y, size, row.emphasis ? 700 : 600, theme.ink, 'right');
-    y += row.emphasis ? 25 : 20;
-  }
-  y += 2;
-  paintDashed(p, y, theme.muted);
+  paintSpaced(p, model.title, center, y, SIZE.title, 700, theme.ink, 2);
+  y += 24;
+  paintText(p, model.issuedLabel, center, y, SIZE.small, 400, theme.muted, 'center');
+  y += 16;
+  paintRule(p, y, theme.ink);
   y += 26;
 
-  // --- Tampon : « paiement non reçu » (RM-10, RM-25) ; vert après confirmation par l'équipe (« commande confirmée ») ou après un paiement vérifié (« paiement reçu ») ---
-  const stampColor = model.stampTone === 'pending' ? theme.accent : theme.success;
-  const stampWidth = inner - 28;
-  const stampHeight = 66;
-  if (p.draw) {
-    ctx.save();
-    ctx.translate(center, y + stampHeight / 2);
-    ctx.rotate(-0.028);
-    ctx.strokeStyle = stampColor;
-    ctx.globalAlpha = 0.9;
-    ctx.lineWidth = 2;
-    roundedRectPath(ctx, -stampWidth / 2, -stampHeight / 2, stampWidth, stampHeight, 6);
-    ctx.stroke();
-    ctx.lineWidth = 0.8;
-    roundedRectPath(ctx, -stampWidth / 2 + 4, -stampHeight / 2 + 4, stampWidth - 8, stampHeight - 8, 3);
-    ctx.stroke();
-    const sub: Painter = { ctx, draw: true };
-    paintSpaced(sub, model.stamp, 0, -9, 14, 700, stampColor, 1.5);
-    const noteLines = clampLines(wrapText(model.stampNote, stampWidth - 24, measure(9.5, 400)), 2, measure(9.5, 400), stampWidth - 24);
-    noteLines.forEach((text, index) => paintText(sub, text, 0, 8 + index * 11.5, 9.5, 400, stampColor, 'center'));
-    ctx.restore();
+  // --- Référence et destination ---
+  paintText(p, RECEIPT_TEXT.referenceLabel, PAD, y, SIZE.small, 400, theme.muted);
+  paintText(p, model.reference, TICKET_WIDTH - PAD, y, SIZE.body, 700, theme.ink, 'right');
+  y += 26;
+  if (model.placeLabel) {
+    const placeWidth = inner - 104;
+    const placeLines = clampLines(wrapText(model.placeLabel, placeWidth, measure(SIZE.small + 1, 400)), 3, measure(SIZE.small + 1, 400), placeWidth);
+    paintText(p, RECEIPT_TEXT.deliveryLabel, PAD, y, SIZE.small, 400, theme.muted);
+    placeLines.forEach((line, index) => paintText(p, line, TICKET_WIDTH - PAD, y + index * 20, SIZE.small + 1, 400, theme.ink, 'right'));
+    y += placeLines.length * 20 + 2;
   }
-  y += stampHeight + 26;
+  paintRule(p, y, theme.ink);
+  y += 28;
 
-  // --- Étapes suivantes (textes de content/livraison.ts) ---
-  const introLines = wrapText(model.stepsIntro, inner, measure(10.5, 400));
-  introLines.forEach((text, index) => paintText(p, text, PAD, y + index * 14, 10.5, 400, theme.muted));
-  y += introLines.length * 14 + 5;
-  for (const step of model.steps) {
-    const stepLines = wrapText(step, inner - 16, measure(10.5, 400));
-    paintText(p, '›', PAD + 2, y, 10.5, 700, theme.ink);
-    stepLines.forEach((text, index) => paintText(p, text, PAD + 16, y + index * 14, 10.5, 400, theme.ink));
-    y += stepLines.length * 14 + 3;
+  // --- Articles : le nom sur toute la largeur, puis « prix unitaire …… total » ---
+  for (const line of model.lines) {
+    const nameLines = clampLines(wrapText(line.label, inner, measure(SIZE.body, 400)), MAX_NAME_LINES, measure(SIZE.body, 400), inner);
+    nameLines.forEach((text, index) => paintText(p, text, PAD, y + index * LINE, SIZE.body, 400, theme.ink));
+    y += (nameLines.length - 1) * LINE + 23;
+    paintText(p, line.unitNote, PAD + 18, y, SIZE.small, 400, theme.muted);
+    paintText(p, line.total, TICKET_WIDTH - PAD, y, SIZE.body, 700, theme.ink, 'right');
+    y += 32;
   }
-  y += 14;
+  y -= 10;
+  paintRule(p, y, theme.ink);
+  y += 28;
+
+  // --- Montants : « libellé …… valeur » sur une ligne, ou sur deux si les deux ne tiennent pas côte à côte ---
+  for (const row of model.totals) {
+    const size = row.emphasis ? SIZE.big : SIZE.body - 1;
+    const valueWeight = row.emphasis ? 700 : 600;
+    const labelWeight = row.emphasis ? 700 : 400;
+    const fits = measure(size, labelWeight)(row.label) + measure(size, valueWeight)(row.value) + 14 <= inner;
+    if (row.emphasis) y += 6;
+    paintText(p, row.label, PAD, y, size, labelWeight, row.emphasis ? theme.ink : theme.muted);
+    if (fits) {
+      paintText(p, row.value, TICKET_WIDTH - PAD, y, size, valueWeight, theme.ink, 'right');
+      y += row.emphasis ? 32 : 27;
+    } else {
+      y += size + 6;
+      paintText(p, row.value, TICKET_WIDTH - PAD, y, size, valueWeight, theme.ink, 'right');
+      y += row.emphasis ? 32 : 28;
+    }
+  }
+  y += 2;
+  paintRule(p, y, theme.ink);
+  y += 26;
+
+  // --- Tampon : « paiement non reçu » (RM-10, RM-25) ; vert après confirmation par l'équipe ou après un paiement vérifié. Droit : un texte penché devient crénelé en thermique. ---
+  const stampColor = model.stampTone === 'pending' ? theme.accent : theme.success;
+  const stampWidth = inner - 8;
+  const noteLines = clampLines(wrapText(model.stampNote, stampWidth - 28, measure(SIZE.small, 400)), 3, measure(SIZE.small, 400), stampWidth - 28);
+  const stampHeight = 28 + 26 + noteLines.length * 19 + 8;
+  if (p.draw) {
+    const left = (TICKET_WIDTH - stampWidth) / 2;
+    ctx.save();
+    ctx.strokeStyle = stampColor;
+    ctx.lineWidth = 3;
+    roundedRectPath(ctx, left, y, stampWidth, stampHeight, 6);
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    roundedRectPath(ctx, left + 5, y + 5, stampWidth - 10, stampHeight - 10, 3);
+    ctx.stroke();
+    ctx.restore();
+    const sub: Painter = { ctx, draw: true };
+    let stampSize = SIZE.body + 1;
+    setFont(ctx, stampSize, 700);
+    while (stampSize > 12 && spacedWidth(ctx, model.stamp, 1) > stampWidth - 28) {
+      stampSize -= 1;
+      setFont(ctx, stampSize, 700);
+    }
+    paintSpaced(sub, model.stamp, center, y + 36, stampSize, 700, stampColor, 1);
+    noteLines.forEach((text, index) => paintText(sub, text, center, y + 62 + index * 19, SIZE.small, 400, stampColor, 'center'));
+  }
+  y += stampHeight + 28;
+
+  // --- Étapes suivantes (textes de content/livraison.ts) ; absentes d'une vente remise en main propre ---
+  const introLines = model.stepsIntro ? wrapText(model.stepsIntro, inner, measure(SIZE.small, 400)) : [];
+  introLines.forEach((text, index) => paintText(p, text, PAD, y + index * 20, SIZE.small, 400, theme.muted));
+  y += introLines.length > 0 ? introLines.length * 20 + 6 : 0;
+  for (const step of model.steps) {
+    const stepLines = wrapText(step, inner - 20, measure(SIZE.small, 400));
+    paintText(p, '›', PAD + 2, y, SIZE.small, 700, theme.ink);
+    stepLines.forEach((text, index) => paintText(p, text, PAD + 20, y + index * 20, SIZE.small, 400, theme.ink));
+    y += stepLines.length * 20 + 5;
+  }
+  y += introLines.length > 0 || model.steps.length > 0 ? 14 : 0;
 
   // --- Code-barres de la référence ---
   const runs = code39Runs(model.barcodeText);
   if (runs) {
-    paintBarcode(p, runs, y, 44, theme.ink);
-    y += 44 + 15;
-    paintSpaced(p, model.barcodeText, center, y, 11, 400, theme.muted, 3);
-    y += 26;
+    paintBarcode(p, runs, y, 56, theme.ink);
+    y += 56 + 22;
+    paintSpaced(p, model.barcodeText, center, y, SIZE.small + 1, 700, theme.ink, 3);
+    y += 30;
   }
 
   // --- Pied ---
-  paintDashed(p, y - 8, theme.muted);
-  y += 12;
-  paintText(p, model.thanks, center, y, 12, 700, theme.ink, 'center');
+  paintRule(p, y - 10, theme.ink);
   y += 18;
-  const footerLines = wrapText(model.footer, inner, measure(9.5, 400));
-  footerLines.forEach((text, index) => paintText(p, text, center, y + index * 12, 9.5, 400, theme.muted, 'center'));
-  y += footerLines.length * 12;
+  const thanksLines = wrapText(model.thanks, inner, measure(SIZE.body, 700));
+  y += paintCentered(p, thanksLines, center, y, SIZE.body, 700, theme.ink, 23);
+  y += 2;
+  const footerLines = wrapText(model.footer, inner, measure(SIZE.note, 400));
+  y += paintCentered(p, footerLines, center, y, SIZE.note, 400, theme.muted, 18);
 
-  return y + TOOTH_DEPTH + 26;
+  // Marge blanche sous le dernier texte : l'imprimante avance le papier avant la coupe.
+  return y + TOOTH_DEPTH + 40;
 }
 
 /** Petit générateur déterministe : la texture du papier est la même à chaque rendu d'une même commande. */
@@ -485,24 +550,84 @@ function roundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w:
   ctx.closePath();
 }
 
-function createCanvas(width: number, height: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(width);
-  canvas.height = Math.ceil(height);
-  return canvas;
+/**
+ * Logo → noir sur fond transparent, à la taille du ticket. Une imprimante thermique ne sait imprimer que du noir : l'orange du logo, trop clair,
+ * disparaîtrait. Tout ce qui est coloré devient noir. « Kinks » (orange foncé) chevauche « Meëra » (orange clair) : en noir ils fusionneraient,
+ * on laisse donc un liseré blanc autour des lettres foncées là où elles croisent les claires, comme sur le logo en couleurs.
+ */
+const DARK_LUMINANCE = 140;
+const HALO_RADIUS = 7;
+export function prepareLogo(factory: CanvasFactory, source: CanvasImageSource, sourceWidth: number, sourceHeight: number): TicketLogo | null {
+  if (!(sourceWidth > 0) || !(sourceHeight > 0)) return null;
+  const width = Math.round(LOGO_WIDTH * TICKET_SCALE);
+  const height = Math.max(1, Math.round((width * sourceHeight) / sourceWidth));
+  const canvas = factory(width, height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(source, 0, 0, width, height);
+  const image = ctx.getImageData(0, 0, width, height);
+  const px = image.data;
+  const pixels = width * height;
+  const darkness = new Float32Array(pixels);
+  const dark = new Uint8Array(pixels);
+  for (let n = 0; n < pixels; n += 1) {
+    const i = n * 4;
+    const luminance = 0.299 * (px[i] ?? 255) + 0.587 * (px[i + 1] ?? 255) + 0.114 * (px[i + 2] ?? 255);
+    darkness[n] = Math.min(1, Math.max(0, (235 - luminance) / 60));
+    if (luminance < DARK_LUMINANCE) dark[n] = 1;
+  }
+  for (let n = 0; n < pixels; n += 1) {
+    const i = n * 4;
+    let alpha = darkness[n] ?? 0;
+    if (alpha > 0 && !dark[n]) {
+      const x = n % width;
+      const y = (n - x) / width;
+      search: for (let dy = -HALO_RADIUS; dy <= HALO_RADIUS; dy += 1) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= height) continue;
+        for (let dx = -HALO_RADIUS; dx <= HALO_RADIUS; dx += 1) {
+          const xx = x + dx;
+          if (xx >= 0 && xx < width && dark[yy * width + xx]) {
+            alpha = 0;
+            break search;
+          }
+        }
+      }
+    }
+    px[i] = 0;
+    px[i + 1] = 0;
+    px[i + 2] = 0;
+    px[i + 3] = Math.round(alpha * 255);
+  }
+  ctx.putImageData(image, 0, 0);
+  return { canvas, width: LOGO_WIDTH, height: height / TICKET_SCALE };
 }
 
-/** Le ticket seul, fond transparent autour du papier (dents de scie en bas). */
-export function renderTicketCanvas(model: TicketModel, theme: TicketTheme): HTMLCanvasElement {
-  const scratch = createCanvas(1, 1).getContext('2d');
+export type TicketStyle = 'paper' | 'flat';
+
+/**
+ * Le ticket seul. « flat » : fond blanc uni, bords droits, noir pur : le fichier à imprimer, à télécharger et à joindre à l'e-mail.
+ * « paper » : papier crème avec grain et dents de scie : l'aperçu de l'animation d'impression à l'écran.
+ */
+export function renderTicketCanvas(factory: CanvasFactory, model: TicketModel, theme: TicketTheme, logo: TicketLogo | null, style: TicketStyle = 'flat'): TicketCanvas {
+  const scratch = factory(1, 1).getContext('2d');
   if (!scratch) throw new Error('Canvas indisponible');
   scratch.scale(TICKET_SCALE, TICKET_SCALE);
-  const height = Math.ceil(paintTicket({ ctx: scratch, draw: false }, model, theme));
+  const height = Math.ceil(paintTicket({ ctx: scratch, draw: false }, model, theme, logo));
 
-  const canvas = createCanvas(TICKET_WIDTH * TICKET_SCALE, height * TICKET_SCALE);
+  const canvas = factory(Math.ceil(TICKET_WIDTH * TICKET_SCALE), Math.ceil(height * TICKET_SCALE));
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas indisponible');
   ctx.scale(TICKET_SCALE, TICKET_SCALE);
+
+  if (style === 'flat') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, TICKET_WIDTH, height);
+    paintTicket({ ctx, draw: true }, model, theme, logo);
+    return canvas;
+  }
 
   // Papier : dégradé chaud, dents de scie en bas, fin grain.
   ctx.save();
@@ -518,36 +643,93 @@ export function renderTicketCanvas(model: TicketModel, theme: TicketTheme): HTML
     ctx.fillStyle = `rgba(70, 55, 40, ${(0.02 + random() * 0.04).toFixed(3)})`;
     ctx.fillRect(random() * TICKET_WIDTH, random() * height, 1, 1);
   }
-  paintTicket({ ctx, draw: true }, model, theme);
+  paintTicket({ ctx, draw: true }, model, theme, logo);
   ctx.restore();
   return canvas;
 }
 
-/** Version à télécharger : le ticket posé sur le fond de la charte, avec une ombre douce (joli une fois partagé). */
-export function renderDownloadCanvas(ticket: HTMLCanvasElement, theme: TicketTheme): HTMLCanvasElement {
-  const margin = 44 * TICKET_SCALE;
-  const canvas = createCanvas(ticket.width + margin * 2, ticket.height + margin * 2);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas indisponible');
-  ctx.fillStyle = theme.backdrop;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.shadowColor = 'rgba(35, 31, 28, 0.22)';
-  ctx.shadowBlur = 28 * TICKET_SCALE;
-  ctx.shadowOffsetY = 10 * TICKET_SCALE;
-  ctx.drawImage(ticket, margin, margin);
+// ---------------------------------------------------------------------------
+// Navigateur : polices, logo, export
+// ---------------------------------------------------------------------------
+
+const browserCanvas: CanvasFactory = (width, height) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(width);
+  canvas.height = Math.ceil(height);
   return canvas;
+};
+
+const base64ToBytes = (base64: string): ArrayBuffer => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer as ArrayBuffer;
+
+let fontsReady: Promise<void> | null = null;
+/** Charge la police du ticket (une fois). Un échec n'est pas bloquant : le ticket se dessine alors avec une police monospace de l'appareil. */
+function ensureTicketFonts(): Promise<void> {
+  fontsReady ??= (async () => {
+    if (typeof FontFace === 'undefined' || !document.fonts) return;
+    const fonts = await import('./receipt-font');
+    const faces = [
+      new FontFace(TICKET_FONT_FAMILY, base64ToBytes(fonts.TICKET_FONT_REGULAR_BASE64), { weight: '400' }),
+      new FontFace(TICKET_FONT_FAMILY, base64ToBytes(fonts.TICKET_FONT_BOLD_BASE64), { weight: '700' }),
+    ];
+    await Promise.all(faces.map((face) => face.load()));
+    faces.forEach((face) => document.fonts.add(face));
+  })().catch(() => {
+    fontsReady = null;
+  });
+  return fontsReady;
 }
 
-function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+const LOGO_TIMEOUT_MS = 6000;
+let logoImage: Promise<HTMLImageElement | null> | null = null;
+function loadImageFrom(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    const timer = window.setTimeout(() => resolve(null), LOGO_TIMEOUT_MS);
+    image.crossOrigin = 'anonymous';
+    image.onload = () => {
+      window.clearTimeout(timer);
+      resolve(image.naturalWidth > 0 ? image : null);
+    };
+    image.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    image.src = src;
+  });
+}
+/**
+ * Charge le logo : Cloudinary d'abord, puis le fichier du site (tant que `npm run media:sync` n'a pas envoyé le logo du ticket, Cloudinary répond 404).
+ * Introuvable partout : null, le ticket affiche alors le nom de la boutique.
+ */
+function loadLogoImage(): Promise<HTMLImageElement | null> {
+  logoImage ??= (async () => {
+    const preferred = cld(BRAND_TICKET_LOGO_SRC, { width: LOGO_SOURCE_WIDTH });
+    const image = (await loadImageFrom(preferred)) ?? (preferred === BRAND_TICKET_LOGO_SRC ? null : await loadImageFrom(BRAND_TICKET_LOGO_SRC));
+    if (!image) logoImage = null; // on réessaiera au prochain reçu
+    return image;
+  })();
+  return logoImage;
+}
+
+async function loadBrowserLogo(): Promise<TicketLogo | null> {
+  try {
+    const image = await loadLogoImage();
+    return image ? prepareLogo(browserCanvas, image, image.naturalWidth, image.naturalHeight) : null;
+  } catch {
+    return null;
+  }
+}
+
+function toBlob(canvas: TicketCanvas): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Export PNG impossible'))), 'image/png');
+    (canvas as HTMLCanvasElement).toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Export PNG impossible'))), 'image/png');
   });
 }
 
 export interface RenderedReceipt {
-  /** Ticket seul (fond transparent) : l'image qui sort de l'imprimante. */
+  /** Ticket sur papier crème (grain, dents de scie) : l'image de l'animation d'impression. */
   preview: Blob;
-  /** Ticket sur fond de charte : le fichier téléchargé. */
+  /** Ticket au format POS-58 (fond blanc, noir pur) : le fichier téléchargé, prêt à imprimer. */
   download: Blob;
   /** Dimensions logiques du ticket (pour réserver la place avant le chargement de l'image). */
   width: number;
@@ -555,9 +737,11 @@ export interface RenderedReceipt {
 }
 
 export async function renderReceipt(model: TicketModel, theme: TicketTheme = readTicketTheme()): Promise<RenderedReceipt> {
-  const ticket = renderTicketCanvas(model, theme);
-  const [preview, download] = await Promise.all([toBlob(ticket), toBlob(renderDownloadCanvas(ticket, theme))]);
-  return { preview, download, width: ticket.width / TICKET_SCALE, height: ticket.height / TICKET_SCALE };
+  const [, logo] = await Promise.all([ensureTicketFonts(), loadBrowserLogo()]);
+  const paper = renderTicketCanvas(browserCanvas, model, theme, logo, 'paper');
+  const flat = renderTicketCanvas(browserCanvas, model, THERMAL_THEME, logo, 'flat');
+  const [preview, download] = await Promise.all([toBlob(paper), toBlob(flat)]);
+  return { preview, download, width: paper.width / TICKET_SCALE, height: paper.height / TICKET_SCALE };
 }
 
 /** Lance le téléchargement d'un fichier déjà en mémoire (aucun appel réseau). */

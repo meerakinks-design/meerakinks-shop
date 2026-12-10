@@ -75,7 +75,6 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
   const socialLines = contacts.filter(isSocial).map(contactLine);
   const contactLines = contacts.filter((contact) => !isSocial(contact)).map(contactLine);
   if (!contacts.some((contact) => /^mailto:/i.test(contact.href))) contactLines.push(`- **E-mail** : ${COMMON.contactEmail}`);
-  const deliveryServices = AIDE.delivery.services.items.map((item) => (item.startsWith('Un ') ? lowerFirst(item) : item)).join(', ');
   const feeLine = (zone: 'ABIDJAN' | 'INTERIOR' | 'INTERNATIONAL') => `${DELIVERY_FEE_LABELS[zone]} : ${deliveryFeeDisplay(zone).replace(/[\u202f\u00a0]/g, ' ')}`;
   const colorsSummary = COLOR_ORDER.map((key) => `${GAMMES[key].label.toLowerCase()} = ${GAMMES[key].need}`).join(', ');
   const duos = BUNDLES.filter((bundle) => bundle.type === 'duo');
@@ -121,7 +120,7 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     `- **Paiement à Abidjan** : ${paymentAbidjan(depositAmount).replace(/^À Abidjan : /, '')}`,
     `- **Paiement hors d’Abidjan (ailleurs en Côte d’Ivoire) et à l’international (hors Côte d’Ivoire)** : ${ORDER_NOTICE_OUTSIDE.replace(/^Pour les commandes provenant de l’intérieur du pays ou de l’étranger : /, '')}`,
     `- **Frais de livraison** : selon la zone (et la commune à Abidjan) — ${feeLine('ABIDJAN')} ; ${feeLine('INTERIOR')} ; ${feeLine('INTERNATIONAL')}. ${DELIVERY_FEES_NOTE}`,
-    `- **Qui livre** : selon la destination, ${deliveryServices} (voir [Aide](${link(PUBLIC_ROUTES.helpDelivery)})).`,
+    `- **Organisation des livraisons** : voir la page [Aide](${link(PUBLIC_ROUTES.helpDelivery)}).`,
     `- **Délais** : indicatifs, jamais garantis ; ils sont précisés par l’équipe (voir la [FAQ](${link(FAQ_ANCHOR)})).`,
     `- **Disponibilité** : l’état de chaque soin est affiché sur la fiche produit, sans quantité : « ${STOCK_LABELS.high} », « ${STOCK_LABELS.low} » (moins de 5 en rayon) ou « ${STOCK_LABELS.out} » (ajout au panier impossible). L’équipe met cet état à jour elle-même. Un duo ou la gamme complète est disponible tant que chacun de ses soins l’est. Le stock est réservé à l’enregistrement de la commande et remis en rayon si elle est annulée.`,
     '- **Monnaie** : les prix sont en FCFA. Le site peut afficher une conversion indicative dans une autre monnaie ; le paiement se fait toujours en FCFA.',
@@ -156,7 +155,7 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     '',
     'Les prix ci-dessus sont ceux du catalogue au moment de la publication de ce fichier, en FCFA ; ils peuvent évoluer, la fiche produit fait foi, y compris pour la disponibilité. Ne rien affirmer sur un soin au-delà de ce qui est écrit sur sa fiche.',
     '',
-    'La commande se fait sur le site ; la confirmation et le suivi arrivent par e-mail, et l’équipe n’écrit sur WhatsApp qu’en cas de souci. Ne jamais donner de numéro de paiement : il est communiqué uniquement par l’équipe après confirmation de la commande. Les délais de livraison sont indicatifs, et les frais de livraison donnés « à partir de » sont des repères : le montant définitif est confirmé par l’équipe.',
+    'La commande se fait sur le site ; la confirmation et le suivi arrivent par e-mail. Pour une commande hors de Côte d’Ivoire, WhatsApp s’ouvre vers l’équipe avec le message de commande déjà rédigé : elle confirme les frais d’expédition et le total. Sinon, l’équipe n’écrit sur WhatsApp qu’en cas de souci. Ne jamais donner de numéro de paiement : il est communiqué uniquement par l’équipe après confirmation de la commande. Les délais de livraison sont indicatifs, et les frais de livraison donnés « à partir de » sont des repères : le montant définitif est confirmé par l’équipe.',
     '',
     `Écrire la marque « ${COMMON.brand} », avec le tréma.`,
   ];

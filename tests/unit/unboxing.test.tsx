@@ -239,7 +239,7 @@ describe('feuille de style du coffret', () => {
   it('les pièces sont posées au centre de leur position, avec rotation et miroirs pilotés par des variables', () => {
     const piece = rule(css, '.unboxing-piece {');
     expect(piece).toContain('position: absolute');
-    expect(piece).toMatch(/translate\(-50%, -50%\) rotate\(var\(--r, 0deg\)\) scale\(var\(--fx, 1\), var\(--fy, 1\)\)/);
+    expect(piece).toMatch(/translate\(-50%, -50%\) rotate\(var\(--r, 0deg\)\) scale\(calc\(var\(--fx, 1\) \* var\(--k, 1\)\), calc\(var\(--fy, 1\) \* var\(--k, 1\)\)\)/);
     // Le composant écrit bien ces variables.
     const component = read('src/components/shop/ScrollUnboxing.tsx');
     for (const variable of ["'--r'", "'--fx'", "'--fy'", "'--on'", "'--arrow'"]) expect(component, variable).toContain(variable);
@@ -255,6 +255,54 @@ describe('feuille de style du coffret', () => {
     expect(reduced).toMatch(/\.unboxing-stage\s*\{[^}]*position:\s*relative/);
     expect(reduced).toMatch(/\.unboxing-tag\[data-on='false'\]\s*\{\s*visibility:\s*visible/);
     expect(css).toMatch(/\.unboxing\[data-still\] \.unboxing-tag\[data-on='false'\]\s*\{\s*visibility:\s*visible/);
+  });
+});
+
+// 9 déc. 2026 : la vidéo scroll driven est en PLEIN ÉCRAN sur ordinateur et sur téléphone (cadre = écran, image en « cover »).
+describe('plein écran du coffret (ordinateur et téléphone)', () => {
+  const css = read('src/styles/unboxing.css');
+  const component = read('src/components/shop/ScrollUnboxing.tsx');
+
+  it('le cadre couvre toute la scène : en absolu sur tout l’écran, sans bordure, sans coins arrondis, sans ombre ni largeur plafonnée', () => {
+    const frame = rule(css, '.unboxing-frame {');
+    expect(frame).toMatch(/position:\s*absolute;\s*inset:\s*0/);
+    expect(frame).not.toMatch(/border|radius|box-shadow|1240px|aspect-ratio|min\(/);
+  });
+
+  it('la scène épinglée fait exactement la hauteur de l’écran (100svh), y compris sans épinglage (moins d’animations)', () => {
+    expect(rule(css, '.unboxing-stage {')).toMatch(/height:\s*100svh/);
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reduced).toMatch(/\.unboxing-stage\s*\{[^}]*height:\s*100svh/);
+    expect(css).toMatch(/\.unboxing\[data-still\] \.unboxing-stage\s*\{[^}]*height:\s*100svh/);
+  });
+
+  it('les étiquettes sont posées sur la « planche » : l’image entière telle que le canvas la dessine en cover (max écran / hauteur x format), centrée', () => {
+    const art = rule(css, '.unboxing-art {');
+    expect(art).toContain('width: max(100%, calc(100svh * var(--frame-ratio)))');
+    expect(art).toContain('aspect-ratio: var(--frame-ratio)');
+    expect(art).toMatch(/left:\s*50%;\s*top:\s*50%;\s*translate:\s*-50% -50%/);
+    expect(css).toMatch(/\.unboxing-tag\s*\{[^}]*translate:\s*var\(--dx, 0px\) var\(--dy, 0px\)/);
+    // Le format des images reste celui des vidéos : 16/9 sur ordinateur, 9/16 en portrait.
+    expect(css).toContain('--frame-ratio: 1.7778');
+    expect(css).toContain('--frame-ratio: 0.5625');
+  });
+
+  it('le rendu serveur place les étiquettes dans la planche, elle-même dans le cadre', () => {
+    const html = renderToStaticMarkup(<ScrollUnboxing />);
+    expect(html.indexOf('class="unboxing-frame"')).toBeGreaterThan(-1);
+    expect(html.indexOf('class="unboxing-art"')).toBeGreaterThan(html.indexOf('class="unboxing-frame"'));
+    expect(html.indexOf('class="unboxing-tags"')).toBeGreaterThan(html.indexOf('class="unboxing-art"'));
+  });
+
+  it('le composant recale les étiquettes rognées, les réduit de la part rognée et plafonne le canvas', () => {
+    for (const piece of ['fitLabels', "'--dx'", "'--dy'", "'--k'", 'MAX_CANVAS_SIDE', 'LABEL_EDGE', 'fitRef.current()']) expect(component, piece).toContain(piece);
+    // Le canvas est dessiné en « cover » (l'image remplit l'écran) et jamais plus grand que le plafond.
+    expect(component).toContain('Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight)');
+    expect(component).toContain('MAX_CANVAS_SIDE / Math.max(1, box.width, box.height)');
+  });
+
+  it('la mesure ne reste pas dans l’écran de défilement : aucun overflow sur la scène, la piste ni la section (sinon l’épinglage disparaît)', () => {
+    expect(css).not.toMatch(/\.unboxing(-stage|-track)?\s*\{[^}]*overflow/);
   });
 });
 

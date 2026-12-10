@@ -37,6 +37,28 @@ describe('classement et podium (rendu)', () => {
     expect(html).toContain('aria-label="2e"');
   });
 
+  it('remplace les numéros 1-2-3 par 🥇🥈🥉 et couronne le n°1 ; le rang reste annoncé en toutes lettres, les emoji sont décoratifs', () => {
+    const html = renderToString(<SmashLeaderboard ranking={ready(ENTRIES)} me={null} onRetry={() => {}} />);
+    const podium = html.slice(html.indexOf('smash-podium'), html.indexOf('</ol>'));
+    for (const [place, medal] of [['1', '🥇'], ['2', '🥈'], ['3', '🥉']] as const) {
+      const item = podium.slice(podium.indexOf(`data-place="${place}"`));
+      expect(item.slice(0, item.indexOf('</li>'))).toContain(`<span aria-hidden="true">${medal}</span>`);
+    }
+    expect(podium.match(/👑/g)).toHaveLength(1);
+    expect(podium.indexOf('👑')).toBeGreaterThan(podium.indexOf('data-place="1"'));
+    expect(podium.indexOf('👑')).toBeLessThan(podium.indexOf('data-place="2"'));
+    expect(podium).not.toMatch(/<span aria-hidden="true">[123]<\/span>/);
+    expect(html).toContain('aria-label="3e"');
+    expect(plain(podium)).toContain('Awa 2 min 5 s 900 score'); // la couronne et les médailles ne gênent pas la lecture
+  });
+
+  it('au-delà du podium, les rangs restent des numéros (pas de médaille dans le tableau)', () => {
+    const html = renderToString(<SmashLeaderboard ranking={ready(ENTRIES)} me={null} onRetry={() => {}} />);
+    const table = html.slice(html.indexOf('<table'));
+    expect(table).toContain('<th scope="row">4</th>');
+    expect(table).not.toMatch(/🥇|🥈|🥉|👑/);
+  });
+
   it('range la suite (4e et plus) dans un vrai tableau accessible, avec la règle de classement et le total', () => {
     const html = renderToString(<SmashLeaderboard ranking={ready(ENTRIES, 57)} me={null} onRetry={() => {}} />);
     expect(html).toContain('<table');

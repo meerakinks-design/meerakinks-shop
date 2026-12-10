@@ -1,10 +1,55 @@
+# Rapport des modifications : MAJ du 9–10 décembre 2026 (3e lot) — expédition internationale (poids du colis, frais confirmés par la vendeuse, tout par WhatsApp) ; coffret en plein écran ; témoignages en sens contraires ; fusion de vos deux zips (sauvegardes / retours / emojis, puis ticket POS-58 et vente sur place)
+
+Base : **la livraison du 8 décembre (2e lot, témoignages sur deux colonnes)**. Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Une migration** (`20261209000000_parcel_weight`, une colonne facultative), **une dépendance** à installer (`@napi-rs/canvas`, pour le ticket 58 mm de votre zip), rien à supprimer. Détail du flux international : `docs/EXPEDITION-INTERNATIONALE.md`.
+
+## 1. Expédition internationale (décisions du 8 décembre, mises en œuvre)
+- **Toute commande hors de Côte d'Ivoire** (Afrique comprise) : la commande est **enregistrée**, puis la cliente est **envoyée sur le WhatsApp de la vendeuse** avec un message prérempli (référence, coordonnées, articles, poids estimé, fourchette, « frais et total à confirmer »). Le paiement en ligne (SasPay) est coupé pour l'international.
+- **WhatsApp ET e-mail obligatoires** pour commander (formulaire, contrôle du navigateur et du serveur).
+- **Fourchette indicative** annoncée partout : **de 6 500 à 12 000 FCFA jusqu'à 1 kg ; à partir de 12 000 FCFA, selon le poids, au-delà**. Remplace « à partir de 6 000 FCFA » dans le panier, le formulaire, la confirmation, les e-mails, le reçu, les conditions de vente, la politique de confidentialité, la FAQ, la page Aide, `llms.txt` et le back-office (zones de livraison).
+- **Poids du colis** : calculé par le serveur (jamais par le navigateur) à partir du **poids saisi dans la fiche produit** (Produits › Poids) ou, à défaut, d'une **estimation** (`src/content/poids.ts`) ; un duo ou la gamme complète pèse la somme de ses soins ; **150 g de carton** par colis. Enregistré sur la commande (`Order.parcelWeightGrams`). Un article sans poids connu rend le colis « à peser » : aucun poids inventé.
+- **Abidjan** : le total est précédé de **« environ »** (les frais vont de 1 000 à 2 500 FCFA selon la commune).
+- **Back-office** : sur une commande internationale, la fiche montre le pays, la ville, le **poids du colis** et la fourchette ; la section **« Frais d'expédition »** permet à la vendeuse de **saisir le montant confirmé** ; le **total, le reçu et le statut de paiement se recalculent**, l'historique et le journal d'audit gardent la trace. Corrections possibles tant que la commande n'est pas livrée, **sans descendre sous ce qui est déjà encaissé**.
+- **Vente sur place** (votre nouvel onglet « Reçu ») : une expédition à l'étranger est saisie avec le **minimum de la grille (6 500 FCFA)**, que la vendeuse corrige ensuite depuis la fiche de la commande.
+- **Anciennes commandes** : celles enregistrées à 6 000 FCFA gardent leur affichage « à partir de 6 000 FCFA » (rien n'est modifié en base).
+- Fichiers principaux : `src/content/livraison.ts`, `src/content/poids.ts`, `src/lib/shop/shipping-weight.ts`, `order-message.ts`, `whatsapp.ts`, `online-payment.ts`, `order-admin.ts`, `src/server/services/orders.service.ts`, `quote.service.ts`, `orders-admin.service.ts`, `src/app/api/v1/admin/orders/[id]/delivery-fee/route.ts`, `CartModal.tsx`, `CheckoutForm.tsx`, `OrderSummary.tsx`, `OrderSideForms.tsx`, `DeliveryZonesManager.tsx`, `commandes/[id]/page.tsx`.
+
+## 2. Coffret au scroll : plein écran sur ordinateur et téléphone
+- La vidéo du coffret occupe **tout l'écran** (cadre « cover », hauteur dynamique du téléphone), avec les noms des produits repositionnés pour rester dans le cadre visible (`fitLabels`). Détail et réglages : `docs/SCROLL-COFFRET.md`.
+- ⚠️ Les images actuelles font 640 × 360 (16/9) et 360 × 640 (9/16) : agrandies en plein écran, elles paraissent un peu douces. Des images plus grandes (1280 × 720 et 720 × 1280) règlent cela sans toucher au code.
+
+## 3. Témoignages sur ordinateur : colonnes en sens contraires
+- La colonne de gauche et celle de droite vont **dans des sens opposés** et **s'inversent selon le sens du défilement** ; téléphone inchangé. Réglage : `laneSign` dans `src/lib/shop/kinetic-loop.ts` ; description dans `docs/TEMOIGNAGES.md`.
+
+## 4. Fusion de vos deux zips
+- **Sauvegardes Neon, retours clients, emojis du classement** (zip du 8 décembre) : fusionnés avec mon travail ; quelques corrections de compatibilité (ordre du coffret avant les chiffres clés, tests de route qui rechargent les modules, tests dont les libellés avaient changé).
+- **Ticket POS-58 et vente sur place** (zip du 10 décembre, 62 fichiers) : fusionné. Conflits résolus à la main sur 6 fichiers (`unboxing.ts`, `email-templates.ts`, `orders.service.ts`, `receipt-ticket.ts`, `legal-pages.test.ts`, `llms-txt.test.ts`), en gardant **vos** changements (ticket PNG, onglet Reçu, menu mobile du back-office, logos cliquables, plus aucun nom de transporteur, Mousse Kinky 300 ml) et **les miens** (international). Le ticket du reçu affiche aussi le poids du colis pour une expédition internationale.
+- Deux tests de votre zip réparés : celui des étapes numérotées du courriel (le texte compte **trois** étapes, le test en attendait quatre) et celui des notifications (un simulacre d'échec de l'image du ticket fuyait d'un test à l'autre).
+- Poids estimé de la **Mousse Kinky passé à 380 g** (300 ml au lieu de 250 ml).
+
+## À faire chez vous (dans cet ordre)
+1. Extraire le zip par-dessus le projet.
+2. `npm install` : ajoute `@napi-rs/canvas` (ticket 58 mm). Le fichier `package-lock.json` n'est pas dans le zip : c'est votre `npm install` qui le met à jour.
+3. `npx prisma migrate deploy` (migration `20261209000000_parcel_weight`, colonne facultative ; rien n'est supprimé), puis `npx prisma generate`.
+4. `npm run db:seed:catalogue -- --sync` (comme indiqué dans votre zip : photo et contenance 300 ml de la Mousse Kinky).
+5. `npm run typecheck`, `npm test`, `npm run build`.
+6. **Peser les six soins emballés** et saisir les poids dans Produits › Poids (les estimations de `poids.ts` sont à confirmer).
+7. Variables d'environnement : ce lot n'en ajoute aucune. Celles de votre zip du 8 décembre (`BACKUP_ENCRYPTION_KEY`, facultatif `BACKUP_EMAIL_COPY_TO`, `NEXT_PUBLIC_FEEDBACK_ENABLED`) sont décrites dans `.env.example`, qui est dans le zip.
+
+## Vérifié, et ce qui ne l'est pas
+- Suite de tests complète comparée à la base : **aucun nouvel échec** ; tests ajoutés ou mis à jour pour le flux international, le poids (`shipping-weight.test.ts`), les frais saisis par la vendeuse (schéma, route, service) et les textes. Les tests de services qui dépendent de Prisma ont été exécutés avec un faux client Prisma (le vrai client ne peut pas être généré ici).
+- **Non testé ici** : base de données réelle et migration, navigateur sur le panier / le formulaire / la fiche commande (vérifiés par rendu serveur et tests, pas à l'écran), envoi réel des e-mails (Resend), WhatsApp, déploiement Vercel, rendu du ticket sur l'imprimante. Rien n'est déployé.
+- Échecs déjà présents dans votre base, sans rapport avec ce lot : `catalogue.test` (photo `elixir-wunter-1.webp` absente du dossier), `llms-txt` (liens absolus selon l'environnement), `showcase.test`, `order-message` (la note du client à plusieurs lignes est séparée par une virgule).
+- À savoir : la cliente ne reçoit **pas** d'e-mail automatique quand la vendeuse confirme les frais (la suite se passe sur WhatsApp) ; `LEGAL_LAST_UPDATED` (« 5 décembre 2026 ») n'a pas été changé : à vous de décider si la date des pages légales doit bouger ; `public/loader/mousse-kinky.webp` et `public/about/mousse-kinky-sans-fond.webp` montrent encore l'ancienne étiquette 250 ml.
+
+---
+
 # Rapport des modifications : MAJ du 8 décembre 2026 (2e lot) — témoignages sur ordinateur en deux colonnes avec l'affiche fixe au milieu ; « Brume » rapproché du flacon dans le coffret ; trait orange du scroll retiré
 
 Base : **la livraison du 8 décembre (témoignages en boucle)**. Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Aucune migration, aucune dépendance ajoutée, rien à supprimer, rien à envoyer sur Cloudinary.**
 
 ## 1. Témoignages sur ordinateur : deux colonnes, l'affiche reste fixe au milieu
 - **Ordinateur (≥ 900 px)** : il n'y a plus que **deux colonnes qui tournent** (gauche et droite) ; **l'affiche des soins ne bouge plus** : elle est posée **fixe au milieu**, centrée dans la fenêtre. Les retours de l'ancienne colonne du milieu sont **répartis dans les deux colonnes** (un retour après l'autre : le plus récent en haut à gauche, le suivant en haut à droite…).
-- **Sens** (inchangé pour la gauche et la droite) : page défilée vers le **haut**, les deux colonnes **montent** ; page défilée vers le **bas**, les deux **descendent**. Mesuré dans Chromium : **[+180, +180] px/s** vers le bas, **[−174, −174] px/s** vers le haut. Les deux colonnes allant dans le même sens, c'est le seul réglage : `laneSign` dans `src/lib/shop/kinetic-loop.ts` (pour que la colonne de droite aille à contre-sens de celle de gauche, il suffit de lui donner le signe opposé).
+- **Sens** : voir le chapitre « 3e lot » plus haut (les deux colonnes vont désormais en **sens contraires**). Réglage : `laneSign` dans `src/lib/shop/kinetic-loop.ts`.
 - **Téléphone : rien ne change** (trois lignes horizontales, la ligne du milieu à contre-sens, pas d'affiche). Mesuré : **[+35, −35, +35] px/s** au repos, sens inversé quand on remonte.
 - Le fondu en haut et en bas ne touche plus que les colonnes : **l'affiche reste entière**. Avec « Réduire les animations » : deux colonnes et l'affiche, à l'arrêt, sans aucune boucle.
 - Le nombre de pistes est choisi **dans le navigateur** (il sait si l'écran est un ordinateur) : le HTML du serveur garde la mise en page sûre à trois pistes, avec chaque retour **une seule fois** ; sur ordinateur, la page passe à deux colonnes aussitôt après le chargement (la section est bien plus bas dans la page : rien ne se voit). Sans JavaScript sur ordinateur : trois colonnes de retours, sans l'affiche.

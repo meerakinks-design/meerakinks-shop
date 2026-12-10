@@ -1,0 +1,76 @@
+/* Retours clients : bouton « Avis », fenêtre, notes en étoiles, étoiles dynamiques de la landing. Couleurs : jetons de tokens.css uniquement. */
+
+/* ---- Bouton flottant, posé AU-DESSUS du bouton WhatsApp (3,5 rem de haut + 0,75 rem d'écart) ---- */
+.fb-fab { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 36; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-width: 3.5rem; min-height: 3.5rem; padding: 0 0.9rem; border: 2px solid var(--color-brown); border-radius: 999px; background: var(--color-surface); color: var(--color-brown); font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 0.6rem 1.5rem rgb(127 63 32 / 0.3); -webkit-tap-highlight-color: transparent; transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease; }
+body:has(.wa-fab) .fb-fab { bottom: calc(1rem + 3.5rem + 0.75rem + env(safe-area-inset-bottom, 0px)); }
+.fb-fab:hover { background: var(--color-brown); color: var(--color-beige); transform: translateY(-2px); }
+.fb-fab:focus-visible { outline: 3px solid var(--color-brown); outline-offset: 3px; }
+.fb-fab-mark { font-size: 1.05rem; letter-spacing: 0.02em; }
+.fb-fab-label { display: inline-block; max-width: 0; margin-left: -0.6rem; overflow: hidden; white-space: nowrap; opacity: 0; font-size: 1rem; transition: max-width 0.3s ease, margin-left 0.3s ease, opacity 0.2s ease; }
+@media (min-width: 700px) {
+  .fb-fab { right: 1.5rem; bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
+  body:has(.wa-fab) .fb-fab { bottom: calc(1.5rem + 3.5rem + 0.75rem + env(safe-area-inset-bottom, 0px)); }
+}
+@media (hover: hover) { .fb-fab:hover .fb-fab-label, .fb-fab:focus-visible .fb-fab-label { max-width: 7rem; margin-left: 0; opacity: 1; } .fb-fab:hover, .fb-fab:focus-visible { padding-right: 1.25rem; } }
+/* Fiche produit : la barre d'achat collante fait monter les deux boutons (comme .wa-fab dans ui.css). */
+body:has(.sticky-buy.is-visible) .fb-fab { bottom: calc(5.5rem + 3.5rem + 0.75rem + env(safe-area-inset-bottom, 0px)); }
+body:has(.sticky-buy.is-visible):not(:has(.wa-fab)) .fb-fab { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 900px) {
+  body:has(.sticky-buy.is-visible) .fb-fab { bottom: calc(1.5rem + 3.5rem + 0.75rem + env(safe-area-inset-bottom, 0px)); }
+  body:has(.sticky-buy.is-visible):not(:has(.wa-fab)) .fb-fab { bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { .fb-fab, .fb-fab-label { transition: none; } .fb-fab:hover { transform: none; } }
+
+/* ---- Fenêtre ---- */
+.fb-modal { width: min(32rem, calc(100% - 1.5rem)); max-width: none; max-height: calc(100vh - 1.5rem); max-height: calc(100dvh - 1.5rem); margin: auto; padding: 0; border: 0; background: transparent; color: var(--color-brown); overflow: visible; }
+.fb-modal:not([open]) { display: none; }
+.fb-modal::backdrop { background: rgb(74 34 16 / 0.72); }
+.fb-panel { display: grid; gap: 1rem; max-height: calc(100vh - 1.5rem); max-height: calc(100dvh - 1.5rem); padding: 1.25rem; overflow-y: auto; overscroll-behavior: contain; border: 2px solid var(--color-brown); border-radius: 1.25rem; background: var(--color-surface); box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.35); }
+.fb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.fb-title { margin: 0; font-size: 1.4rem; line-height: 1.2; }
+.fb-intro, .fb-hint, .fb-counter { margin: 0; color: var(--color-text-muted); font-size: 0.9rem; }
+.fb-hint { display: block; margin-top: 0.15rem; }
+.fb-counter { text-align: right; font-size: 0.8rem; }
+.fb-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border: 1.5px solid var(--color-border); border-radius: 50%; background: transparent; color: var(--color-brown); font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.fb-close:hover { background: var(--color-beige); }
+.fb-close:focus-visible, .fb-panel :is(input, textarea, button, select):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.fb-field { display: grid; gap: 0.35rem; }
+.fb-field label, .fb-panel legend { font-weight: 700; }
+.fb-panel :is(input[type='text'], input[type='email'], input[type='tel'], textarea) { width: 100%; min-height: 2.75rem; padding: 0.6rem 0.8rem; border: 1.5px solid var(--color-border); border-radius: 0.75rem; background: #fff; color: var(--color-brown-deep); font: inherit; }
+.fb-panel textarea { resize: vertical; min-height: 6rem; }
+.fb-panel [aria-invalid='true'] { border-color: var(--color-danger); }
+.fb-panel fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.fb-topic-grid { display: grid; gap: 0.25rem 1rem; margin-top: 0.4rem; }
+@media (min-width: 30rem) { .fb-topic-grid { grid-template-columns: 1fr 1fr; } }
+.fb-check { display: flex; align-items: flex-start; gap: 0.65rem; min-height: 2.75rem; padding: 0.4rem 0; cursor: pointer; }
+.fb-check input { flex: none; width: 1.35rem; height: 1.35rem; margin-top: 0.15rem; accent-color: var(--color-orange); }
+.fb-sub { display: grid; gap: 0.75rem; margin-left: 0.5rem; padding-left: 1rem; border-left: 3px solid var(--color-peach); }
+.fb-submit { justify-self: stretch; min-height: 3.25rem; }
+/* Champ piège : hors écran, invisible, hors tabulation (jamais display:none : certains robots l'ignorent alors). */
+.fb-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) { .fb-modal[open] .fb-panel { animation: fb-in 0.22s ease-out both; } }
+@keyframes fb-in { from { opacity: 0; transform: translateY(0.75rem); } to { opacity: 1; transform: none; } }
+
+/* ---- Choix d'une note : radios réelles, étoiles en habillage ---- */
+.rating-field { display: grid; gap: 0.4rem; }
+.rating-hint { margin: 0; color: var(--color-text-muted); font-size: 0.875rem; }
+.rating-stars { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.25rem; }
+.rating-star { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; font-size: 2rem; line-height: 1; color: var(--color-border); cursor: pointer; transition: color 0.12s ease, transform 0.12s ease; }
+.rating-star input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rating-star.is-on { color: var(--color-gold-orange); }
+.rating-star:hover { transform: scale(1.12); }
+.rating-star:has(input:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 1px; border-radius: 0.6rem; }
+.rating-name { min-width: 6rem; margin-left: 0.4rem; font-weight: 700; font-size: 0.9rem; }
+.rating-clear { border: 0; background: none; color: var(--color-text-muted); font: inherit; font-size: 0.85rem; text-decoration: underline; cursor: pointer; min-height: 2.75rem; }
+@media (prefers-reduced-motion: reduce) { .rating-star { transition: none; } .rating-star:hover { transform: none; } }
+
+/* ---- Étoiles dynamiques (moyenne au proportionnel) ---- */
+.stars-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem 0.9rem; margin: 0 0 1.25rem; }
+.stars-fill { position: relative; display: inline-block; font-size: 1.9rem; line-height: 1; letter-spacing: 0.08em; white-space: nowrap; }
+.stars-fill-base { color: var(--color-border); }
+.stars-fill-top { position: absolute; inset: 0 auto 0 0; overflow: hidden; color: var(--color-gold-orange); white-space: nowrap; }
+.stars-summary-text { color: var(--color-brown); font-size: 1rem; }
+
+/* ---- Invitation sur la confirmation de commande ---- */
+.order-feedback { display: grid; gap: 0.6rem; justify-items: start; margin: 1.25rem 0; padding: 1rem 1.1rem; border: 1.5px dashed var(--color-border); border-radius: 1rem; background: var(--color-surface); }
+.order-feedback p { margin: 0; }

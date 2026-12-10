@@ -1,3 +1,4 @@
+import { FEEDBACK_RETENTION } from '@/lib/constants/feedback';
 import { ANALYTICS_DETAIL_RETENTION_DAYS, CUSTOMER_RETENTION_MONTHS, RATE_LIMIT_FINGERPRINT_MAX_DAYS } from '@/lib/constants/retention';
 import { DATA_AUTHORITY } from '@/content/legal-details';
 import { PENDING_PURGE_DAYS } from '@/lib/constants/newsletter';
@@ -37,6 +38,7 @@ export function privacySections(options: { homeAnalytics: boolean }): LegalSecti
         'Quand vous nous écrivez avec le formulaire de contact : le sujet, votre nom, votre numéro WhatsApp ou votre adresse email selon la façon dont vous voulez recevoir la réponse, la référence de votre commande si vous la donnez et votre message. Il est envoyé par email à notre équipe ; il n’est pas enregistré dans la base du site.',
         'Quand vous nous écrivez par WhatsApp, y compris avec le bouton « Assistance » : votre message et votre numéro passent par WhatsApp, selon ses propres règles.',
         'Quand vous vous inscrivez à nos offres (bas de page, ou case à cocher du formulaire de contact ou de commande) : votre adresse email, la date de votre accord, la façon dont vous vous êtes inscrite et, tant que vous n’avez pas cliqué sur le lien de confirmation reçu par email, rien d’autre : aucune offre ne vous est envoyée avant cette confirmation.',
+        'Quand vous donnez votre avis (bouton « Avis ») : vos notes, les sujets cochés et votre message. Seulement si vous le choisissez : une adresse email ou un numéro pour qu’on vous réponde, la référence de votre commande (pour savoir que vous avez commandé), et votre prénom si vous acceptez que votre message soit affiché sur le site. Aucune adresse de connexion n’est gardée avec l’avis.',
         `Quand vous jouez au mini-jeu Cosmetic Smash : sans pseudo, aucune partie n’est enregistrée. Si vous choisissez un pseudo (${SMASH_PSEUDO.minLength} à ${SMASH_PSEUDO.maxLength} caractères) pour le classement, nous gardons ce pseudo, vos parties (date, durée, score et nombre de pots tranchés), votre meilleur résultat et la date de votre dernière partie. Un repère choisi au hasard, gardé dans votre navigateur, permet de vous retrouver : nous n’en gardons qu’une version brouillée. Ne mettez pas votre vrai nom ni votre téléphone dans un pseudo : il est visible par tous.`,
         'Le site ne demande aucun numéro de carte bancaire.',
         `Quand vous visitez le site : l’hébergeur voit des informations de base (l’adresse de votre connexion, la date, la page demandée) pour afficher le site et le protéger. Pour éviter les abus (commandes répétées, tentatives de connexion), le site compte vos demandes pendant 10 minutes à 1 heure, à partir d’une version brouillée de votre connexion et de votre numéro de téléphone, et non des valeurs elles-mêmes. Cette version brouillée est effacée automatiquement au plus tard ${RATE_LIMIT_FINGERPRINT_MAX_DAYS} jours après.`,
@@ -57,6 +59,7 @@ export function privacySections(options: { homeAnalytics: boolean }): LegalSecti
         'Préparer votre reçu et suivre les paiements.',
         'Vous envoyer nos offres et promotions par email, uniquement si vous vous y êtes inscrite et avez confirmé votre inscription.',
         'Faire fonctionner le classement du mini-jeu : afficher les meilleurs pseudos et vérifier que les scores sont possibles, seulement si vous choisissez un pseudo.',
+        'Lire vos avis pour améliorer le site et le service, calculer la note moyenne affichée sur la page d’accueil, et vous répondre si vous l’avez demandé.',
         'Protéger le site contre les abus.',
         'Mesurer l’audience du site pour l’améliorer, uniquement si vous l’acceptez.',
       ],
@@ -77,15 +80,17 @@ export function privacySections(options: { homeAnalytics: boolean }): LegalSecti
       paragraphs: [],
       items: [
         'Notre équipe et les personnes que nous autorisons à gérer les commandes.',
-        'Le livreur ou le service de livraison que nous choisissons selon votre destination (Licy Express, Yango, Zoliv Express ou un livreur personnel) : votre nom, votre téléphone et votre adresse, pour vous livrer.',
+        'Le livreur ou le service de livraison que nous choisissons selon votre destination : votre nom, votre téléphone et votre adresse, pour vous livrer.',
         'Vercel : il héberge le site, c’est-à-dire qu’il le garde accessible sur internet, et il mesure l’audience si vous l’acceptez.',
         'Neon : le service où sont enregistrées les commandes.',
+        'Sauvegardes : chaque semaine, une copie de nos données (dont vos informations de commande) est envoyée par email, en fichier chiffré et en tableau, à notre équipe. Nous gardons ces copies environ 30 jours.',
         'Resend : il envoie les emails (confirmation et suivi de votre commande, à l’adresse email que vous avez donnée, messages du formulaire de contact, alertes pour notre équipe et, si vous êtes inscrite, nos offres).',
         'Cloudinary : il affiche les photos des produits et les captures d’écran de retours de clientes.',
         'Google Traduction : seulement si vous avez activé les préférences ET choisissez une autre langue que le français dans le menu. Google traduit alors les textes de la page et reçoit votre demande, comme tout site que vous visitez, selon ses propres règles. En français, rien n’est envoyé à Google.',
         'ExchangeRate-API : il fournit les taux de change pour afficher les prix dans votre devise. C’est le serveur du site qui les demande : rien sur vous ne lui est transmis.',
         'WhatsApp : si vous nous écrivez par WhatsApp, votre message passe par ce service, selon ses propres règles. Il en va de même si vous suivez nos liens vers Instagram, TikTok ou Facebook : ces services appliquent leurs propres règles.',
         'Le public : les retours de clientes affichés sur le site (prénom ou pseudo et message, ou capture d’écran d’une conversation). Pour faire retirer un retour qui vous concerne, contactez-nous.',
+        'Le public : la note moyenne des avis (sans aucun nom) et, seulement si vous avez coché la case d’accord et après relecture par notre équipe, votre prénom et votre message. Vous pouvez demander à les faire retirer à tout moment.',
         'Le public : le classement du mini-jeu affiche, pour chaque joueur, son pseudo ainsi que la durée et le score de sa meilleure partie. Il n’affiche rien d’autre.',
         'SasPay : si vous payez en ligne, votre paiement est traité par ce service, selon ses propres règles.',
         'Wave : vous payez avec Wave, selon ses propres règles.',
@@ -107,6 +112,7 @@ export function privacySections(options: { homeAnalytics: boolean }): LegalSecti
         `Les informations de votre commande (nom, téléphone, email, adresse) sont gardées ${CUSTOMER_RETENTION_MONTHS} mois après votre dernière commande. Ensuite, elles sont rendues anonymes : votre nom, votre téléphone, votre email et votre adresse sont effacés. Nous gardons seulement les montants, les dates et les articles des commandes, sans rien qui permette de vous identifier.`,
         'Les emails envoyés à votre attention sont effacés en même temps.',
         `Votre adresse pour recevoir nos offres est gardée tant que vous restez inscrite. Une inscription que vous n’avez jamais confirmée est supprimée au bout de ${PENDING_PURGE_DAYS} jours. Si vous vous désinscrivez, nous ne gardons que votre adresse, marquée « désinscrite », pour être sûrs de ne plus vous écrire : vous pouvez demander qu’elle soit effacée.`,
+        `Vos avis : les notes et le message sont gardés, sans vos coordonnées, tant qu’ils servent à améliorer le site et à calculer la note moyenne. L’email ou le numéro que vous avez donné pour qu’on vous réponde est effacé ${FEEDBACK_RETENTION.afterTreatedDays} jours après que nous avons traité votre avis, et au plus tard ${FEEDBACK_RETENTION.maxMonths} mois après sa réception. Si vous demandez l’effacement de vos données, votre prénom et votre message sont aussi effacés.`,
         `Si vous jouez avec un pseudo : votre pseudo et votre meilleur résultat sont gardés jusqu’à ce que vous les supprimiez, ou ${SMASH_RETENTION.playerInactiveMonths} mois après votre dernière partie ; ils sont alors effacés avec tout votre historique. Le détail de vos parties est effacé au bout de ${SMASH_RETENTION.historyDays} jours, et une partie commencée mais jamais terminée au bout de ${SMASH_RETENTION.abandonedSessionHours} heures.`,
         'Vos choix sur les cookies (mesure d’audience et préférences) et la mesure d’audience ont leurs propres durées, indiquées sur la page « ' + COOKIES_TITLE + ' ».',
         ...(homeAnalytics ? [`Le détail des visites que nous mesurons est supprimé au bout de ${ANALYTICS_DETAIL_RETENTION_DAYS} jours.`] : []),

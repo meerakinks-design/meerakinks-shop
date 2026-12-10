@@ -14,6 +14,9 @@ export const ADMIN_INTERNAL_NOTE_MAX = 1000;
 export const PAYMENT_NOTE_MAX = 200;
 export const PAYMENT_MAX_AMOUNT = 100_000_000;
 
+/** Frais d'expédition internationaux saisis par la vendeuse : entier de FCFA, garde-fou contre une faute de frappe (un zéro de trop). */
+export const INTERNATIONAL_FEE_MAX = 1_000_000;
+
 /** Filtres de la liste, exprimés par des mots lisibles dans l'adresse (?statut=a-confirmer). */
 export const ORDER_DELIVERY_FILTERS = {
   'a-confirmer': 'PENDING',

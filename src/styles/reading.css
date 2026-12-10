@@ -117,10 +117,6 @@
 .aide-page .aide-zone-steps-title { margin: 0; font-size: 1rem; font-weight: 800; }
 .aide-page .aide-zone-steps { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.5rem; }
 .aide-page .aide-zone-steps li { font-size: 1rem; line-height: 1.4; }
-.aide-page .aide-services { display: grid; gap: var(--space-2); margin-top: var(--space-8); }
-.aide-page .aide-services h3, .aide-page .aide-services p { margin: 0; }
-.aide-page .aide-service-list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; padding: 0; list-style: none; }
-.aide-page .aide-service-list li { padding: 0.4rem 1rem; border: 2px solid var(--color-brown); border-radius: 999px; font-size: 1rem; font-weight: 700; }
 
 /* Page « Crédits » : le bloc AKATech Studio met son logo en grand à droite du texte (sur téléphone : sous le texte, centré). Le logo est un fichier
    sans arrière-plan : aucun fond, aucune carte, aucune ombre, il est posé directement sur le beige de la page. */

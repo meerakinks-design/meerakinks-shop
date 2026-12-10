@@ -8,9 +8,9 @@ const SHEET_NAME = 'Commandes';
 const MONEY_FORMAT = '#,##0';
 const DATE_TIME_FORMAT = 'dd/mm/yyyy hh:mm';
 
-type SheetCell = NonNullable<Cell>;
+export type SheetCell = NonNullable<Cell>;
 
-function toSheetCell(cell: ExportCell): SheetCell | null {
+export function toSheetCell(cell: ExportCell): SheetCell | null {
   if (cell === null || cell === '') return null;
   if (typeof cell === 'number') return { value: cell, type: Number, format: MONEY_FORMAT, alignVertical: 'top' };
   if (isExportDateTime(cell)) return { value: toExcelSerial(cell.at), type: Number, format: DATE_TIME_FORMAT, alignVertical: 'top' };

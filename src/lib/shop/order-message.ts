@@ -1,6 +1,7 @@
-import { ORDER_MESSAGE_ASK, ORDER_MESSAGE_ASK_OUTSIDE_AFRICA, deliveryFeeText } from '@/content/livraison';
+import { ORDER_MESSAGE_ASK, ORDER_MESSAGE_ASK_INTERNATIONAL, deliveryFeeText, internationalFeeIndication, internationalTotalIndication } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import type { OrderRecap } from '@/lib/shop/order-types';
+import { formatKilograms } from '@/lib/shop/shipping-weight';
 
 export interface OrderMessageInput extends OrderRecap {
   storeName: string;
@@ -11,8 +12,6 @@ export interface OrderMessageInput extends OrderRecap {
   note: string | null;
   /** Acompte annoncé pour une commande à Abidjan (celui de CETTE commande). */
   depositAmount: number;
-  /** Livraison hors d'Afrique : le message demande à la vendeuse de proposer les moyens de paiement disponibles. */
-  outsideAfrica?: boolean;
 }
 
 /**
@@ -25,10 +24,25 @@ export function buildOrderMessage(input: OrderMessageInput): string {
   const oneLine = (value: string) => value.replace(/\s*\n\s*/g, ', ');
   const upfront = input.upfrontAmount;
   const balance = input.total !== null && upfront !== null ? input.total - upfront : null;
-  const payment =
-    input.zoneType === 'ABIDJAN'
+  const international = input.zoneType === 'INTERNATIONAL';
+  const weight = input.parcelWeightGrams ?? null;
+  const payment = international
+    ? ['- Paiement intégral avant l’expédition, frais d’expédition compris : montant à confirmer']
+    : input.zoneType === 'ABIDJAN'
       ? [`- Acompte à verser pour confirmer : ${money(upfront ?? input.depositAmount)}`, `- Solde à régler à la livraison : ${money(balance)}`]
       : [`- Paiement intégral à régler avant l’expédition : ${money(upfront ?? input.total)}`];
+  // Expédition internationale : le poids du colis (calculé par le serveur) et la fourchette indicative, pour que la vendeuse sache ce qu'elle expédie ;
+  // les frais et le total restent « à confirmer » tant qu'elle ne les a pas saisis.
+  const parcel = international
+    ? [
+        '*COLIS ET EXPÉDITION*',
+        '',
+        `- Poids estimé du colis : ${weight === null ? 'à peser' : formatKilograms(weight)}`,
+        `- Frais d’expédition indicatifs : ${internationalFeeIndication(weight)} (à confirmer)`,
+        '',
+      ]
+    : [];
+  const totalText = international && input.total === null ? `à confirmer (${internationalTotalIndication(input.subtotal, weight)} selon les frais d’expédition)` : money(input.total);
   const lines: string[] = [
     `Bonjour l’équipe ${input.storeName},`,
     '',
@@ -46,17 +60,18 @@ export function buildOrderMessage(input: OrderMessageInput): string {
     '',
     ...input.lines.map((line) => `- ${line.name}${line.quantity > 1 ? ` (× ${line.quantity})` : ''} : ${formatFcfa(line.lineTotal)}`),
     '',
+    ...parcel,
     '*RÉCAPITULATIF*',
     '',
     `- Sous-total : ${formatFcfa(input.subtotal)}`,
-    `- Livraison : ${deliveryFeeText(input.zoneType, input.deliveryFee)}`,
-    `- Total : ${money(input.total)}`,
+    `- Livraison : ${deliveryFeeText(input.zoneType, input.deliveryFee, 'à confirmer', weight)}`,
+    `- Total : ${totalText}`,
     '',
     '*PAIEMENT*',
     '',
     ...payment,
     '',
-    input.outsideAfrica ? ORDER_MESSAGE_ASK_OUTSIDE_AFRICA : ORDER_MESSAGE_ASK,
+    international ? ORDER_MESSAGE_ASK_INTERNATIONAL : ORDER_MESSAGE_ASK,
     '',
     'Merci !',
   ];

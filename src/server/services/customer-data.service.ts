@@ -12,6 +12,7 @@ import { HttpError } from '@/server/http';
 import { logError, logInfo } from '@/server/logger';
 import { purgeExpiredAnalytics } from '@/server/services/analytics.service';
 import { auditEntry, recordAudit } from '@/server/services/audit.service';
+import { anonymizeFeedbackOfCustomer } from '@/server/services/feedback.service';
 import { deleteSubscriptionByEmail, purgePendingSubscribers } from '@/server/services/newsletter.service';
 import { purgeExpiredRateLimits } from '@/server/services/rate-limit';
 
@@ -79,6 +80,9 @@ async function anonymizeCustomerInTransaction(tx: Prisma.TransactionClient, cust
 
   // Droit à l'oubli : l'abonnement à la newsletter de cette adresse disparaît avec le reste (ses envois partent avec, en cascade).
   await deleteSubscriptionByEmail(tx, customer.email);
+
+  // Retours clients rattachés à cette fiche : coordonnées, prénom et texte effacés, retrait de l'affichage public (les notes restent dans les moyennes).
+  await anonymizeFeedbackOfCustomer(tx, customerId, now);
 
   await tx.customer.update({ where: { id: customerId }, data: anonymizedCustomerFields(customerId, now) });
   return { customerId, alreadyAnonymized: false, orders: orderIds.length, unreadableReceipts };

@@ -44,7 +44,12 @@ describe('page Aide : parcours d’une commande et organisation des livraisons',
     expect(zones[2]?.steps).toHaveLength(5);
     expect(zones[0]?.steps[1]).toMatch(/en ligne un acompte de 2.000 FCFA/);
     expect(zones[1]?.steps[2]).toContain('en ligne');
-    expect(zones[2]?.steps[2]).toContain('en ligne');
+    // International : pas de paiement en ligne ; WhatsApp s'ouvre, l'équipe confirme les frais puis le total, le règlement se fait par le moyen qu'elle propose.
+    expect(zones[2]?.steps[1]).toContain('WhatsApp');
+    expect(zones[2]?.steps[2]).toContain('frais d’expédition exacts');
+    expect(zones[2]?.steps[3]).toContain('Le paiement en ligne n’est pas proposé à l’international');
+    expect(zones[2]?.fee).toContain('indicative');
+    expect(zones[2]?.fee).not.toContain('s’ajoute automatiquement');
     expect(JSON.stringify(zones)).not.toContain('TapTapSend');
     expect(zones[1]?.payment).toContain('intégral');
     expect(deliveryZonesHelp(3500)[0]?.payment).toMatch(/3.500 FCFA/);
@@ -54,7 +59,7 @@ describe('page Aide : parcours d’une commande et organisation des livraisons',
     const text = JSON.stringify([AIDE, deliveryZonesHelp(2000)]);
     expect(text).not.toMatch(/vendeuse/i);
     expect(text).not.toContain("'");
-    expect(text).toContain('Licy Express');
+    for (const brand of ['Licy', 'Yango', 'Zoliv']) expect(text).not.toContain(brand); // aucune publicité pour une société de livraison
   });
 
   it('l’ancre « organisation-des-livraisons » existe et le panier y mène', () => {
@@ -69,23 +74,24 @@ describe('page Aide : parcours d’une commande et organisation des livraisons',
     expect(info).toContain('<details');
   });
 
-  it('annonce de 1 000 à 2 500 FCFA à Abidjan (selon la commune), 2 500 FCFA fixes à l’intérieur et « à partir de 6 000 FCFA » à l’international (selon le poids)', () => {
-    expect(DELIVERY_FEES).toEqual({ ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6000 });
+  it('annonce de 1 000 à 2 500 FCFA à Abidjan (selon la commune), 2 500 FCFA fixes à l’intérieur et « de 6 500 à 12 000 FCFA » à l’international (selon le poids)', () => {
+    expect(DELIVERY_FEES).toEqual({ ABIDJAN: 1000, INTERIOR: 2500, INTERNATIONAL: 6500 });
     expect(deliveryFeeLine('ABIDJAN')).toMatch(/Livraison à Abidjan : de 1.000 à 2.500 FCFA, selon la commune\./);
     expect(DELIVERY_FEE_IS_MINIMUM).toEqual({ ABIDJAN: true, INTERIOR: false, INTERNATIONAL: true });
-    expect(DELIVERY_FEE_MAX).toEqual({ ABIDJAN: 2500 });
+    expect(DELIVERY_FEE_MAX).toEqual({ ABIDJAN: 2500, INTERNATIONAL: 12000 });
     expect(deliveryFeeTag('ABIDJAN')).toMatch(/^de 1.000 à 2.500 FCFA$/);
     expect(deliveryFeeTag('INTERIOR')).toMatch(/^2.500 FCFA \+ commande$/);
-    expect(deliveryFeeTag('INTERNATIONAL')).toMatch(/^à partir de 6.000 FCFA \+ commande$/);
+    expect(deliveryFeeTag('INTERNATIONAL')).toMatch(/^de 6.500 à 12.000 FCFA \+ commande$/);
     expect(deliveryFeeLine('INTERIOR')).toMatch(/2.500 FCFA/);
     expect(deliveryFeeLine('INTERIOR')).not.toContain('à partir de');
-    expect(deliveryFeeLine('INTERNATIONAL')).toMatch(/Afrique et Europe\) : à partir de 6.000 FCFA, selon le poids\./);
+    expect(deliveryFeeLine('INTERNATIONAL')).toMatch(/Afrique et Europe\) : de 6.500 à 12.000 FCFA, selon le poids \(à partir de 12.000 FCFA au-delà de 1 kg\)\./);
     const [abidjan, interior, international] = deliveryZonesHelp(2000);
     expect(abidjan?.fee).toMatch(/de 1.000 à 2.500 FCFA, selon votre commune/);
     expect(abidjan?.fee).not.toMatch(/quelle que soit/);
     expect(interior?.fee).toMatch(/2.500 FCFA/);
-    expect(international?.fee).toMatch(/à partir de 6.000 FCFA, selon le poids/);
-    expect(international?.steps.join(' ')).toContain('SasPay');
+    expect(international?.fee).toMatch(/de 6.500 à 12.000 FCFA pour un colis jusqu’à 1 kg \(à partir de 12.000 FCFA au-delà de 1 kg\)/);
+    // Plus de paiement SasPay à l'international (Afrique comprise, 8 déc. 2026) : TapTap Send ou un autre moyen proposé par l'équipe.
+    expect(international?.steps.join(' ')).not.toContain('SasPay');
     expect(international?.steps.join(' ')).toContain('TapTap Send');
   });
 

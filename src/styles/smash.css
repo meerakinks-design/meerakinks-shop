@@ -251,6 +251,12 @@
 .smash-podium-rank { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--color-beige); color: var(--color-brown); font-weight: 800; }
 .smash-podium-place[data-place='1'] .smash-podium-rank { background: var(--color-gold-orange); }
 .smash-podium-place[data-place='3'] .smash-podium-rank { background: color-mix(in srgb, var(--color-terracotta) 60%, var(--color-beige)); }
+/* Médailles (emoji) : plus de pastille ronde derrière, l'emoji se suffit ; le numéro (rang 4+) garde la pastille. */
+.smash-podium-rank[data-medal='true'] { width: auto; height: auto; border-radius: 0; background: none !important; font-size: 2rem; line-height: 1; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.smash-podium-place[data-place='1'] .smash-podium-rank[data-medal='true'] { font-size: 2.5rem; }
+/* Couronne du n°1, posée avant le pseudo. */
+.smash-crown { display: block; font-size: 1.25rem; line-height: 1; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.smash-profile-line .smash-crown, .smash-player .smash-crown { display: inline; font-size: 1em; margin-right: 0.25em; }
 /* Un pseudo de 9 à 12 lettres doit tenir sur une ligne dans une marche de 90 px (téléphone) : la taille suit la largeur de l'écran. */
 .smash-podium-pseudo { font-size: clamp(0.8125rem, 3.4vw, 1rem); line-height: 1.15; }
 .smash-podium-time { font-size: 1.125rem; font-weight: 800; font-variant-numeric: tabular-nums; }

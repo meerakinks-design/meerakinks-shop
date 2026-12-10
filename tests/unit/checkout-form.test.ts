@@ -117,13 +117,17 @@ describe('focus sur le premier champ invalide', () => {
 
 describe('estimateCheckoutAmounts', () => {
   it('Abidjan : 1 000 FCFA de livraison (le minimum de la fourchette 1 000 à 2 500), total estimé, acompte annoncé', () => {
-    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'ABIDJAN', depositAmount: 2000 })).toEqual({ deliveryFee: 1000, total: 25000, upfrontAmount: 2000 });
+    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'ABIDJAN', depositAmount: 2000 })).toEqual({ deliveryFee: 1000, total: 25000, upfrontAmount: 2000, parcelWeightGrams: null });
   });
   it('intérieur : 2 500 FCFA, paiement intégral = total', () => {
-    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERIOR', depositAmount: 2000 })).toEqual({ deliveryFee: 2500, total: 26500, upfrontAmount: 26500 });
+    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERIOR', depositAmount: 2000 })).toEqual({ deliveryFee: 2500, total: 26500, upfrontAmount: 26500, parcelWeightGrams: null });
   });
-  it('international : 6 000 FCFA, paiement intégral = total ; plus jamais « à confirmer »', () => {
-    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERNATIONAL', depositAmount: 2000 })).toEqual({ deliveryFee: 6000, total: 30000, upfrontAmount: 30000 });
+  it('international : frais, total et montant à régler « à confirmer » (null) ; le poids estimé du colis est repris pour annoncer la fourchette', () => {
+    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERNATIONAL', depositAmount: 2000 })).toEqual({ deliveryFee: null, total: null, upfrontAmount: null, parcelWeightGrams: null });
+    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'INTERNATIONAL', depositAmount: 2000, parcelWeightGrams: 1300 })).toEqual({ deliveryFee: null, total: null, upfrontAmount: null, parcelWeightGrams: 1300 });
+  });
+  it('le poids du colis est ignoré hors international', () => {
+    expect(estimateCheckoutAmounts({ subtotal: 24000, zoneType: 'ABIDJAN', depositAmount: 2000, parcelWeightGrams: 1300 }).parcelWeightGrams).toBeNull();
   });
 });
 

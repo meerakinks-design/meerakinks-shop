@@ -65,13 +65,49 @@ Cette commande n'est **pas** testée ici. Deux précautions :
 - le fichier contient les **données personnelles des clients** : chiffre-le, ne l'envoie pas par WhatsApp ni par email, garde-le sur un support protégé ;
 - **durée de conservation des copies** : un client effacé sur demande reste présent dans une copie plus ancienne. Garde les copies peu de temps (par exemple 30 jours, à décider) et dis-le dans la politique de confidentialité si tu en fais.
 
+## 4 bis. Sauvegarde automatique hebdomadaire par e-mail (en place)
+
+Chaque **dimanche vers 03 h 30 (Abidjan)**, le site envoie un e-mail (Resend) à l'adresse de notification de la boutique, et en copie à `BACKUP_EMAIL_COPY_TO` si elle est renseignée. Deux pièces jointes :
+
+| Fichier | Contenu | Usage |
+| --- | --- | --- |
+| `meera-kinks-sauvegarde-AAAA-MM-JJ.mkbk` | Toute la base (sauf sessions, compteurs anti-abus, visites), **chiffrée** (AES-256-GCM) | Restauration complète |
+| `meera-kinks-donnees-AAAA-MM-JJ.xlsx` | Commandes, clientes **avec coordonnées**, produits, retours | Lecture par la vendeuse, **non chiffré** |
+
+**Mise en place (une seule fois)**
+1. `npx tsx scripts/restore-backup.ts --generate-key` : affiche une clé. La ranger dans le gestionnaire de mots de passe **et** dans Vercel (`BACKUP_ENCRYPTION_KEY`). Sans elle, les fichiers `.mkbk` sont illisibles. Ne jamais la mettre dans le code ni dans un e-mail.
+2. Facultatif : `BACKUP_EMAIL_COPY_TO` = adresse du développeur (copie des e-mails).
+3. Redéployer, puis ouvrir *Admin → Infrastructure* et cliquer **Sauvegarder maintenant** : un e-mail doit arriver avec les deux fichiers.
+
+**Garde-fous**
+- Le passage est noté dans *Infrastructure* (réussi, incomplet, e-mail refusé, échec). Un envoi n'est jamais présenté comme réussi s'il n'est pas parti.
+- Base trop volumineuse (délai de 30 s ou fichiers > 25 Mo) : **aucun fichier partiel** n'est envoyé, un message d'alerte arrive à la place.
+- Aucune sauvegarde réussie depuis **9 jours** : alerte par e-mail (au plus une par semaine), vérifiée par la tâche quotidienne.
+- Le bouton manuel est limité à 3 par heure et réservé à la propriétaire.
+
+**Limites à connaître**
+- Les e-mails restent dans les boîtes de réception : le fichier Excel contient des **données personnelles en clair**. Ne pas le transférer, supprimer les anciens e-mails (voir `docs/CONSERVATION-DONNEES.md`).
+- Une sauvegarde reçue avant un effacement sur demande contient encore la fiche effacée.
+- Deuxième tâche planifiée (`vercel.json`) : à confirmer au premier déploiement que Vercel l'accepte sur l'offre Hobby (une exécution par jour maximum, précision d'une heure).
+
 ## 5. Ce qui n'est pas couvert
 
 - Les **images** des produits sont sur Cloudinary, pas dans la base : elles ne sont pas restaurées par Neon.
 - Les **emails déjà envoyés** par Resend et les **conversations WhatsApp** ne sont pas dans la base.
 
+## 5 bis. Restaurer depuis un fichier `.mkbk`
+
+À faire dans une base **neuve** (nouveau projet ou nouvelle branche Neon), jamais directement dans la production.
+
+1. Créer la base neuve ; avec `DATABASE_URL` et `DIRECT_URL` pointant vers elle : `npx prisma migrate deploy`.
+2. Vérifier le fichier sans rien écrire : `npx tsx scripts/restore-backup.ts --file <fichier>.mkbk --key "<clé>" --dry-run` (affiche les lignes par table).
+3. Restaurer : `npx tsx scripts/restore-backup.ts --file <fichier>.mkbk --key "<clé>" --url "<URL de la base neuve>"`. Le script refuse une base non vide (sauf `--force`), demande de taper OUI, puis contrôle que chaque table a le bon nombre de lignes.
+4. Pointer `DATABASE_URL` et `DIRECT_URL` de Vercel vers la base neuve, redéployer, **refaire les effacements demandés après la date de la sauvegarde**.
+
+> **À tester une fois en vrai** (non exécuté lors du développement, faute de base disponible) : restaurer le premier `.mkbk` reçu dans un projet Neon jetable, avant d'en avoir besoin.
+
 ## 6. Tableau de suivi (à remplir)
 
-| Date | Offre Neon | Fenêtre réglée | Test fait (oui/non) | Résultat | Par qui |
-| --- | --- | --- | --- | --- | --- |
-|  |  |  |  |  |  |
+| Date | Offre Neon | Fenêtre réglée | Test fait (oui/non) | Test de restauration d'un `.mkbk` (oui/non) | Résultat | Par qui |
+| --- | --- | --- | --- | --- | --- | --- |
+|  |  |  |  |  |  |  |

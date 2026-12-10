@@ -86,9 +86,18 @@ describe('GET /api/cron/send-emails', () => {
     expect(JSON.stringify(json)).not.toContain('neondb_owner');
   });
 
-  it('reste appelable seule (relance à la main) ; vercel.json planifie la tâche quotidienne unique qui l’englobe, une fois par jour (compatible avec tous les plans)', async () => {
+  it('reste appelable seule (relance à la main) ; vercel.json planifie la tâche quotidienne qui l’englobe et la sauvegarde du dimanche, chacune au plus UNE fois par jour (compatible avec l’offre gratuite)', async () => {
     const { readFileSync } = await import('node:fs');
     const config = JSON.parse(readFileSync('vercel.json', 'utf-8')) as { crons: { path: string; schedule: string }[] };
-    expect(config.crons).toEqual([{ path: '/api/cron/daily', schedule: '0 6 * * *' }]);
+    expect(config.crons).toEqual([
+      { path: '/api/cron/daily', schedule: '0 6 * * *' },
+      { path: '/api/cron/backup', schedule: '30 3 * * 0' },
+    ]);
+    // Offre Hobby : une expression plus fréquente qu'une fois par jour fait échouer le déploiement. Minute et heure fixes = au plus un passage par jour.
+    for (const cron of config.crons) {
+      const [minute, hour] = cron.schedule.split(' ');
+      expect(minute).toMatch(/^\d+$/);
+      expect(hour).toMatch(/^\d+$/);
+    }
   });
 });

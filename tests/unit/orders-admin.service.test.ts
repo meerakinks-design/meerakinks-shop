@@ -266,6 +266,79 @@ describe('voidPayment (RM-21)', () => {
   });
 });
 
+const RECEIPT_DATA = {
+  version: 1,
+  issuedAt: '2026-12-09T08:00:00.000Z',
+  shop: { name: 'Meëra Kinks', legalName: null, address: null, contactPhone: null, contactEmail: null },
+  customer: { fullName: 'Awa Koné', phone: '+2250700000000', email: 'awa@example.com' },
+  delivery: { zoneType: 'INTERNATIONAL', country: 'France', city: 'Paris', address: '12 rue des Lilas', parcelWeightGrams: 1300 },
+  lines: [{ name: 'Elixir Wunter', unitPrice: 20000, quantity: 1, lineTotal: 20000 }],
+  amounts: { currency: 'XOF', subtotal: 20000, deliveryFee: null, total: null, upfrontAmount: null },
+  paymentTerms: 'Paiement intégral avant l’expédition.',
+};
+
+describe('setDeliveryFee (frais d’expédition internationaux)', () => {
+  const international = (overrides: Record<string, unknown> = {}) =>
+    stored({ zoneType: 'INTERNATIONAL', paymentStatus: 'TO_CONFIRM', subtotal: 20000, deliveryFee: null, total: null, upfrontAmount: null, ...overrides });
+
+  it('fixe les frais, recalcule total et montant à régler, met à jour le reçu figé, journalise et audite', async () => {
+    tx.order.findUnique.mockResolvedValue(international());
+    tx.receipt.findUnique.mockResolvedValue({ id: 'rec_1', data: RECEIPT_DATA });
+    const result = await service.setDeliveryFee({ orderId: 'ord_1', fee: 9500, admin: ADMIN });
+    expect(result).toEqual({ deliveryFee: 9500, total: 29500, upfrontAmount: 29500, paymentStatus: 'TO_CONFIRM' });
+    expect(tx.order.updateMany).toHaveBeenCalledWith({
+      where: { id: 'ord_1', updatedAt: UPDATED_AT },
+      data: { deliveryFee: 9500, total: 29500, upfrontAmount: 29500, paymentStatus: 'TO_CONFIRM' },
+    });
+    const receiptWrite = tx.receipt.update.mock.calls[0]![0] as { data: { data: typeof RECEIPT_DATA } };
+    expect(receiptWrite.data.data.amounts).toEqual({ currency: 'XOF', subtotal: 20000, deliveryFee: 9500, total: 29500, upfrontAmount: 29500 });
+    expect(receiptWrite.data.data.lines).toEqual(RECEIPT_DATA.lines); // le reste du reçu ne bouge pas
+    expect(receiptWrite.data.data.delivery.parcelWeightGrams).toBe(1300);
+    const history = tx.orderStatusHistory.create.mock.calls[0]![0] as { data: Record<string, unknown> };
+    expect(history.data).toMatchObject({ orderId: 'ord_1', kind: 'PAYMENT', previousValue: 'TO_CONFIRM', newValue: 'TO_CONFIRM', changedById: 'admin_1' });
+    expect(String(history.data.note)).toContain('à confirmer');
+    expect(tx.adminAuditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: 'ORDER_FEE_SET', details: { reference: 'CMD-7K3M9QXP', previousFee: null, fee: 9500, total: 29500 } }) }));
+  });
+
+  it('corriger des frais déjà fixés : l’ancien montant figure dans l’historique', async () => {
+    tx.order.findUnique.mockResolvedValue(international({ deliveryFee: 12000, total: 32000, upfrontAmount: 32000 }));
+    await service.setDeliveryFee({ orderId: 'ord_1', fee: 9500, admin: ADMIN });
+    const history = tx.orderStatusHistory.create.mock.calls[0]![0] as { data: { note: string } };
+    expect(history.data.note).toContain('12');
+  });
+
+  it('une commande déjà payée en entier passe « payée » si les nouveaux frais ne dépassent pas l’encaissé', async () => {
+    tx.order.findUnique.mockResolvedValue(international({ paymentStatus: 'PARTIALLY_PAID', deliveryFee: 12000, total: 32000, upfrontAmount: 32000, payments: [{ kind: 'FULL', amount: 29500, voidedAt: null }] }));
+    const result = await service.setDeliveryFee({ orderId: 'ord_1', fee: 9500, admin: ADMIN });
+    expect(result.paymentStatus).toBe('PAID');
+  });
+
+  it('422 sur le champ « frais » hors international, commande terminée ou total sous l’encaissé : rien n’est écrit', async () => {
+    tx.order.findUnique.mockResolvedValue(stored());
+    expect(((await rejection(service.setDeliveryFee({ orderId: 'ord_1', fee: 3000, admin: ADMIN }))) as HttpError).status).toBe(422);
+    tx.order.findUnique.mockResolvedValue(international({ deliveryStatus: 'DELIVERED' }));
+    expect((await rejection(service.setDeliveryFee({ orderId: 'ord_1', fee: 3000, admin: ADMIN }))).status).toBe(422);
+    tx.order.findUnique.mockResolvedValue(international({ payments: [{ kind: 'FULL', amount: 29500, voidedAt: null }] }));
+    expect((await rejection(service.setDeliveryFee({ orderId: 'ord_1', fee: 1000, admin: ADMIN }))).status).toBe(422);
+    expect(tx.order.updateMany).not.toHaveBeenCalled();
+    expect(tx.receipt.update).not.toHaveBeenCalled();
+    expect(tx.orderStatusHistory.create).not.toHaveBeenCalled();
+  });
+
+  it('409 si la commande a bougé entre la lecture et l’écriture : ni reçu, ni journal', async () => {
+    tx.order.findUnique.mockResolvedValue(international());
+    tx.order.updateMany.mockResolvedValue({ count: 0 });
+    expect((await rejection(service.setDeliveryFee({ orderId: 'ord_1', fee: 9500, admin: ADMIN }))).status).toBe(409);
+    expect(tx.receipt.update).not.toHaveBeenCalled();
+    expect(tx.orderStatusHistory.create).not.toHaveBeenCalled();
+  });
+
+  it('404 pour une commande inconnue', async () => {
+    tx.order.findUnique.mockResolvedValue(null);
+    expect((await rejection(service.setDeliveryFee({ orderId: 'nope', fee: 9500, admin: ADMIN }))).status).toBe(404);
+  });
+});
+
 describe('setInternalNote', () => {
   it('enregistre la note, 404 si la commande n’existe pas', async () => {
     prismaMock.order.updateMany.mockResolvedValueOnce({ count: 1 });

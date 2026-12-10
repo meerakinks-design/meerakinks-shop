@@ -9,6 +9,8 @@ import { LANDING } from '@/content/landing';
 import { REVIEWS } from '@/content/avis';
 import { CLIENT_FEEDBACK, type ClientFeedback } from '@/content/retours';
 import { ClientFeedbackWall } from './ClientFeedback';
+import { StarsSummary } from './StarsSummary';
+import type { PublicFeedbackSummary } from '@/server/services/feedback.service';
 import { categoryPath, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { fill } from '@/lib/shop/template';
 import { hasContactChannels, hasContactSection } from '@/lib/shop/contact';
@@ -358,16 +360,19 @@ export function Instagram({ settings }: { settings: PublicSettings }) {
  * boucle cinétique de trois pistes pilotée par le défilement (VoicesRegion : colonnes sur ordinateur avec l'affiche au milieu, lignes sur téléphone) ; les captures sont dans un slide (TestimonialsSlider).
  * Rien n'est affiché sans retour écrit ni capture publiée (onglet Témoignages du back-office).
  */
-export function Testimonials({ items, feedback = CLIENT_FEEDBACK }: { items: readonly TestimonialSlide[]; feedback?: readonly ClientFeedback[] }) {
+export function Testimonials({ items, feedback = CLIENT_FEEDBACK, ratings }: { items: readonly TestimonialSlide[]; feedback?: readonly ClientFeedback[]; ratings?: Pick<PublicFeedbackSummary, 'showStars' | 'average' | 'count'> }) {
   const hasCaptures = items.length > 0;
   const hasFeedback = feedback.length > 0;
-  if (!hasCaptures && !hasFeedback) return null;
+  // Étoiles : seulement une fois le seuil de retours atteint (une moyenne sur 2 avis ne dit rien).
+  const showRatings = Boolean(ratings?.showStars && ratings.average !== null);
+  if (!hasCaptures && !hasFeedback && !showRatings) return null;
   const copy = LANDING.testimonials;
   return (
     <section id="temoignages" className="section testimonials" aria-labelledby="temoignages-title">
       <div className="container">
         <Spaghetti as="h2" id="temoignages-title" ghost={copy.titleGhost}>{copy.title}</Spaghetti>
         <p className="lead lead-wide">{hasFeedback ? copy.textWritten : copy.text}</p>
+        {showRatings && ratings && ratings.average !== null && <StarsSummary average={ratings.average} count={ratings.count} />}
       </div>
       {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} controls={{ pause: copy.pause, play: copy.play }} />}
       {hasCaptures && (

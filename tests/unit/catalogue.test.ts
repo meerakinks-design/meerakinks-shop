@@ -49,7 +49,7 @@ describe('catalogue : conformité au dossier produit v1.1', () => {
 
   it('reprend les prix, contenances et sous-titres de la vue d’ensemble', () => {
     expect(PRODUCTS.map((p) => [p.name, p.kind, p.size, p.price])).toEqual([
-      ['Mousse Kinky', 'Shampoing ambunu & shikakai', '250 ml', 6000],
+      ['Mousse Kinky', 'Shampoing ambunu & shikakai', '300 ml', 6000],
       ['Elixir Wunter', 'Huile de croissance capillaire', '50 ml', 4500],
       ['SLIK', 'Lait capillaire ultra hydratant', '250 ml', 6000],
       ['Brume', 'Spray capillaire hydratant', '200 ml', 6000],

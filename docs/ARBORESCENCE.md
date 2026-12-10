@@ -176,7 +176,7 @@ boutique/
 4. **Après commit** : tentative d'envoi Resend ; en cas d'échec, le cron reprend.
 5. **Réponse** : `reference` + lien `wa.me` construit côté serveur **à partir de la commande enregistrée** (le message correspond toujours à la base).
 
-Règle de paiement appliquée au point 3 : `ABIDJAN` → acompte = `StoreSettings.depositAmount`, solde à la livraison ; `INTERIOR` / `INTERNATIONAL` → paiement intégral par Wave avant expédition, frais inclus, donc `upfrontAmount` reste `null` jusqu'à ce que la vendeuse fixe les frais.
+Règle de paiement appliquée au point 3 : `ABIDJAN` → acompte = `StoreSettings.depositAmount`, solde à la livraison ; `INTERIOR` → paiement intégral par Wave avant expédition, frais inclus ; `INTERNATIONAL` (Afrique comprise) → paiement intégral avant expédition, frais inclus, mais `deliveryFee`, `total` et `upfrontAmount` restent `null` jusqu'à ce que la vendeuse saisisse les frais confirmés (fiche commande, « Frais d’expédition ») ; pas de paiement en ligne, la vendeuse propose le moyen de paiement sur WhatsApp. Détail : `docs/EXPEDITION-INTERNATIONALE.md`.
 
 ### Réalisé en v0.6 (écarts avec le plan ci-dessus)
 

@@ -32,7 +32,7 @@ function useDesktop(): boolean {
 
 /**
  * Boucle cinétique des retours écrits (7 déc. 2026, deux colonnes sur ordinateur depuis le 8 déc.). Ordinateur (≥ 900 px) : DEUX colonnes verticales, gauche et
- * droite, qui vont dans le même sens, avec l'affiche des soins FIXE au milieu ; téléphone : TROIS lignes horizontales (celle du milieu va dans l'autre sens).
+ * droite, qui vont en sens contraires, avec l'affiche des soins FIXE au milieu ; téléphone : TROIS lignes horizontales (celle du milieu va dans l'autre sens).
  * Chaque piste tourne en boucle sans fin (son contenu est répété, puis remis à zéro sans saut) ; tout s'inverse quand la page change de sens (voir
  * lib/shop/kinetic-loop.ts). La vitesse suit celle du défilement : le sens et l'élan sont lus sur la position de la page, déjà lissée par Lenis (SmoothScroll) :
  * image par image, comme le logo du pied de page.

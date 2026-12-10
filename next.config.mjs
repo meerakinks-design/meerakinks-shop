@@ -21,6 +21,8 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Moteur d'images natif (ticket PNG joint à l'e-mail de la vendeuse) : chargé tel quel par Node, jamais empaqueté par webpack.
+  experimental: { serverComponentsExternalPackages: ['@napi-rs/canvas'] },
   images: { remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }] },
   webpack(config, { webpack }) {
     if (FAKE_DATA) {

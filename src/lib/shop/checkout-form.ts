@@ -170,22 +170,29 @@ export interface CheckoutAmounts {
   deliveryFee: number | null;
   total: number | null;
   upfrontAmount: number | null;
+  /** Poids estimé du colis (grammes), seulement pour l'international (annonce de la fourchette) ; null sinon ou si inconnu. */
+  parcelWeightGrams?: number | null;
 }
 
 /**
  * Montants affichés avant l'envoi. Les frais viennent de la zone choisie (content/livraison.ts ; minimum « à partir de » à Abidjan) : le total et le montant à régler
- * se mettent donc à jour dès que le client change de zone. Le serveur recalcule tout de son côté (D-10).
+ * se mettent donc à jour dès que le client change de zone. À l'INTERNATIONAL (8 déc. 2026), les frais, le total et le montant à régler sont « à confirmer » (null) :
+ * seule la fourchette indicative, selon le poids du colis, est annoncée. Le serveur recalcule tout de son côté (D-10).
  */
 export function estimateCheckoutAmounts(input: {
   subtotal: number;
   zoneType: ZoneTypeValue;
   depositAmount: number;
+  /** Poids estimé du colis du devis (grammes) ; ignoré hors international. */
+  parcelWeightGrams?: number | null;
 }): CheckoutAmounts {
-  const deliveryFee = deliveryFeeFor(input.zoneType);
+  const international = input.zoneType === 'INTERNATIONAL';
+  const deliveryFee = international ? null : deliveryFeeFor(input.zoneType);
   const total = computeTotal(input.subtotal, deliveryFee);
   return {
     deliveryFee,
     total,
     upfrontAmount: computeUpfrontAmount(input.zoneType, { depositAmount: input.depositAmount, subtotal: input.subtotal, total }),
+    parcelWeightGrams: international ? (input.parcelWeightGrams ?? null) : null,
   };
 }

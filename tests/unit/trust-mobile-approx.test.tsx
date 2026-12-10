@@ -59,7 +59,7 @@ describe('chiffres clés : « environ » devant le tarif de livraison', () => {
 describe('panier : frais de livraison estimés', () => {
   const source = read('src/components/shop/CartModal.tsx');
 
-  it('l’international (simple minimum, selon le poids) s’écrit « environ … », l’intérieur du pays (tarif fixe) reste un montant exact', () => {
+  it('l’intérieur du pays (tarif fixe) reste un montant exact ; un tarif réduit à un simple minimum s’écrirait « environ … »', () => {
     expect(DELIVERY_FEE_IS_MINIMUM.INTERNATIONAL).toBe(true);
     expect(DELIVERY_FEE_IS_MINIMUM.INTERIOR).toBe(false);
     expect(source).toContain('DELIVERY_FEE_IS_MINIMUM[zone] ? <>{DELIVERY_FEE_APPROX} <Price amount={deliveryFeeFor(zone)} /></> : <Price amount={deliveryFeeFor(zone)} />');
@@ -68,7 +68,12 @@ describe('panier : frais de livraison estimés', () => {
   it('Abidjan garde sa fourchette « de X à Y » (une fourchette dit déjà que le prix n’est pas fixé : pas de « environ » en plus)', () => {
     const range = deliveryFeeRange('ABIDJAN');
     expect(range).toEqual({ min: 1000, max: 2500 });
-    expect(source).toContain('feeRange ? <>de <Price amount={feeRange.min} /> à <Price amount={feeRange.max} /></>');
+    expect(source).toContain('<>de <Price amount={feeRange.min} /> à <Price amount={feeRange.max} /></>');
+  });
+
+  it('l’international annonce la fourchette INDICATIVE du poids du colis (« de X à Y », « à partir de » au-delà de 1 kg), jamais un montant', () => {
+    expect(source).toContain("zone === 'INTERNATIONAL' ? internationalFeeBounds(quoteIsCurrent ? quote?.parcelWeightGrams : null)");
+    expect(source).toContain('feeRange.max === null ? <>{DELIVERY_FEE_FROM} <Price amount={feeRange.min} /></>');
   });
 });
 

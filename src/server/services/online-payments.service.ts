@@ -1,6 +1,5 @@
 import type { Prisma } from '@prisma/client';
 import { ORDER_REFERENCE_PATTERN } from '@/lib/constants/order';
-import { isOutsideAfrica } from '@/lib/shop/destination-region';
 import type { DeliveryStatusValue, PaymentStatusValue } from '@/lib/constants/order-status';
 import { PAYMENT_KIND_LABELS, type PaymentKindValue } from '@/lib/constants/payment';
 import { ONLINE_ATTEMPT_PREPARING_SECONDS, ONLINE_ATTEMPT_TTL_MINUTES, ONLINE_CURRENCY, ONLINE_PROVIDER, SASPAY_EVENTS } from '@/lib/constants/saspay';
@@ -55,7 +54,6 @@ const offerContext = (order: OrderRow) => ({
   total: order.total,
   upfrontAmount: order.upfrontAmount,
   payments: paymentLines(order),
-  outsideAfrica: isOutsideAfrica(order.zoneType, order.shippingCountry),
 });
 
 // ---------------------------------------------------------------------------

@@ -22,9 +22,9 @@ describe('CGV, CGU et mentions légales', () => {
     expect(LEGAL_LAST_UPDATED).toBe('5 décembre 2026');
   });
 
-  it('reflètent le site actuel : stock, frais par zone (de 1 000 à 2 500 FCFA à Abidjan, à partir de 6 000 FCFA à l’international), services de livraison, devise, langue, assistance, retours de clientes', () => {
+  it('reflètent le site actuel : stock, frais par zone (de 1 000 à 2 500 FCFA à Abidjan, de 6 500 à 12 000 FCFA à l’international selon le poids), services de livraison, devise, langue, assistance, retours de clientes', () => {
     const sale = flatten(cgv);
-    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'Livraison à Abidjan : de 1 000 à 2 500 FCFA, selon la commune', 'Expédition à l’intérieur du pays : 2 500 FCFA', 'Expédition internationale (Afrique et Europe) : à partir de 6 000 FCFA, selon le poids', 'la livraison est de 1 000 à 2 500 FCFA selon la commune', 'les frais sont fixes (2 500 FCFA)', 'selon le poids de la commande', 'Afrique et Europe', 'Licy Express', 'Yango', 'Zoliv Express', 'un livreur personnel', 'toujours en FCFA', 'prise en charge']) {
+    for (const expected of ['Produit épuisé', 'chacun de ses soins', 'reviennent en stock', 'Livraison à Abidjan : de 1 000 à 2 500 FCFA, selon la commune', 'Expédition à l’intérieur du pays : 2 500 FCFA', 'Expédition internationale (Afrique et Europe) : de 6 500 à 12 000 FCFA, selon le poids (à partir de 12 000 FCFA au-delà de 1 kg)', 'Cette fourchette est indicative', 'la livraison est de 1 000 à 2 500 FCFA selon la commune', 'les frais sont fixes (2 500 FCFA)', 'selon le poids de la commande', 'Afrique et Europe', 'toujours en FCFA', 'prise en charge']) {
       expect(sale.replace(/[\u202f\u00a0]/g, ' '), expected).toContain(expected);
     }
     expect(cgv.find((section) => section.id === 'livraison')?.link?.href).toBe('/aide#organisation-des-livraisons');
@@ -173,7 +173,8 @@ describe('politique de confidentialité mise à jour', () => {
 
   it('décrit le formulaire de contact, l’assistance WhatsApp, les services de livraison et les retours publiés', () => {
     for (const text of [home, base]) {
-      for (const expected of ['formulaire de contact', 'pas enregistré dans la base du site', 'Assistance', 'Licy Express', 'Zoliv Express', 'retours de clientes']) expect(text, expected).toContain(expected);
+      for (const expected of ['formulaire de contact', 'pas enregistré dans la base du site', 'Assistance', 'retours de clientes']) expect(text, expected).toContain(expected);
+      for (const brand of ['Licy', 'Yango', 'Zoliv']) expect(text, brand).not.toContain(brand);
     }
   });
 
@@ -184,8 +185,9 @@ describe('politique de confidentialité mise à jour', () => {
 
   it('ne parle de la mesure de la boutique (région, appareil, détail supprimé) que si elle existe', () => {
     expect(home).toMatch(/type d’appareil et navigateur/);
-    expect(home).toContain('90 jours');
-    expect(base).not.toMatch(/type d’appareil|90 jours/);
+    expect(home).toContain('Le détail des visites que nous mesurons est supprimé');
+    expect(base).not.toContain('Le détail des visites que nous mesurons');
+    expect(base).not.toMatch(/type d’appareil/);
   });
 
   it('ne promet pas ce que le site ne fait pas : pas d’autorisation de transfert affirmée, pas de vente de données', () => {

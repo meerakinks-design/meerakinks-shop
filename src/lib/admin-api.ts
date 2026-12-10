@@ -1,6 +1,10 @@
 // Contrat des routes /api/v1/admin côté navigateur : un composant appelle `adminApi.*`, jamais une URL.
 import { deleteJson, patchJson, postJson, putJson } from '@/lib/api-client';
 import { ADMIN_ORDERS_API_PATH } from '@/lib/constants/admin-orders';
+import { WALK_IN_API_PATH } from '@/lib/constants/walk-in';
+import type { WalkInSaleBody } from '@/lib/validation/walk-in-sale.schema';
+import type { WalkInSaleResult } from '@/server/services/walk-in-sale.service';
+import { BACKUP_MANUAL_API_PATH, type BackupRunStatus } from '@/lib/constants/backup';
 import type { CloudinaryResourceType, UploadKind } from '@/lib/constants/images';
 import { MONITORING_REFRESH_API_PATH, MONITORING_USAGE_API_PATH } from '@/lib/constants/service-limits';
 import type { DeliveryStatusValue } from '@/lib/constants/order-status';
@@ -17,7 +21,7 @@ import type { StoreSettingsFormInput } from '@/lib/validation/settings.schema';
 import type { HeroMediaCreateInput, HeroMediaUpdateInput } from '@/lib/validation/hero-media.schema';
 import type { VideoOrientation, VideoProvider } from '@/lib/video-link';
 import type { TestimonialCreateInput, TestimonialUpdateInput } from '@/lib/validation/testimonial.schema';
-import type { DeliveryChangeResult, PaymentResult } from '@/server/services/orders-admin.service';
+import type { DeliveryChangeResult, DeliveryFeeResult, PaymentResult } from '@/server/services/orders-admin.service';
 
 /** Ce que le navigateur envoie pour un paiement (la date et la note sont facultatives). */
 export interface PaymentFormInput {
@@ -54,6 +58,15 @@ export interface MonitoringRefreshResult {
   alertsCreated: number;
 }
 
+/** Réponse du bouton « Sauvegarder maintenant » : l'état et des compteurs, jamais de donnée de client. */
+export interface BackupRunResult {
+  status: BackupRunStatus;
+  errorCode: string | null;
+  bytes: number;
+  emailsSent: number;
+  recipients: number;
+}
+
 const BASE = '/api/v1/admin';
 
 export const adminApi = {
@@ -61,6 +74,10 @@ export const adminApi = {
   monitoring: {
     refresh: () => postJson<MonitoringRefreshResult>(MONITORING_REFRESH_API_PATH, {}, { timeoutMs: 60_000 }),
     recordUsage: (input: { metric: ManualVercelMetric; value: number }) => postJson<{ metric: ManualVercelMetric; level: UsageLevel | null; alertsCreated: number }>(MONITORING_USAGE_API_PATH, input),
+  },
+  // Sauvegarde à la demande (page /admin/infrastructure, propriétaire). Lecture de la base + Excel + envois d'e-mail : on laisse 60 s.
+  backup: {
+    run: () => postJson<BackupRunResult>(BACKUP_MANUAL_API_PATH, {}, { timeoutMs: 60_000 }),
   },
   products: {
     create: (input: ProductFormInput) => postJson<{ id: string; slug: string }>(`${BASE}/products`, input),
@@ -100,9 +117,19 @@ export const adminApi = {
     recordPayment: (id: string, input: PaymentFormInput) => postJson<PaymentResult>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/payments`, input),
     voidPayment: (id: string, paymentId: string, reason: string) =>
       postJson<PaymentResult>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}/void`, { reason }),
+    /** Frais d'expédition confirmés d'une commande hors Côte d'Ivoire (FCFA entiers). */
+    setDeliveryFee: (id: string, fee: number) => putJson<DeliveryFeeResult>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/delivery-fee`, { fee }),
     setNote: (id: string, note: string) => putJson<{ note: string | null }>(`${ADMIN_ORDERS_API_PATH}/${encodeURIComponent(id)}/note`, { note }),
   },
+  // Vente sur place (onglet « Reçu ») : enregistre la vente et son encaissement, renvoie de quoi dessiner le ticket.
+  walkInSales: {
+    create: (input: WalkInSaleBody) => postJson<WalkInSaleResult>(WALK_IN_API_PATH, input),
+  },
   // Captures d'écran de retours clients (écran /admin/temoignages) : affichées en slide sur la landing, avant la FAQ.
+  feedback: {
+    update: (id: string, input: { status?: 'NEW' | 'SEEN' | 'TREATED'; isPublished?: boolean }) => patchJson<{ isPublished: boolean }>(`${BASE}/feedback/${encodeURIComponent(id)}`, input),
+    remove: (id: string) => deleteJson<Record<string, never>>(`${BASE}/feedback/${encodeURIComponent(id)}`),
+  },
   testimonials: {
     create: (input: TestimonialCreateInput) => postJson<{ id: string }>(`${BASE}/testimonials`, input),
     update: (id: string, input: TestimonialUpdateInput) => putJson<{ id: string }>(`${BASE}/testimonials/${encodeURIComponent(id)}`, input),

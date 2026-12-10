@@ -11,7 +11,7 @@ import { effectivePrice, isOutOfStock } from '@/lib/shop/product-display';
 import { resolvePrice } from '@/lib/shop/promotion-pricing';
 import { bundleComponentSlugs as bundleComponentSlugsOf, expandStockClaims } from '@/lib/shop/stock';
 import { planStockRestoration } from '@/lib/shop/order-admin';
-import { isOutsideAfrica } from '@/lib/shop/destination-region';
+import { parcelWeightGrams } from '@/lib/shop/shipping-weight';
 import { shouldHandOffToWhatsapp, whatsappLink } from '@/lib/shop/whatsapp';
 import type { OrderInput } from '@/lib/validation/order.schema';
 import { prisma } from '@/server/db';
@@ -27,7 +27,7 @@ import { loadComponents, refreshStockPagesById, withBundleStock } from '@/server
 // Enregistrement des commandes (cahier §6.3, ARBORESCENCE §3). La base est la source de vérité : la commande est
 // enregistrée AVANT l'ouverture de WhatsApp (RM-12). Tout ce qui touche à l'argent est relu et calculé ici.
 
-const TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 15_000 } as const;
+export const TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 15_000 } as const;
 /** Tentatives en cas de collision rare (référence déjà prise, ou deux premières commandes simultanées d'un même numéro). */
 const MAX_ATTEMPTS = 3;
 const ORDER_CREATED_NOTE = 'Commande passée sur le site.';
@@ -44,6 +44,7 @@ const ORDER_SELECT = {
   deliveryFee: true,
   total: true,
   upfrontAmount: true,
+  parcelWeightGrams: true,
   deliveryZone: { select: { deliveryMinHours: true, deliveryMaxHours: true } },
   customer: { select: { fullName: true, phone: true } },
   items: { orderBy: { id: 'asc' }, select: { productId: true, variantId: true, variantLabelSnapshot: true, productNameSnapshot: true, unitPriceSnapshot: true, quantity: true, lineTotal: true } },
@@ -64,7 +65,7 @@ type SettingsRow = Prisma.StoreSettingsGetPayload<{ select: typeof SETTINGS_SELE
 
 type SettingsReader = Pick<Prisma.TransactionClient, 'storeSettings'>;
 
-async function requireSettings(client: SettingsReader): Promise<SettingsRow> {
+export async function requireSettings(client: SettingsReader): Promise<SettingsRow> {
   const settings = await client.storeSettings.findUnique({ where: { id: STORE_SETTINGS_ID }, select: SETTINGS_SELECT });
   if (!settings) {
     throw new HttpError(503, 'SERVICE_UNAVAILABLE', 'La boutique n’est pas encore configurée. Réessayez un peu plus tard.', { retryable: false });
@@ -91,6 +92,7 @@ function toRecap(row: OrderRow): OrderRecap {
     deliveryFee: row.deliveryFee,
     total: row.total,
     upfrontAmount: row.upfrontAmount,
+    parcelWeightGrams: row.parcelWeightGrams,
   };
 }
 
@@ -98,9 +100,10 @@ function toOrderCreated(row: OrderRow, settings: Pick<SettingsRow, 'storeName' |
   const recap = toRecap(row);
   // Ancienne commande d'un client « e-mail seulement » (avant les deux champs obligatoires) : pas de numéro, donc aucun lien WhatsApp. Les nouvelles commandes ont toujours un numéro.
   const emailOnly = isEmailOnlyPhone(row.customer.phone);
-  // Livraison hors d'Afrique : pas de paiement en ligne, la vendeuse propose le moyen de paiement. Seul cas où WhatsApp s'ouvre vers elle.
-  const outsideAfrica = isOutsideAfrica(row.zoneType, row.shippingCountry);
-  const handOff = shouldHandOffToWhatsapp({ zoneType: row.zoneType, country: row.shippingCountry, emailOnly });
+  // International (Afrique comme reste du monde, 8 déc. 2026) : frais « à confirmer » et pas de paiement en ligne ; la vendeuse confirme les frais et propose le moyen de paiement.
+  // C'est le seul cas où WhatsApp s'ouvre vers elle.
+  const international = row.zoneType === 'INTERNATIONAL';
+  const handOff = shouldHandOffToWhatsapp({ zoneType: row.zoneType, emailOnly });
   // Délai indicatif : celui de la zone choisie, sinon celui de son type (RM-47).
   const deliveryDelay = effectiveDelay(row.zoneType, row.deliveryZone?.deliveryMinHours, row.deliveryZone?.deliveryMaxHours);
   const message = buildOrderMessage({
@@ -112,13 +115,12 @@ function toOrderCreated(row: OrderRow, settings: Pick<SettingsRow, 'storeName' |
     note: row.customerNote,
     // À Abidjan, on annonce l'acompte de CETTE commande (celui qui a été enregistré).
     depositAmount: row.zoneType === 'ABIDJAN' ? (row.upfrontAmount ?? settings.depositAmount) : settings.depositAmount,
-    outsideAfrica,
   });
   return {
     ...recap,
     deliveryDelay,
     whatsappUrl: handOff ? whatsappLink(settings.sellerWhatsApp, message) : null,
-    outsideAfrica,
+    international,
     ...(row.createdAt instanceof Date ? { createdAt: row.createdAt.toISOString() } : {}),
   };
 }
@@ -180,7 +182,7 @@ function isSameRequest(row: OrderRow, input: OrderInput): boolean {
   return input.items.every((item) => stored.get(item.productId) === item.quantity);
 }
 
-interface PricedLine {
+export interface PricedLine {
   productId: string;
   slug: string;
   variantId: string | null;
@@ -194,14 +196,19 @@ interface PricedLine {
   quantity: number;
   lineTotal: number;
   tracksStock: boolean;
+  /** Poids saisi dans la fiche produit (grammes) ; null = non renseigné (le poids estimé du catalogue sert alors). */
+  weightGrams: number | null;
 }
 
-interface Destination {
+export interface Destination {
   zoneId: string | null;
   country: string;
   city: string;
-  /** Frais de la zone (content/livraison.ts ; minimum « à partir de » à Abidjan) : jamais saisis, jamais envoyés par le navigateur. */
-  fee: number;
+  /**
+   * Frais de la zone (content/livraison.ts ; minimum « à partir de » à Abidjan) : jamais saisis, jamais envoyés par le navigateur.
+   * null à l'INTERNATIONAL (8 déc. 2026) : les frais dépendent du poids et de la destination, la vendeuse les confirme sur WhatsApp puis les saisit dans l'admin.
+   */
+  fee: number | null;
   /** Délai indicatif annoncé (celui de la zone, sinon celui de son type) : figé dans le reçu. */
   delay: DelayRange;
   /** Quartier choisi (ou saisie « Autre » gardée en base) ; null si la commune n'a pas de liste ou si rien n'a été choisi. */
@@ -220,6 +227,8 @@ async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Pro
   const total = computeTotal(subtotal, destination.fee);
   const upfrontAmount = computeUpfrontAmount(input.zoneType, { depositAmount: settings.depositAmount, subtotal, total });
   const paymentStatus = initialPaymentStatus(input.zoneType);
+  // Poids du colis (international seulement) : calculé ICI, à partir des fiches produit lues dans la transaction. Le navigateur n'envoie jamais de poids.
+  const parcelWeight = input.zoneType === 'INTERNATIONAL' ? parcelWeightGrams(lines.map((line) => ({ slug: line.slug, quantity: line.quantity, weightGrams: line.weightGrams }))) : null;
 
   // Fiche client retrouvée ou créée par téléphone (RM-15). Les coordonnées les plus récentes l'emportent (le numéro WhatsApp ET l'adresse
   // e-mail sont toujours fournis) ; la commande garde sa propre copie dans le reçu figé.
@@ -238,7 +247,7 @@ async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Pro
     shop: { name: settings.storeName, legalName: settings.legalName, address: settings.address, contactPhone: settings.contactPhone, contactEmail: settings.contactEmail },
     depositAmount: settings.depositAmount,
     customer: { fullName: input.fullName, phone: input.phoneE164, email: input.email },
-    delivery: { zoneType: input.zoneType, country: destination.country, city: destination.city, address: shippingAddress, delay: destination.delay },
+    delivery: { zoneType: input.zoneType, country: destination.country, city: destination.city, address: shippingAddress, delay: destination.delay, parcelWeightGrams: parcelWeight },
     lines: lines.map(({ name, unitPrice, quantity, lineTotal: total }) => ({ name, unitPrice, quantity, lineTotal: total })),
     subtotal,
     deliveryFee: destination.fee,
@@ -273,6 +282,7 @@ async function insertOrder(tx: Prisma.TransactionClient, input: OrderInput): Pro
       deliveryFee: destination.fee,
       total,
       upfrontAmount,
+      parcelWeightGrams: parcelWeight,
       items: {
         create: lines.map((line) => ({
           productId: line.productId,
@@ -315,13 +325,13 @@ function cartChanged(problems: string[]): HttpError {
  * stock de façon atomique (RM-17) : « stock ≥ quantité » est testé dans l'UPDATE lui-même, donc deux clients sur le
  * dernier article ne passent pas tous les deux. Une erreur annule toute la transaction, réservations comprises.
  */
-async function priceAndReserve(tx: Prisma.TransactionClient, items: OrderInput['items'], now: Date): Promise<PricedLine[]> {
+export async function priceAndReserve(tx: Prisma.TransactionClient, items: OrderInput['items'], now: Date): Promise<PricedLine[]> {
   // Promotions en cours à l'instant de la commande : lues DANS la transaction, avec le même `now` que tout le reste de la commande.
   const promotions = await loadActivePromotions(tx, now);
   // Le stock d'un duo ou de la gamme complète est celui du soin le plus bas qu'il réunit (withBundleStock).
   const products = await withBundleStock(tx, await tx.product.findMany({
     where: { id: { in: items.map((item) => item.productId) } },
-    select: { id: true, slug: true, name: true, price: true, salePrice: true, stock: true, status: true, categoryId: true, variants: { where: { isActive: true }, select: { id: true, label: true, price: true, salePrice: true, stock: true } } },
+    select: { id: true, slug: true, name: true, price: true, salePrice: true, weightGrams: true, stock: true, status: true, categoryId: true, variants: { where: { isActive: true }, select: { id: true, label: true, price: true, salePrice: true, stock: true } } },
   }));
   const byId = new Map(products.map((product) => [product.id, product]));
 
@@ -358,6 +368,7 @@ async function priceAndReserve(tx: Prisma.TransactionClient, items: OrderInput['
         quantity: item.quantity,
         lineTotal: lineTotal({ unitPrice, quantity: item.quantity }),
         tracksStock: stock !== null,
+        weightGrams: product.weightGrams,
       });
     }
   }
@@ -393,8 +404,8 @@ function invalidDestination(field: 'deliveryZoneId' | 'placeName', message: stri
  * faire partie ; sinon le client la saisit (RM-42). Les frais viennent du type de zone (content/livraison.ts ; à Abidjan, c'est le minimum, selon la commune) : ils ne
  * viennent ni du navigateur ni d'une saisie de la vendeuse.
  */
-async function resolveDestination(tx: Prisma.TransactionClient, input: OrderInput): Promise<Destination> {
-  const fee = deliveryFeeFor(input.zoneType);
+export async function resolveDestination(tx: Prisma.TransactionClient, input: Pick<OrderInput, 'zoneType' | 'deliveryZoneId' | 'placeName' | 'city' | 'address' | 'neighborhoodId'>): Promise<Destination> {
+  const fee = input.zoneType === 'INTERNATIONAL' ? null : deliveryFeeFor(input.zoneType);
   if (input.deliveryZoneId) {
     const zone = await tx.deliveryZone.findFirst({
       where: { id: input.deliveryZoneId, type: input.zoneType, isActive: true },

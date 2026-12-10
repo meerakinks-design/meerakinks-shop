@@ -1,6 +1,6 @@
 import { DEFAULT_DELAYS, NO_DELIVERY_NOTES, faqDelayAnswer, type DelaySummary, type DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { formatFcfa } from '@/lib/money';
-import { PAYMENT_METHODS_TEXT, deliveryFeeAmount, deliveryFeeDisplay } from '@/content/livraison';
+import { INTERNATIONAL_HEAVY_NOTE, PAYMENT_METHODS_TEXT, deliveryFeeAmount, deliveryFeeDisplay } from '@/content/livraison';
 
 export interface FaqItem {
   question: string;
@@ -38,7 +38,7 @@ export function faqItems(depositAmount: number, storeName = 'Meëra Kinks', dela
     {
       question: 'Quels sont les frais de livraison ?',
       answer:
-        `Les frais dépendent de votre zone : ${deliveryFeeDisplay('ABIDJAN')} à Abidjan (selon la commune ; notre équipe vous communique le montant définitif après avoir vérifié votre commande), ${deliveryFeeAmount('INTERIOR')} à l’intérieur du pays (tarif fixe) et ${deliveryFeeDisplay('INTERNATIONAL')} à l’international (selon le poids de la commande ; notre équipe vous confirme le montant exact). Ils s’ajoutent au total dès que vous choisissez votre zone. Pour les commandes hors d’Abidjan, les frais d’expédition sont inclus dans le montant à régler avant l’envoi.`,
+        `Les frais dépendent de votre zone : ${deliveryFeeDisplay('ABIDJAN')} à Abidjan (selon la commune ; notre équipe vous communique le montant définitif après avoir vérifié votre commande), ${deliveryFeeAmount('INTERIOR')} à l’intérieur du pays (tarif fixe) et ${deliveryFeeDisplay('INTERNATIONAL')} à l’international pour un colis jusqu’à 1 kg (${INTERNATIONAL_HEAVY_NOTE}) : cette fourchette est indicative, notre équipe vous confirme le montant exact sur WhatsApp. À Abidjan et à l’intérieur du pays, les frais s’ajoutent au total dès que vous choisissez votre zone ; à l’international, le total vous est confirmé avec les frais. Pour les commandes hors d’Abidjan, les frais d’expédition sont inclus dans le montant à régler avant l’envoi.`,
     },
     {
       question: 'Quels sont les délais de livraison ?',

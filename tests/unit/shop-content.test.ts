@@ -73,7 +73,7 @@ describe('règles de paiement : source unique (RM-41)', () => {
     expect(paymentAbidjan(3500).replace(/[\s\u202f\u00a0]/g, ' ')).toContain('3 500 FCFA');
     const faq = faqItems(3500).map((item) => item.answer).join(' ').replace(/[\s\u202f\u00a0]/g, ' ');
     expect(faq).toContain('3 500 FCFA');
-    expect(faq).not.toContain('2 000 FCFA');
+    expect(faq).not.toMatch(/(?<!\d)2 000 FCFA/); // « 12 000 FCFA » (frais d'expédition internationaux) n'est pas l'ancien acompte
   });
   it('la FAQ n’affiche jamais un numéro de téléphone ou de paiement', () => {
     const text = faqItems(2000).map((item) => item.answer).join(' ');

@@ -214,7 +214,7 @@ describe('fiche d’un soin (champs de l’admin)', () => {
     expect(page).toContain('Gamme jaune · lavage et pousse');
     expect(page).toContain(esc('Shampoing ambunu & shikakai'));
     expect(page).toContain(formatFcfa(6000));
-    for (const text of ['Contenance', '250 ml', 'Type', 'Shampoing', 'Bienfaits', 'Nettoyant et démêlant']) expect(page).toContain(text);
+    for (const text of ['Contenance', '300 ml', 'Type', 'Shampoing', 'Bienfaits', 'Nettoyant et démêlant']) expect(page).toContain(text);
   });
 
   it('montre l’emplacement de commande qu’on lui donne : « bientôt disponible » ici, un bouton d’achat quand la commande ouvre', () => {

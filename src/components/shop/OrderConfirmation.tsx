@@ -5,6 +5,7 @@ import { formatFcfa } from '@/lib/money';
 import { deliveryNoticeLines, type DeliveryNotes } from '@/lib/shop/delivery-delay';
 import { WHATSAPP_HANDOFF_ENABLED } from '@/lib/shop/whatsapp';
 import type { OrderCreated, OrderRecap } from '@/lib/shop/order-types';
+import { FeedbackInvite } from './FeedbackInvite';
 import { OrderTotals } from './OrderSummary';
 import { PayOnline } from './PayOnline';
 import { PaymentReceivedProvider } from './PaymentReceivedProvider';
@@ -41,10 +42,10 @@ export function OrderConfirmation({
   returnedFromPayment?: boolean;
 }) {
   const inModal = variant === 'modal';
-  // Le serveur ne fournit le lien que pour une livraison hors d'Afrique ; la page le revérifie ici
+  // Le serveur ne fournit le lien que pour une expédition internationale (Afrique comprise) ; la page le revérifie ici
   // (une commande gardée dans l'onglet avant ce changement n'a pas le champ : aucun lien), et l'interrupteur général le coupe aussi.
-  const outsideAfrica = order.outsideAfrica === true;
-  const whatsappUrl = WHATSAPP_HANDOFF_ENABLED && outsideAfrica ? order.whatsappUrl : null;
+  const international = order.international === true;
+  const whatsappUrl = WHATSAPP_HANDOFF_ENABLED && international ? order.whatsappUrl : null;
   // Le reçu n'a besoin que du récapitulatif, plus le lien WhatsApp qu'il ouvre après le téléchargement.
   const receipt: OrderRecap = {
     reference: order.reference,
@@ -55,6 +56,7 @@ export function OrderConfirmation({
     deliveryFee: order.deliveryFee,
     total: order.total,
     upfrontAmount: order.upfrontAmount,
+    parcelWeightGrams: order.parcelWeightGrams ?? null,
   };
   return (
     <PaymentReceivedProvider>
@@ -91,22 +93,24 @@ export function OrderConfirmation({
                 </p>
               ))}
           </div>
-          <OrderTotals subtotal={order.subtotal} deliveryFee={order.deliveryFee} total={order.total} upfrontAmount={order.upfrontAmount} zoneType={order.zoneType} />
+          <OrderTotals subtotal={order.subtotal} deliveryFee={order.deliveryFee} total={order.total} upfrontAmount={order.upfrontAmount} zoneType={order.zoneType} parcelWeightGrams={order.parcelWeightGrams ?? null} />
         </section>
 
         <PayOnline reference={order.reference} returnedFromPayment={returnedFromPayment} />
 
         <section aria-labelledby="order-next-title" className="order-next">
           <h2 id="order-next-title">Et maintenant ?</h2>
-          {outsideAfrica ? (
+          {international ? (
             <>
-              <p>{whatsappUrl ? CONFIRMATION_NEXT.outsideAfrica.handoff : CONFIRMATION_NEXT.outsideAfrica.noLink}</p>
-              <p>{CONFIRMATION_NEXT.outsideAfrica.payment}</p>
+              <p>{whatsappUrl ? CONFIRMATION_NEXT.international.handoff : CONFIRMATION_NEXT.international.noLink}</p>
+              <p>{CONFIRMATION_NEXT.international.payment}</p>
             </>
           ) : (
             <p>{CONFIRMATION_NEXT.standard}</p>
           )}
         </section>
+
+        <FeedbackInvite reference={order.reference} />
 
         <p>
           <Link className="btn btn-quiet" href={PUBLIC_ROUTES.shop} {...(onContinue ? { onClick: onContinue } : {})}>

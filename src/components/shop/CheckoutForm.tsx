@@ -109,9 +109,8 @@ export function CheckoutForm(props: CheckoutFormProps) {
   const destinationId = controlIdFor(idPrefix, 'placeName');
   const placeLabel = PLACE_LABELS[values.zoneType];
   const international = values.zoneType === 'INTERNATIONAL';
-  // Pays de destination : le nom de la zone choisie dans la liste, sinon le pays tapé. Hors d'Afrique, WhatsApp s'ouvre vers la vendeuse après la commande.
-  const destinationCountry = international ? (zoneOptions.length > 0 ? (chosenZone?.name ?? '') : values.placeName) : '';
-  const handOffToSeller = shouldHandOffToWhatsapp({ zoneType: values.zoneType, country: destinationCountry, emailOnly: false });
+  // International (Afrique comprise, 8 déc. 2026) : WhatsApp s'ouvre vers la vendeuse après la commande, pour confirmer les frais d'expédition et le paiement.
+  const handOffToSeller = shouldHandOffToWhatsapp({ zoneType: values.zoneType, emailOnly: false });
   // Adresse : si la commune choisie a une liste de quartiers, le client CHOISIT son quartier (ou « Autre » pour saisir son quartier ou sa rue) ;
   // tant qu'aucune commune n'est choisie, la liste reste visible mais fermée ; sans liste (intérieur, international, commune sans quartier), c'est la saisie libre.
   const neighborhoods = chosenZone?.neighborhoods ?? [];
@@ -119,7 +118,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
   const otherNeighborhood = values.neighborhoodId === OTHER_NEIGHBORHOOD;
   const neighborhoodControlId = otherNeighborhood ? id('neighborhood') : id('address');
   const neighborhoodError = errors.neighborhoodId ?? (!otherNeighborhood && errors.address ? CHECKOUT_ADDRESS.chooseNeighborhood : undefined);
-  // Bouton : en Côte d'Ivoire et en Afrique, la commande se règle tout de suite (acompte à Abidjan, total ailleurs) ; hors d'Afrique, WhatsApp prend le relais.
+  // Bouton : en Côte d'Ivoire, la commande se règle tout de suite (acompte à Abidjan, total à l'intérieur) ; à l'international, WhatsApp prend le relais.
   const idleLabel = handOffToSeller ? SENDING_LABELS.idle : values.zoneType === 'ABIDJAN' ? `Payer l’acompte de ${formatFcfa(amounts.upfrontAmount ?? depositAmount)}` : amounts.total !== null ? `Payer ${formatFcfa(amounts.total)}` : 'Payer ma commande';
   const phoneError = errors.phone;
   const emailError = errors.email;
@@ -178,7 +177,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
             </p>
           ) : (
             <p id={`${id('phone')}-help`} className="help-text">
-              {handOffToSeller ? CHECKOUT_CONTACT_HELP.whatsappOutsideAfrica : CHECKOUT_CONTACT_HELP.phone}
+              {handOffToSeller ? CHECKOUT_CONTACT_HELP.whatsappInternational : CHECKOUT_CONTACT_HELP.phone}
             </p>
           )}
         </div>
@@ -334,7 +333,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
       )}
 
       <p className="checkout-pay-note" role="note">
-        {checkoutPayNote(values.zoneType, handOffToSeller, depositAmount)}
+        {checkoutPayNote(values.zoneType, depositAmount)}
       </p>
 
       {/* Pied collant : le total estimé et le bouton restent visibles pendant que le client remplit les champs (plus de défilement jusqu'en bas pour valider). */}

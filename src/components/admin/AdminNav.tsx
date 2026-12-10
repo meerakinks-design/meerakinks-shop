@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /**
  * Navigation du back-office. Deux présentations du même menu (la feuille de style en affiche une seule selon l'écran) :
  * - « side » : barre latérale (ordinateur, ≥ 900 px), entrées regroupées sous de petits titres, repliable en rail d'icônes ;
- * - « tabs » : barre flottante en bas (téléphone et tablette) : une seule rangée, icônes seules sur petit écran.
+ * - « tabs » : barre flottante en bas (téléphone et tablette) : TROIS onglets (Vente, Catalogue, Boutique). Un appui ouvre au-dessus une seconde barre avec les
+ *   écrans de la section ; un second appui sur le même onglet la referme ; un appui sur un autre onglet passe à sa section.
  */
 type Variant = 'side' | 'tabs';
 
@@ -79,6 +80,11 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M9 9.5h6M9 12.5h3.5" />
     </svg>
   ),
+  feedback: (
+    <svg {...ICON_PROPS}>
+      <path d="m12 3.8 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6 7 19.25l.95-5.6L3.9 9.7l5.6-.8L12 3.8Z" />
+    </svg>
+  ),
   game: (
     <svg {...ICON_PROPS}>
       <path d="M8 4.5h8v4.2a4 4 0 0 1-8 0V4.5Z" />
@@ -111,6 +117,19 @@ const ICONS: Record<string, ReactNode> = {
       <circle cx="16.5" cy="16.5" r="2.5" />
     </svg>
   ),
+  receipt: (
+    <svg {...ICON_PROPS}>
+      <path d="M6 3.5h12v17l-2.4-1.6-2.3 1.6-2.3-1.6-2.3 1.6L6 20.5v-17Z" />
+      <path d="M9.5 8h5M9.5 11.5h5M9.5 15h2.5" />
+    </svg>
+  ),
+  shop: (
+    <svg {...ICON_PROPS}>
+      <path d="M4 9.5 5.5 4.5h13L20 9.5" />
+      <path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0" />
+      <path d="M5.5 12.5v7h13v-7M10 19.5v-4h4v4" />
+    </svg>
+  ),
   categories: (
     <svg {...ICON_PROPS}>
       <path d="m12 3.5 8.5 4.6-8.5 4.6-8.5-4.6L12 3.5Z" />
@@ -120,12 +139,31 @@ const ICONS: Record<string, ReactNode> = {
   ),
 };
 
+interface NavItem {
+  href: string;
+  label: string;
+  short: string;
+  exact: boolean;
+  icon: string;
+  ownerOnly: boolean;
+  /** Titre de groupe dans la barre latérale ; c'est aussi la section de la barre du bas. */
+  group: 'Ventes' | 'Catalogue' | 'Boutique';
+  /** Seulement dans la barre du bas du téléphone : l'ordinateur garde sa barre latérale telle quelle. */
+  mobileOnly?: boolean;
+  /** Ouvre un autre site dans un nouvel onglet (pas de page « courante »). */
+  external?: boolean;
+}
+
 /** `group` : petit titre affiché au-dessus de la première entrée de chaque groupe dans la barre latérale. */
-const ITEMS = [
+const ITEMS: readonly NavItem[] = [
   { href: '/admin', label: 'Tableau de bord', short: 'Accueil', exact: true, icon: 'dashboard', ownerOnly: false, group: 'Ventes' },
   { href: '/admin/commandes', label: 'Commandes', short: 'Commandes', exact: false, icon: 'orders', ownerOnly: false, group: 'Ventes' },
   { href: '/admin/clients', label: 'Clients', short: 'Clients', exact: false, icon: 'customers', ownerOnly: false, group: 'Ventes' },
+  // Avis des clientes sur le site et le service ; la pastille compte les retours encore « Nouveau ».
+  { href: '/admin/retours', label: 'Retours clients', short: 'Retours', exact: false, icon: 'feedback', ownerOnly: false, group: 'Ventes' },
   { href: '/admin/produits', label: 'Produits', short: 'Produits', exact: false, icon: 'products', ownerOnly: false, group: 'Catalogue' },
+  // Vente sur place : la vendeuse compose un reçu pour une personne présente (src/components/admin/WalkInReceipt.tsx).
+  { href: '/admin/recu', label: 'Reçu', short: 'Reçu', exact: false, icon: 'receipt', ownerOnly: false, group: 'Catalogue' },
   { href: '/admin/categories', label: 'Catégories', short: 'Catégories', exact: false, icon: 'categories', ownerOnly: false, group: 'Catalogue' },
   { href: '/admin/hero', label: 'Héro (accueil)', short: 'Héro', exact: false, icon: 'hero', ownerOnly: false, group: 'Catalogue' },
   { href: '/admin/promotions', label: 'Promotions', short: 'Promos', exact: false, icon: 'promotions', ownerOnly: false, group: 'Catalogue' },
@@ -138,17 +176,40 @@ const ITEMS = [
   { href: '/admin/analytics', label: 'Analytics', short: 'Stats', exact: false, icon: 'analytics', ownerOnly: true, group: 'Boutique' },
   // Consommation des services (Neon, Cloudinary, Vercel, Resend) et alertes de seuil : réservée à la propriétaire.
   { href: '/admin/infrastructure', label: 'Infrastructure', short: 'Infra', exact: false, icon: 'infrastructure', ownerOnly: true, group: 'Boutique' },
-] as const;
+  // Téléphone seulement : ouvre le site de la boutique (sur ordinateur, la barre latérale a déjà son propre accès).
+  { href: '/', label: 'Voir la boutique', short: 'Boutique', exact: false, icon: 'shop', ownerOnly: false, group: 'Boutique', mobileOnly: true, external: true },
+];
 
-export function AdminNav({ variant = 'side', isOwner = false }: { variant?: Variant; isOwner?: boolean }) {
+/** Les trois onglets de la barre du bas (téléphone). */
+const TAB_GROUPS: readonly { group: NavItem['group']; label: string; icon: string }[] = [
+  { group: 'Ventes', label: 'Vente', icon: 'orders' },
+  { group: 'Catalogue', label: 'Catalogue', icon: 'products' },
+  { group: 'Boutique', label: 'Boutique', icon: 'shop' },
+];
+
+const isCurrentItem = (item: NavItem, pathname: string): boolean => !item.external && (item.exact ? pathname === item.href : pathname.startsWith(item.href));
+const badgeText = (count: number): string => (count > 99 ? '99+' : String(count));
+
+export function AdminNav({ variant = 'side', isOwner = false, badges = {} }: { variant?: Variant; isOwner?: boolean; /** Pastille de comptage par adresse (ex. retours à lire). */ badges?: Record<string, number> }) {
   const pathname = usePathname();
-  const items = ITEMS.filter((item) => isOwner || !item.ownerOnly);
+  return variant === 'tabs' ? <TabsNav pathname={pathname} isOwner={isOwner} badges={badges} /> : <SideNav pathname={pathname} isOwner={isOwner} badges={badges} />;
+}
+
+interface NavProps {
+  pathname: string;
+  isOwner: boolean;
+  badges: Record<string, number>;
+}
+
+function SideNav({ pathname, isOwner, badges }: NavProps) {
+  const items = ITEMS.filter((item) => !item.mobileOnly && (isOwner || !item.ownerOnly));
   return (
-    <nav aria-label="Navigation du back-office" className={`admin-nav admin-nav-${variant}`}>
-      <ul style={variant === 'tabs' ? ({ '--tabs-count': items.length } as CSSProperties) : undefined}>
+    <nav aria-label="Navigation du back-office" className="admin-nav admin-nav-side">
+      <ul>
         {items.map((item, index) => {
-          const isCurrent = item.exact ? pathname === item.href : pathname.startsWith(item.href);
-          const startsGroup = variant === 'side' && items[index - 1]?.group !== item.group;
+          const isCurrent = isCurrentItem(item, pathname);
+          const badge = badges[item.href] ?? 0;
+          const startsGroup = items[index - 1]?.group !== item.group;
           return (
             <li key={item.href}>
               {startsGroup && (
@@ -156,11 +217,100 @@ export function AdminNav({ variant = 'side', isOwner = false }: { variant?: Vari
                   {item.group}
                 </span>
               )}
-              {/* Sur petit écran la barre du bas n'affiche que les icônes : le nom complet reste lu et visible au survol. */}
-              <Link href={item.href} aria-current={isCurrent ? 'page' : undefined} aria-label={item.label} title={item.label}>
+              <Link href={item.href} aria-current={isCurrent ? 'page' : undefined} aria-label={badge > 0 ? `${item.label} : ${badge} à lire` : item.label} title={item.label}>
                 {ICONS[item.icon]}
-                <span>{variant === 'tabs' ? item.short : item.label}</span>
+                <span>{item.label}</span>
+                {badge > 0 && (
+                  <span className="admin-nav-badge" aria-hidden="true">
+                    {badgeText(badge)}
+                  </span>
+                )}
               </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function TabsNav({ pathname, isOwner, badges }: NavProps) {
+  const [open, setOpen] = useState<NavItem['group'] | null>(null);
+  const root = useRef<HTMLElement>(null);
+  const items = ITEMS.filter((item) => isOwner || !item.ownerOnly);
+  const groups = TAB_GROUPS.filter((tab) => items.some((item) => item.group === tab.group));
+
+  // Un appui en dehors de la barre, ou la touche Échap, referme la seconde barre.
+  useEffect(() => {
+    if (open === null) return undefined;
+    const close = (event: Event) => {
+      if (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape') return;
+      if (event.type === 'pointerdown' && root.current?.contains(event.target as Node)) return;
+      setOpen(null);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+
+  const openItems = open ? items.filter((item) => item.group === open) : [];
+  return (
+    <nav ref={root} aria-label="Navigation du back-office" className="admin-nav admin-nav-tabs">
+      {open && (
+        <div className="admin-subnav" id="admin-subnav" role="group" aria-label={TAB_GROUPS.find((tab) => tab.group === open)?.label}>
+          <ul>
+            {openItems.map((item) => {
+              const isCurrent = isCurrentItem(item, pathname);
+              const badge = badges[item.href] ?? 0;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={isCurrent ? 'page' : undefined}
+                    aria-label={badge > 0 ? `${item.label} : ${badge} à lire` : item.label}
+                    title={item.label}
+                    {...(item.external ? { target: '_blank', rel: 'noopener' } : {})}
+                  >
+                    {ICONS[item.icon]}
+                    <span>{item.short}</span>
+                    {badge > 0 && (
+                      <span className="admin-nav-badge" aria-hidden="true">
+                        {badgeText(badge)}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <ul className="admin-tabs" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
+        {groups.map((tab) => {
+          const here = items.some((item) => item.group === tab.group && isCurrentItem(item, pathname));
+          const badge = items.filter((item) => item.group === tab.group).reduce((sum, item) => sum + (badges[item.href] ?? 0), 0);
+          const expanded = open === tab.group;
+          return (
+            <li key={tab.group}>
+              <button
+                type="button"
+                className="admin-tab"
+                aria-expanded={expanded}
+                aria-controls={expanded ? 'admin-subnav' : undefined}
+                data-current={here ? 'true' : undefined}
+                onClick={() => setOpen(expanded ? null : tab.group)}
+              >
+                {ICONS[tab.icon]}
+                <span>{tab.label}</span>
+                {badge > 0 && (
+                  <span className="admin-nav-badge" aria-hidden="true">
+                    {badgeText(badge)}
+                  </span>
+                )}
+              </button>
             </li>
           );
         })}

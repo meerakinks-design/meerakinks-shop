@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ORDER_MESSAGE_ASK, ORDER_MESSAGE_ASK_OUTSIDE_AFRICA } from '@/content/livraison';
+import { ORDER_MESSAGE_ASK, ORDER_MESSAGE_ASK_INTERNATIONAL } from '@/content/livraison';
 import { isAfricanCountry, isOutsideAfrica, normalizePlaceName } from '@/lib/shop/destination-region';
 import { buildOrderMessage, type OrderMessageInput } from '@/lib/shop/order-message';
 import { onlinePaymentOffer, type OnlinePaymentContext } from '@/lib/shop/online-payment';
@@ -36,7 +36,7 @@ describe('pays africain ou non', () => {
   });
 });
 
-describe('livraison hors d’Afrique', () => {
+describe('livraison hors d’Afrique (repère conservé ; la remise WhatsApp ne dépend plus du pays)', () => {
   it('ne concerne que la zone « international » avec un pays saisi', () => {
     expect(isOutsideAfrica('INTERNATIONAL', 'France')).toBe(true);
     expect(isOutsideAfrica('INTERNATIONAL', 'Sénégal')).toBe(false);
@@ -46,12 +46,12 @@ describe('livraison hors d’Afrique', () => {
     expect(isOutsideAfrica('INTERIOR', 'France')).toBe(false);
   });
 
-  it('WhatsApp s’ouvre vers l’équipe uniquement pour un pays non africain ET un client qui n’a pas choisi l’e-mail', () => {
-    expect(shouldHandOffToWhatsapp({ zoneType: 'INTERNATIONAL', country: 'France', emailOnly: false })).toBe(true);
-    expect(shouldHandOffToWhatsapp({ zoneType: 'INTERNATIONAL', country: 'France', emailOnly: true })).toBe(false);
-    expect(shouldHandOffToWhatsapp({ zoneType: 'INTERNATIONAL', country: 'Ghana', emailOnly: false })).toBe(false);
-    expect(shouldHandOffToWhatsapp({ zoneType: 'ABIDJAN', country: 'Côte d’Ivoire', emailOnly: false })).toBe(false);
-    expect(shouldHandOffToWhatsapp({ zoneType: 'INTERIOR', country: 'Côte d’Ivoire', emailOnly: false })).toBe(false);
+  // 8 déc. 2026 : TOUTE commande internationale, Afrique comprise, ouvre WhatsApp vers l'équipe (le pays ne change plus rien).
+  it('WhatsApp s’ouvre vers l’équipe pour toute commande internationale (Afrique comprise), sauf client « e-mail seulement »', () => {
+    expect(shouldHandOffToWhatsapp({ zoneType: 'INTERNATIONAL', emailOnly: false })).toBe(true);
+    expect(shouldHandOffToWhatsapp({ zoneType: 'INTERNATIONAL', emailOnly: true })).toBe(false);
+    expect(shouldHandOffToWhatsapp({ zoneType: 'ABIDJAN', emailOnly: false })).toBe(false);
+    expect(shouldHandOffToWhatsapp({ zoneType: 'INTERIOR', emailOnly: false })).toBe(false);
   });
 });
 
@@ -61,9 +61,10 @@ const MESSAGE_INPUT: OrderMessageInput = {
   placeLabel: 'Lyon, France',
   lines: [{ name: 'Sérum éclat', quantity: 1, unitPrice: 12000, lineTotal: 12000 }],
   subtotal: 12000,
-  deliveryFee: 6000,
-  total: 18000,
-  upfrontAmount: 18000,
+  deliveryFee: null,
+  total: null,
+  upfrontAmount: null,
+  parcelWeightGrams: 1300,
   storeName: 'Meëra Kinks',
   customerName: 'Awa Koné',
   phone: '+33 6 12 34 56 78',
@@ -73,34 +74,49 @@ const MESSAGE_INPUT: OrderMessageInput = {
 };
 
 describe('message WhatsApp prérempli', () => {
-  it('hors d’Afrique : demande à l’équipe de proposer les moyens de paiement disponibles', () => {
-    const message = buildOrderMessage({ ...MESSAGE_INPUT, outsideAfrica: true });
-    expect(message).toContain(ORDER_MESSAGE_ASK_OUTSIDE_AFRICA);
+  const flat = (text: string) => text.replace(/[\u202f\u00a0]/g, ' ');
+
+  it('international : poids du colis, fourchette indicative, frais et total « à confirmer », demande des frais exacts puis des moyens de paiement', () => {
+    const message = flat(buildOrderMessage(MESSAGE_INPUT));
+    expect(message).toContain(ORDER_MESSAGE_ASK_INTERNATIONAL);
+    expect(message).toContain('confirmer les frais d’expédition exacts');
     expect(message).toContain('proposer les moyens de paiement disponibles');
     expect(message).not.toContain(ORDER_MESSAGE_ASK);
     expect(message).toContain('- Destination : Lyon, France');
     expect(message).toContain('CMD-7K3M9QXP');
+    expect(message).toContain('- Poids estimé du colis : 1,30 kg');
+    expect(message).toContain('- Frais d’expédition indicatifs : à partir de 12 000 FCFA (à confirmer)');
+    expect(message).toContain('- Livraison : à partir de 12 000 FCFA, à confirmer');
+    expect(message).toMatch(/- Total : à confirmer \(/);
+    expect(message).toContain('- Paiement intégral avant l’expédition, frais d’expédition compris : montant à confirmer');
   });
 
-  it('autres cas : la phrase habituelle, inchangée', () => {
-    const message = buildOrderMessage(MESSAGE_INPUT);
+  it('colis léger : la fourchette « de 6 500 à 12 000 FCFA » ; poids inconnu : « à peser »', () => {
+    expect(flat(buildOrderMessage({ ...MESSAGE_INPUT, parcelWeightGrams: 800 }))).toContain('- Frais d’expédition indicatifs : de 6 500 à 12 000 FCFA (à confirmer)');
+    expect(flat(buildOrderMessage({ ...MESSAGE_INPUT, parcelWeightGrams: null }))).toContain('- Poids estimé du colis : à peser');
+  });
+
+  it('autres zones : la phrase habituelle, sans bloc « colis »', () => {
+    const message = buildOrderMessage({ ...MESSAGE_INPUT, zoneType: 'ABIDJAN', placeLabel: 'Cocody (Abidjan)', deliveryFee: 1000, total: 13000, upfrontAmount: 2000, parcelWeightGrams: undefined });
     expect(message).toContain(ORDER_MESSAGE_ASK);
-    expect(message).not.toContain(ORDER_MESSAGE_ASK_OUTSIDE_AFRICA);
+    expect(message).not.toContain(ORDER_MESSAGE_ASK_INTERNATIONAL);
+    expect(message).not.toContain('COLIS ET EXPÉDITION');
   });
 
   it('ne contient jamais le mot « vendeuse » (texte vu par la cliente)', () => {
-    expect(buildOrderMessage({ ...MESSAGE_INPUT, outsideAfrica: true })).not.toMatch(/vendeuse/i);
+    expect(buildOrderMessage(MESSAGE_INPUT)).not.toMatch(/vendeuse/i);
   });
 });
 
 describe('paiement en ligne', () => {
   const context: OnlinePaymentContext = { deliveryStatus: 'NEW' as never, zoneType: 'INTERNATIONAL', total: 18000, upfrontAmount: 18000, payments: [] };
 
-  it('n’est jamais proposé pour une livraison hors d’Afrique (le prestataire n’encaisse pas ces paiements)', () => {
-    expect(onlinePaymentOffer({ ...context, outsideAfrica: true })).toBeNull();
+  it('n’est jamais proposé à l’international, Afrique comprise, même une fois le total saisi (la vendeuse propose elle-même le moyen de paiement)', () => {
+    expect(onlinePaymentOffer(context)).toBeNull();
+    expect(onlinePaymentOffer({ ...context, total: null, upfrontAmount: null })).toBeNull();
   });
 
-  it('reste proposé pour une destination africaine : le montant intégral est demandé', () => {
-    expect(onlinePaymentOffer({ ...context, outsideAfrica: false })).toEqual({ kind: 'FULL', amount: 18000 });
+  it('reste proposé en Côte d’Ivoire : l’intérieur du pays paie le montant intégral', () => {
+    expect(onlinePaymentOffer({ ...context, zoneType: 'INTERIOR' })).toEqual({ kind: 'FULL', amount: 18000 });
   });
 });

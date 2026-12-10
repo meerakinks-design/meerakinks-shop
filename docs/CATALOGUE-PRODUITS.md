@@ -36,7 +36,7 @@ Une ligne absente n'affiche rien : un produit ajouté sans ces lignes a une fich
 ## Les prix du dossier (vérifiés par `tests/unit/catalogue.test.ts`)
 | Produit | Contenance | Prix |
 |---|---|---|
-| Mousse Kinky | 250 ml | 6 000 FCFA |
+| Mousse Kinky | 300 ml | 6 000 FCFA |
 | Elixir Wunter | 50 ml | 4 500 FCFA |
 | SLIK | 250 ml | 6 000 FCFA |
 | Brume | 200 ml | 6 000 FCFA |

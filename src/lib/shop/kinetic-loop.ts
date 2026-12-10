@@ -2,9 +2,9 @@
 // Le composant (VoicesRegion) les appelle à chaque image ; il lit la position de la page, déjà lissée par Lenis (SmoothScroll), comme le logo du pied de page.
 //
 // Téléphone : TROIS pistes, des lignes horizontales. Ordinateur (8 déc. 2026) : DEUX pistes, des colonnes verticales (gauche et droite), avec l'affiche fixe entre elles.
-//   Trois pistes : la 0 (haut) et la 2 (bas) vont dans un sens, la 1 (milieu) dans le sens inverse. Deux pistes : les deux vont dans le même sens.
-//   Le sens dépend du défilement de la page : vers le HAUT, les pistes montent (ou vont vers la gauche) sauf la piste du milieu, qui descend (vers la droite) ;
-//   vers le BAS, c'est l'inverse pour toutes. Un léger défilement continu les fait vivre même quand la page ne bouge pas, dans le dernier sens pris.
+//   Trois pistes : la 0 (haut) et la 2 (bas) vont dans un sens, la 1 (milieu) dans le sens inverse. Deux pistes : elles vont en sens contraires (droite = haut quand la page remonte).
+//   Le sens dépend du défilement de la page. Téléphone : vers le HAUT, les pistes vont vers la gauche sauf la piste du milieu (vers la droite) ; vers le BAS, c'est l'inverse pour toutes.
+//   Ordinateur : vers le HAUT, la colonne de droite monte et celle de gauche descend ; vers le BAS, l'inverse. Un léger défilement continu les fait vivre même quand la page ne bouge pas, dans le dernier sens pris.
 
 /** Sens du défilement de la page : 1 = vers le bas, -1 = vers le haut. */
 export type ScrollDirection = 1 | -1;
@@ -21,12 +21,13 @@ export const EASE_SECONDS = 0.35;
 export const SCROLL_DEAD_ZONE = 0.5;
 
 /**
- * Sens d'une piste : +1 = le contenu avance vers le haut (ou vers la gauche), -1 = vers le bas (ou vers la droite).
+ * Sens d'une piste : +1 = le contenu avance vers le haut, -1 = vers le bas.
  * Trois pistes (téléphone), page défilée vers le haut : pistes 0 et 2 = +1, piste 1 = -1 ; vers le bas : l'inverse pour les trois.
- * Deux pistes (ordinateur : colonnes de gauche et de droite, l'affiche du milieu reste fixe) : les deux vont dans le même sens, +1 vers le haut, -1 vers le bas.
+ * Deux pistes (ordinateur : colonnes de gauche et de droite, l'affiche du milieu reste fixe) : elles vont en sens contraires.
+ * Page défilée vers le haut : la colonne de droite monte (+1) et celle de gauche descend (-1) ; vers le bas : l'inverse.
  */
 export function laneSign(lane: number, scroll: ScrollDirection, lanes = 3): 1 | -1 {
-  const whenScrollingUp = lanes >= 3 && lane % 2 === 1 ? -1 : 1;
+  const whenScrollingUp = lanes >= 3 ? (lane % 2 === 1 ? -1 : 1) : lanes === 2 && lane === 0 ? -1 : 1;
   return scroll === -1 ? whenScrollingUp : (-whenScrollingUp as 1 | -1);
 }
 

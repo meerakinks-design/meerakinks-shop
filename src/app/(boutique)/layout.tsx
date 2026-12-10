@@ -19,6 +19,8 @@ import { PageTransition } from '@/components/shop/PageTransition';
 import { SmoothScroll } from '@/components/shop/SmoothScroll';
 import { TranslateRuntime } from '@/components/shop/TranslateRuntime';
 import { WhatsAppFab } from '@/components/shop/WhatsAppFab';
+import { FeedbackFab } from '@/components/shop/FeedbackFab';
+import { FEEDBACK_ENABLED } from '@/lib/constants/feedback';
 import { ConfirmationModal } from '@/components/shop/ConfirmationModal';
 import { ModalRouteSync } from '@/components/shop/ModalRouteSync';
 import { cld } from '@/lib/cloudinary-static';
@@ -43,6 +45,7 @@ import '@/styles/gooey.css';
 import '@/styles/promo.css';
 import '@/styles/newsletter.css';
 import '@/styles/unboxing.css';
+import '@/styles/feedback.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPublicSettings();
@@ -83,6 +86,8 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         </main>
         <Footer settings={settings} showCollections={showCollections} accents={accents} />
         <WhatsAppFab href={assistanceLink} />
+        {/* Bouton « Avis » (FB), au-dessus de WhatsApp. NEXT_PUBLIC_FEEDBACK_ENABLED=0 le retire. */}
+        {FEEDBACK_ENABLED && <FeedbackFab />}
         {/* Google Traduction : ne charge rien tant que la visiteuse reste en français (choix de langue dans le menu). */}
         <TranslateRuntime />
         {/* Les modals (menu, panier, commande, confirmation) vivent dans le layout, entrent par la droite et partagent le même mécanisme. */}

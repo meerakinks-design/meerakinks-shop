@@ -112,6 +112,21 @@ describe('alerte à la vendeuse', () => {
   });
 });
 
+describe('reçu joint à l’alerte de la vendeuse', () => {
+  it('par défaut : l’image du ticket (même que la cliente), prête pour l’imprimante 58 mm', () => {
+    const mail = seller();
+    expect(mail.text).toContain('Le reçu est joint en image');
+    expect(mail.text).toContain('58 mm');
+    expect(mail.html).toContain('même ticket que celui de la cliente');
+    expect(mail.text).not.toContain('joint en PDF');
+  });
+  it('secours : le PDF A4, annoncé comme tel', () => {
+    const mail = buildSellerNewOrderEmail({ reference: 'CMD-7K3M9QXP', receipt: receipt(), customerNote: null, storeName: 'Awa Beauty', receiptFormat: 'pdf' });
+    expect(mail.text).toContain('Le reçu est joint en PDF');
+    expect(mail.html).toContain('joint en PDF');
+  });
+});
+
 describe('accusé de réception au client', () => {
   it('remercie, rappelle la référence et le récapitulatif', () => {
     const email = customer();
@@ -199,7 +214,9 @@ describe('mise en page aux couleurs de la marque', () => {
   it('les étapes de la vendeuse et de la cliente sont numérotées (c’est un ordre à suivre)', () => {
     for (const { html } of [seller(), customer()]) {
       expect(html).toContain('line-height:24px;text-align:center">1</span>');
-      expect(html).toContain('line-height:24px;text-align:center">4</span>');
+      // Trois étapes (ORDER_NOTICE_CONFIRMATION_STEPS) : la dernière porte le numéro 3 et il n'y a pas de 4e.
+      expect(html).toContain('line-height:24px;text-align:center">3</span>');
+      expect(html).not.toContain('line-height:24px;text-align:center">4</span>');
       expect(html).toContain('Vérifier les informations fournies');
     }
   });

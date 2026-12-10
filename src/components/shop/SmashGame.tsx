@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { LANDING } from '@/content/landing';
 import { ordinal, spoken } from '@/lib/smash/format';
+import { Crown } from './RankBadge';
 import type { SmashController, SmashHud } from '@/lib/smash/game';
 import { InfoIcon, PauseIcon, PlayIcon, RestartIcon, SoundOffIcon, SoundOnIcon } from './SmashIcons';
 import { SmashLeaderboard } from './SmashLeaderboard';
@@ -286,7 +287,7 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
           </div>
           {board.player && (
             <p className="smash-player">
-              {board_.playingAs} <strong>{board.player.pseudo}</strong>
+              {board_.playingAs} <strong>{board.player.rank === 1 && <Crown />}{board.player.pseudo}</strong>
             </p>
           )}
           <p className="smash-reduced">{text.reducedMotion}</p>
@@ -495,7 +496,7 @@ export function SmashGame({ accents }: { accents: readonly string[] }) {
                 {board.player ? (
                   <>
                     <p className="smash-profile-line">
-                      {board_.playingAs} <strong>{board.player.pseudo}</strong> ·{' '}
+                      {board_.playingAs} <strong>{board.player.rank === 1 && <Crown />}{board.player.pseudo}</strong> ·{' '}
                       {board.player.gamesCount > 0 ? `${board_.record} : ${spoken(board.player.bestSeconds)}` : board_.noRecord}
                     </p>
                     {confirmDelete ? (

@@ -63,6 +63,7 @@ Vercel (offre Hobby) : la tâche s'exécute une fois par jour, avec une précisi
 
 ## 3. Ce que cette procédure ne couvre pas
 
+- **Sauvegardes par e-mail (hebdomadaires)** : chaque dimanche, la boutique (et le développeur si `BACKUP_EMAIL_COPY_TO` est renseignée) reçoit un fichier chiffré et un Excel **avec coordonnées des clientes, non chiffré**. Ces e-mails restent dans les boîtes de réception : **supprimer ceux de plus de ~30 jours 🟡 (durée à valider)**. Une cliente effacée sur demande figure encore dans les e-mails antérieurs. Voir `docs/SAUVEGARDES-NEON.md` §4 bis.
 - **Sauvegardes** : une copie antérieure contient encore les données effacées. Voir `docs/SAUVEGARDES-NEON.md` (durée de conservation des copies, effacements à refaire après une restauration).
 - **WhatsApp** : les conversations avec la cliente sont sur le téléphone de la vendeuse, hors du site.
 - **Resend** : le prestataire d'emails garde ses propres journaux d'envoi, selon son offre. À vérifier dans son tableau de bord.
@@ -72,6 +73,16 @@ Vercel (offre Hobby) : la tâche s'exécute une fois par jour, avec une précisi
 ## 3 bis. Mini-jeu : pseudo et classement
 
 Données **sans lien avec les clients ni les commandes** (aucune clé commune). Le pseudo et le meilleur résultat sont gardés **24 mois après la dernière partie** ; le détail des parties **180 jours** ; une partie annoncée mais jamais terminée **48 heures** (`SMASH_RETENTION`). La tâche quotidienne s'en charge (`purgeSmashData`, dans l'étape « conservation » : son compte rendu figure dans le détail de l'étape). Le joueur peut tout supprimer à tout moment depuis le jeu ; la propriétaire peut supprimer un joueur depuis `/admin/classement` (journalisé). Voir `docs/JEU-CLASSEMENT.md`.
+
+## 3 ter. Retours clients (bouton « Avis »)
+
+Table `Feedback` : notes (site, service), sujets, message, et — **seulement si la cliente les a donnés pour cet usage** — e-mail ou téléphone (« on me répond »), prénom (accord d'affichage). Aucune adresse IP (la limite d'envois utilise une empreinte hachée).
+
+- **Coordonnées** (e-mail, téléphone) : effacées **90 jours après « traité »** et au plus tard **24 mois après réception** pour un avis jamais traité 🟡 (durées à valider, `FEEDBACK_RETENTION`). La tâche quotidienne s'en charge (étape « conservation »). Les notes et le message restent, sans coordonnées.
+- **Affichage sur le site** : jamais sans l'accord de la cliente ET la validation de la vendeuse (`/admin/retours`, bouton « Afficher sur le site »). Retirer = un clic ; supprimer un retour le retire aussi de la moyenne.
+- **Effacement d'une cliente** (§1) : les retours rattachés à sa fiche (référence de commande saisie) perdent coordonnées, prénom et message, et sont retirés de l'affichage ; leurs notes restent dans la moyenne.
+- **Alerte e-mail à la vendeuse** : contient les notes et le message, **jamais** les coordonnées (elles restent dans le back-office).
+- Interrupteur : `NEXT_PUBLIC_FEEDBACK_ENABLED=0` masque le bouton et ferme l'envoi.
 
 ## 4. À faire valider (professionnel)
 

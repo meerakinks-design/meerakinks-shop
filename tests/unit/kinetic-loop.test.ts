@@ -30,9 +30,17 @@ describe('boucle cinétique : sens des pistes selon le défilement', () => {
     for (const lane of [0, 1, 2]) expect(laneSign(lane, 1)).toBe(-laneSign(lane, -1));
   });
 
-  it('ordinateur (2 colonnes, gauche et droite) : page défilée vers le HAUT les deux montent (+1), vers le BAS les deux descendent (-1)', () => {
-    expect([0, 1].map((lane) => laneSign(lane, -1, 2))).toEqual([1, 1]);
-    expect([0, 1].map((lane) => laneSign(lane, 1, 2))).toEqual([-1, -1]);
+  it('ordinateur (2 colonnes), page défilée vers le HAUT : la colonne de droite monte (+1), celle de gauche descend (-1)', () => {
+    expect([0, 1].map((lane) => laneSign(lane, -1, 2))).toEqual([-1, 1]);
+  });
+
+  it('ordinateur (2 colonnes), page défilée vers le BAS : l’inverse, la colonne de gauche monte (+1), celle de droite descend (-1)', () => {
+    expect([0, 1].map((lane) => laneSign(lane, 1, 2))).toEqual([1, -1]);
+  });
+
+  it('ordinateur : à chaque instant les deux colonnes vont en sens contraires, et un changement de sens inverse les deux', () => {
+    for (const scroll of [1, -1] as const) expect(laneSign(0, scroll, 2)).toBe(-laneSign(1, scroll, 2));
+    for (const lane of [0, 1]) expect(laneSign(lane, 1, 2)).toBe(-laneSign(lane, -1, 2));
   });
 
   it('le nombre de pistes ne change rien à trois pistes (valeur par défaut) : le téléphone garde son comportement', () => {

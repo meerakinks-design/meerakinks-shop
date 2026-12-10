@@ -4,11 +4,22 @@ import { PRIVACY_TEXTS_VALIDATED } from '@/content/legal-status';
 import { privacyIntro, privacySections } from '@/content/privacy';
 import { CONSENT_COOKIE_DAYS, CONSENT_COOKIE_NAME } from '@/lib/consent';
 import { ANALYTICS_DETAIL_RETENTION_DAYS, CUSTOMER_RETENTION_MONTHS } from '@/lib/constants/retention';
+import { FEEDBACK_RETENTION } from '@/lib/constants/feedback';
 import { SMASH_COOKIE, SMASH_PSEUDO, SMASH_RETENTION, SMASH_STORAGE_KEY } from '@/lib/constants/smash-board';
 import { CART_STORAGE_KEY } from '@/lib/shop/cart';
 
 const flatten = (sections: LegalSection[]) =>
   sections.flatMap((section) => [section.title, ...section.paragraphs, ...(section.items ?? [])]).join('\n');
+
+describe('politique de confidentialité — retours clients', () => {
+  it('annonce les avis, l’accord d’affichage et les vraies durées de conservation des coordonnées (lues dans le code)', () => {
+    const text = flatten(privacySections({ homeAnalytics: false }));
+    expect(text).toContain('bouton « Avis »');
+    expect(text).toContain('seulement si vous avez coché la case d’accord');
+    expect(text).toContain(`${FEEDBACK_RETENTION.afterTreatedDays} jours après que nous avons traité votre avis`);
+    expect(text).toContain(`${FEEDBACK_RETENTION.maxMonths} mois après sa réception`);
+  });
+});
 
 describe('textes de confidentialité', () => {
   const variants = [false, true].map((homeAnalytics) => ({ homeAnalytics, cookies: flatten(cookiesSections({ homeAnalytics })), privacy: flatten(privacySections({ homeAnalytics })) }));

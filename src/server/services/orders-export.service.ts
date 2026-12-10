@@ -10,7 +10,7 @@ import { recordAudit } from '@/server/services/audit.service';
 // Export des commandes (cahier P-55, RM-48). Le fichier est construit à la demande, remis dans la réponse et jamais
 // conservé. Le journal d'audit est écrit AVANT la remise : si l'écriture échoue, le fichier ne sort pas.
 
-const EXPORT_SELECT = {
+export const EXPORT_SELECT = {
   reference: true,
   createdAt: true,
   deliveryStatus: true,

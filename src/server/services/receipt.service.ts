@@ -12,7 +12,7 @@ export type ReceiptData = {
   issuedAt: string;
   shop: { name: string; legalName: string | null; address: string | null; contactPhone: string | null; contactEmail: string | null };
   customer: { fullName: string; phone: string; email: string | null };
-  delivery: { zoneType: ZoneTypeValue; country: string; city: string; address: string; delay?: { minHours: number; maxHours: number } };
+  delivery: { zoneType: ZoneTypeValue; country: string; city: string; address: string; delay?: { minHours: number; maxHours: number }; /** Poids estimé du colis en grammes (international, 9 déc. 2026) ; absent sur les anciens reçus. */ parcelWeightGrams?: number | null };
   lines: { name: string; unitPrice: number; quantity: number; lineTotal: number }[];
   amounts: { currency: 'XOF'; subtotal: number; deliveryFee: number | null; total: number | null; upfrontAmount: number | null };
   paymentTerms: string;
@@ -80,6 +80,7 @@ const receiptDataSchema: z.ZodType<ReceiptData, z.ZodTypeDef, unknown> = z.objec
     address: z.string(),
     // Facultatif : les reçus enregistrés avant l'affichage des délais (RM-47) n'en ont pas.
     delay: z.object({ minHours: money, maxHours: money }).optional(),
+    parcelWeightGrams: money.nullable().optional(),
   }),
   lines: z.array(z.object({ name: z.string(), unitPrice: money, quantity: money, lineTotal: money })),
   amounts: z.object({ currency: z.literal('XOF'), subtotal: money, deliveryFee: money.nullable(), total: money.nullable(), upfrontAmount: money.nullable() }),

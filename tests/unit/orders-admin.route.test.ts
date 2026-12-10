@@ -1,21 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '@/server/http';
 
-const { requireAdminApi, changeDeliveryStatus, recordPayment, voidPayment, setInternalNote } = vi.hoisted(() => ({
+const { requireAdminApi, changeDeliveryStatus, recordPayment, voidPayment, setInternalNote, setDeliveryFee } = vi.hoisted(() => ({
   requireAdminApi: vi.fn(),
   changeDeliveryStatus: vi.fn(),
   recordPayment: vi.fn(),
   voidPayment: vi.fn(),
   setInternalNote: vi.fn(),
+  setDeliveryFee: vi.fn(),
 }));
 vi.mock('@/server/auth/guards', () => ({ requireAdminApi }));
-vi.mock('@/server/services/orders-admin.service', () => ({ changeDeliveryStatus, recordPayment, voidPayment, setInternalNote }));
+vi.mock('@/server/services/orders-admin.service', () => ({ changeDeliveryStatus, recordPayment, voidPayment, setInternalNote, setDeliveryFee }));
 vi.mock('@/server/logger', () => ({ logInfo: vi.fn(), logError: vi.fn() }));
 
 const status = await import('@/app/api/v1/admin/orders/[id]/status/route');
 const payments = await import('@/app/api/v1/admin/orders/[id]/payments/route');
 const voidRoute = await import('@/app/api/v1/admin/orders/[id]/payments/[paymentId]/void/route');
 const note = await import('@/app/api/v1/admin/orders/[id]/note/route');
+const deliveryFee = await import('@/app/api/v1/admin/orders/[id]/delivery-fee/route');
 
 const ADMIN = { id: 'admin_1', name: 'Awa', email: 'a@b.ci', role: 'STAFF' };
 const request = (method: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -34,6 +36,7 @@ beforeEach(() => {
   recordPayment.mockResolvedValue({ paymentId: 'pay_1', paymentStatus: 'DEPOSIT_PAID', netPaid: 2000 });
   voidPayment.mockResolvedValue({ paymentId: 'pay_1', paymentStatus: 'DEPOSIT_DUE', netPaid: 0 });
   setInternalNote.mockResolvedValue(undefined);
+  setDeliveryFee.mockResolvedValue({ deliveryFee: 9500, total: 29500, upfrontAmount: 29500, paymentStatus: 'TO_CONFIRM' });
 });
 
 describe('POST /orders/[id]/status', () => {
@@ -94,5 +97,27 @@ describe('autres routes', () => {
   it('enregistre la note interne', async () => {
     expect((await note.PUT(request('PUT', { note: ' À rappeler ' }), ctx)).status).toBe(200);
     expect(setInternalNote).toHaveBeenCalledWith({ orderId: 'ord_1', note: 'À rappeler' });
+  });
+});
+
+describe('PUT /orders/[id]/delivery-fee', () => {
+  it('transmet les frais confirmés et l’administrateur au service, et renvoie le nouveau total', async () => {
+    const response = await deliveryFee.PUT(request('PUT', { fee: 9500 }), ctx);
+    expect(response.status).toBe(200);
+    expect(setDeliveryFee).toHaveBeenCalledWith({ orderId: 'ord_1', fee: 9500, admin: ADMIN });
+    expect((await json(response)).data).toMatchObject({ total: 29500 });
+  });
+  it('422 pour des frais invalides : le service n’est pas appelé', async () => {
+    for (const body of [{}, { fee: -1 }, { fee: 'beaucoup' }, { fee: 2_000_000 }]) {
+      const response = await deliveryFee.PUT(request('PUT', body), ctx);
+      expect(response.status).toBe(422);
+      expect((await json(response)).error?.fields).toHaveProperty('fee');
+    }
+    expect(setDeliveryFee).not.toHaveBeenCalled();
+  });
+  it('refuse une requête venue d’un autre site, sans toucher au service', async () => {
+    const response = await deliveryFee.PUT(request('PUT', { fee: 9500 }, { origin: 'https://evil.example' }), ctx);
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(setDeliveryFee).not.toHaveBeenCalled();
   });
 });

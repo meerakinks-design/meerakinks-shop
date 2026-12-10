@@ -1,5 +1,5 @@
 import type { ZoneTypeValue } from '@/lib/constants/order';
-import { deliveryFeeAmount, deliveryFeeDisplay } from '@/content/livraison';
+import { INTERNATIONAL_HEAVY_NOTE, deliveryFeeAmount, deliveryFeeDisplay } from '@/content/livraison';
 import { formatFcfa } from '@/lib/money';
 import { DEFAULT_DELAYS, DELAY_DISCLAIMER, formatDelay, type DelaySummary } from '@/lib/shop/delivery-delay';
 
@@ -71,12 +71,7 @@ export const AIDE = {
     feeLabel: 'Frais',
     delayLabel: 'Délai',
     stepsLabel: 'Les étapes',
-    services: {
-      title: 'Qui livre ?',
-      text: 'Selon votre destination, la livraison peut être assurée par l’un de ces services :',
-      items: ['Licy Express', 'Yango', 'Zoliv Express', 'Un livreur personnel'],
-      note: 'Les frais de livraison ne sont pas fixes : ils varient selon la destination et le transporteur. Notre équipe vous communique le montant définitif après avoir vérifié votre commande.',
-    },
+    note: 'Les frais de livraison ne sont pas fixes : ils varient selon la destination. Notre équipe vous communique le montant définitif après avoir vérifié votre commande.',
     cta: 'Une question ? Écrivez-nous sur WhatsApp.',
     back: 'Retour à la boutique',
   },
@@ -128,14 +123,14 @@ export function deliveryZonesHelp(depositAmount: number, delays: DelaySummary = 
       type: 'INTERNATIONAL',
       title: 'Livraison internationale',
       payment: 'Paiement intégral avant l’expédition.',
-      fee: `Expédition : ${deliveryFeeDisplay('INTERNATIONAL')}, selon le poids de votre commande, en plus de celle-ci. Le tarif de départ s’ajoute automatiquement au total ; notre équipe vous confirme le montant exact.`,
+      fee: `Expédition : ${deliveryFeeDisplay('INTERNATIONAL')} pour un colis jusqu’à 1 kg (${INTERNATIONAL_HEAVY_NOTE}), en plus de votre commande. Cette fourchette est indicative : le poids de votre colis est calculé à la commande, et notre équipe vous confirme le montant exact sur WhatsApp avant tout paiement.`,
       delay: delay('INTERNATIONAL'),
       steps: [
-        'Vous choisissez votre zone : les frais d’expédition s’affichent et s’ajoutent au total.',
-        'Vous passez commande.',
-        'Vous réglez la totalité de la commande ainsi que les frais d’expédition : en ligne via SasPay en Afrique, par TapTap Send ou un autre moyen proposé par notre équipe hors d’Afrique.',
-        'Notre équipe confirme votre commande et organise l’expédition par son circuit habituel.',
-        'Nous vous informons du suivi de votre colis.',
+        'Vous choisissez votre zone : la fourchette indicative des frais d’expédition s’affiche, et le total reste « à confirmer ».',
+        'Vous passez commande : WhatsApp s’ouvre vers notre équipe avec votre message déjà rédigé (produits, poids du colis, destination).',
+        'Notre équipe vous confirme les frais d’expédition exacts, puis le total de votre commande.',
+        'Vous réglez la totalité (commande et expédition) par le moyen proposé par notre équipe, par exemple TapTap Send. Le paiement en ligne n’est pas proposé à l’international.',
+        'Notre équipe expédie votre colis par son circuit habituel et vous informe de son suivi.',
       ],
     },
   ];

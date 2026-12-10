@@ -27,7 +27,7 @@ export const UNBOXING = {
     {
       name: 'MOUSSE KINKY',
       slug: 'mousse-kinky',
-      size: '250 ml',
+      size: '300 ml',
       file: 'mousse',
       from: 0.7,
       nameSize: [492, 275],

@@ -100,7 +100,6 @@ export function cgvSections({ storeName, depositAmount, delays = DEFAULT_DELAYS,
       title: '7. Livraison',
       paragraphs: [
         'Nous livrons les zones proposées dans le formulaire de commande : Abidjan, l’intérieur du pays et l’international (Afrique et Europe). Pour l’intérieur du pays et pour l’étranger, notre équipe vérifie d’abord votre destination, la disponibilité des produits et la façon d’expédier, puis confirme.',
-        `${AIDE.delivery.services.text} ${AIDE.delivery.services.items.map((item) => (item.startsWith('Un ') ? item.charAt(0).toLowerCase() + item.slice(1) : item)).join(', ')}.`,
         DELIVERY_FEES_NOTE,
         faqDelayAnswer(delays),
         'Un délai indicatif n’est pas une date garantie : il peut varier selon votre destination et votre commande.',

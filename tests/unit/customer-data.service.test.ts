@@ -11,6 +11,7 @@ const m = vi.hoisted(() => {
     emailNotification: { deleteMany: vi.fn() },
     payment: { updateMany: vi.fn() },
     orderStatusHistory: { updateMany: vi.fn() },
+    feedback: { updateMany: vi.fn() },
   };
   const prisma = {
     customer: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn() },
@@ -35,6 +36,7 @@ vi.mock('@/server/services/rate-limit', () => ({ purgeExpiredRateLimits: m.purge
 vi.mock('@/server/services/analytics.service', () => ({ purgeExpiredAnalytics: m.purgeExpiredAnalytics }));
 vi.mock('@/server/services/newsletter.service', () => ({ deleteSubscriptionByEmail: m.deleteSubscriptionByEmail, purgePendingSubscribers: m.purgePendingSubscribers }));
 vi.mock('@/server/logger', () => ({ logInfo: m.logInfo, logError: m.logError }));
+vi.mock('@/server/services/catalog-cache', () => ({ revalidateTestimonials: vi.fn() }));
 
 const { anonymizeCustomerByPhone, purgeExpiredCustomers, runRetentionJob } = await import('@/server/services/customer-data.service');
 
@@ -252,6 +254,18 @@ describe('purgeExpiredCustomers — fin de conservation', () => {
     const query = m.prisma.customer.findMany.mock.calls[0]![0] as { where: { createdAt: { lt: Date } }; take: number };
     expect(query.where.createdAt.lt).toEqual(new Date('2025-11-20T10:00:00.000Z'));
     expect(query.take).toBe(5);
+  });
+});
+
+describe('anonymizeCustomerByPhone — retours clients', () => {
+  it('efface coordonnées, prénom et texte des retours rattachés à la fiche, les retire de l’affichage, et garde les notes — dans la MÊME transaction', async () => {
+    await run();
+    expect(m.tx.feedback.updateMany).toHaveBeenCalledTimes(1);
+    const call = m.tx.feedback.updateMany.mock.calls[0]![0] as { where: unknown; data: Record<string, unknown> };
+    expect(call.where).toEqual({ customerId: 'cus_1' });
+    expect(call.data).toMatchObject({ contactEmail: null, contactPhone: null, firstName: null, message: null, isPublished: false, publishConsent: false });
+    expect(call.data).not.toHaveProperty('siteRating');
+    expect(call.data).not.toHaveProperty('serviceRating');
   });
 });
 

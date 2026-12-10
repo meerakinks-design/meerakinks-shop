@@ -71,18 +71,27 @@
 .admin-root .admin-nav-icon { display: block; flex: none; width: 1.5rem; height: 1.5rem; }
 .admin-root .admin-nav-group { display: block; }
 
-/* Barre du bas (téléphone, tablette) : flottante, UNE seule rangée ; la section ouverte passe en beige.
-   Sous 36 rem (téléphone) : icônes seules, le nom complet reste lu par les lecteurs d'écran et visible au toucher prolongé (title). */
+/* Barre du bas (téléphone, tablette) : flottante, TROIS onglets (Vente, Catalogue, Boutique), noms toujours visibles. Un appui ouvre au-dessus une seconde
+   barre avec les écrans de la section (.admin-subnav) ; un second appui sur le même onglet la referme. La section où l'on se trouve est en beige. */
 .admin-root .admin-nav-tabs { position: fixed; left: 0.5rem; right: 0.5rem; bottom: calc(0.625rem + env(safe-area-inset-bottom)); z-index: 30; padding: 0.3rem; border-radius: 1.5rem; background: var(--color-brown); box-shadow: 0 0.75rem 2rem rgb(127 63 32 / 0.4); }
-.admin-root .admin-nav-tabs ul { display: grid; grid-template-columns: repeat(var(--tabs-count, 5), minmax(0, 1fr)); gap: 0.15rem; }
-.admin-root .admin-nav-tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; min-height: 3.5rem; padding: 0.35rem 0.05rem; border-radius: 1.1rem; color: var(--color-beige); font-size: 0.6875rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; text-align: center; }
-.admin-root .admin-nav-tabs a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-root .admin-nav-tabs a[aria-current='page'] { background: var(--color-beige); color: var(--color-brown); }
-.admin-root .admin-nav-tabs a:not([aria-current='page']):active { background: rgb(248 238 220 / 0.16); }
+.admin-root .admin-tabs { display: grid; gap: 0.15rem; }
+.admin-root .admin-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; width: 100%; min-height: 3.5rem; padding: 0.35rem 0.25rem; border: 0; border-radius: 1.1rem; background: transparent; color: var(--color-beige); font: inherit; font-size: 0.75rem; font-weight: 700; line-height: 1.1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.admin-root .admin-tab[data-current='true'] { background: var(--color-beige); color: var(--color-brown); }
+.admin-root .admin-tab[aria-expanded='true'] { background: rgb(248 238 220 / 0.24); }
+.admin-root .admin-tab[aria-expanded='true'][data-current='true'] { background: var(--color-beige); box-shadow: inset 0 0 0 2px var(--color-orange, #f28027); }
+.admin-root .admin-tab:not([data-current='true']):active { background: rgb(248 238 220 / 0.16); }
+.admin-root .admin-subnav { position: absolute; left: 0; right: 0; bottom: calc(100% + 0.5rem); padding: 0.4rem; border-radius: 1.5rem; background: var(--color-brown); box-shadow: 0 0.75rem 2rem rgb(127 63 32 / 0.4); animation: admin-subnav-in 0.14s ease-out; }
+.admin-root .admin-subnav ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.15rem; }
+.admin-root .admin-subnav li { position: relative; flex: 1 1 4.4rem; max-width: 6rem; }
+.admin-root .admin-subnav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; min-height: 3.5rem; padding: 0.35rem 0.1rem; border-radius: 1.1rem; color: var(--color-beige); font-size: 0.6875rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; text-align: center; }
+.admin-root .admin-subnav a span:not(.admin-nav-badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-root .admin-subnav a[aria-current='page'] { background: var(--color-beige); color: var(--color-brown); }
+.admin-root .admin-subnav a:not([aria-current='page']):active { background: rgb(248 238 220 / 0.16); }
+@keyframes admin-subnav-in { from { opacity: 0; transform: translateY(0.5rem); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .admin-root .admin-subnav { animation: none; } }
 @media (max-width: 35.999rem) {
   .admin-root .admin-nav-tabs { --a-tabbar-h: 4.25rem; }
-  .admin-root .admin-nav-tabs a { min-height: 3.1rem; }
-  .admin-root .admin-nav-tabs a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .admin-root .admin-tab { min-height: 3.1rem; }
 }
 
 /* Compte : liens + déconnexion (menu de la barre latérale et rideau du téléphone) */
@@ -175,6 +184,7 @@
 .admin-root .admin-sheet-panel { display: flex; flex-direction: column; gap: var(--space-4); width: var(--sheet-w); padding: 1rem 1.25rem 1.25rem; overflow-y: auto; background: var(--color-beige); }
 .admin-root .admin-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 /* Logo de l'en-tête de la boutique à la place du titre : même hauteur que sur la vitrine téléphone (2,25 rem), un peu plus grand ici. */
+.admin-root .admin-sheet-brand { display: inline-flex; min-width: 0; max-width: calc(100% - 3.75rem); text-decoration: none; }
 .admin-root .admin-sheet-logo { display: block; width: auto; height: 3rem; max-width: calc(100% - 3.75rem); aspect-ratio: 1600 / 624; object-fit: contain; }
 .admin-root .admin-sheet-close { display: inline-grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 2px solid var(--color-brown); border-radius: 0.75rem; background: transparent; color: var(--color-brown); cursor: pointer; }
 .admin-root .admin-sheet-close:hover { background: var(--color-brown); color: var(--color-beige); }
@@ -771,3 +781,54 @@
 /* Listes déroulantes : liste ouverte aux couleurs du back-office, et état désactivé lisible. */
 .admin-root select option { background: #fff; color: var(--color-brown); }
 .admin-root select { color-scheme: light; text-overflow: ellipsis; }
+
+/* Sauvegarde automatique (page Infrastructure) */
+.admin-root .backup-panel { margin: var(--space-4) 0; }
+.admin-root .health-chip { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 700; }
+.admin-root .health-chip .health-dot { margin-top: 0; }
+.admin-root .health-chip[data-status='bad'] .health-dot { background: var(--a-danger); box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--a-danger) 22%, transparent); }
+
+/* ---- Retours clients (/admin/retours) ---- */
+.admin-root .admin-nav-badge { position: absolute; top: 0.2rem; right: 0.25rem; min-width: 1.2rem; height: 1.2rem; padding: 0 0.3rem; border-radius: 999px; background: var(--a-danger); color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 1.2rem; text-align: center; }
+.admin-root .admin-nav a { position: relative; }
+.admin-root .stars-text { color: var(--color-gold-orange); letter-spacing: 0.08em; white-space: nowrap; }
+.admin-root .stars-text-off { color: var(--a-line-strong); }
+.admin-root .feedback-stats { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
+.admin-root .feedback-stats p { margin: 0; }
+.admin-root .feedback-distribution { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+.admin-root .feedback-list { display: grid; gap: var(--space-4); }
+.admin-root .feedback-card { display: grid; gap: var(--space-3); }
+.admin-root .feedback-card.is-new { border-color: var(--color-brown); border-width: 2px; }
+.admin-root .feedback-card p { margin: 0; }
+.admin-root .feedback-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.admin-root .feedback-head time { margin: 0; }
+.admin-root .feedback-ratings { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); font-weight: 600; }
+.admin-root .feedback-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-root .feedback-contact { overflow-wrap: anywhere; }
+.admin-root .feedback-actions { margin-top: var(--space-1); }
+
+/* ============================ Reçu (vente sur place) ============================ */
+.admin-root .sale-form { display: grid; gap: var(--space-4, 1rem); max-width: 40rem; }
+.admin-root .sale-block { display: grid; gap: var(--space-3); margin: 0; padding: var(--space-4, 1rem); border: 1.5px solid var(--a-line); border-radius: 1.1rem; background: var(--a-surface); min-width: 0; }
+.admin-root .sale-block legend { padding: 0 0.4rem; font-weight: 800; font-size: 1.0625rem; }
+.admin-root .sale-block .field { margin: 0; min-width: 0; }
+.admin-root .sale-block select, .admin-root .sale-block input:not([type='checkbox']) { box-sizing: border-box; width: 100%; max-width: 100%; }
+.admin-root .sale-line { display: grid; gap: var(--space-3); padding-bottom: var(--space-3); border-bottom: 1.5px dashed var(--a-dashed); }
+.admin-root .sale-line:last-of-type { border-bottom: 0; }
+.admin-root .sale-qty-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.admin-root .sale-qty { display: inline-flex; align-items: center; gap: 0.5rem; }
+.admin-root .sale-qty .btn { min-width: 2.75rem; padding-inline: 0; }
+.admin-root .sale-qty span { min-width: 2rem; text-align: center; font-size: 1.25rem; font-weight: 800; }
+.admin-root .sale-line-total { margin: 0; flex: 1 1 8rem; overflow-wrap: anywhere; }
+.admin-root .sale-check { display: flex; align-items: flex-start; gap: 0.6rem; font-weight: 600; cursor: pointer; }
+.admin-root .sale-check input { flex: none; width: 1.4rem; height: 1.4rem; margin-top: 0.1rem; accent-color: var(--color-brown); }
+.admin-root .sale-sums { display: grid; gap: 0.35rem; margin: 0; }
+.admin-root .sale-sums > div { display: flex; justify-content: space-between; gap: var(--space-3); }
+.admin-root .sale-sums dt { color: var(--a-muted); }
+.admin-root .sale-sums dd { margin: 0; font-weight: 700; }
+.admin-root .sale-sums .is-total { padding-top: 0.4rem; border-top: 1.5px dashed var(--a-dashed); font-size: 1.25rem; }
+.admin-root .sale-sums .is-total dt, .admin-root .sale-sums .is-total dd { color: inherit; font-weight: 800; }
+.admin-root .sale-actions .btn { width: 100%; }
+.admin-root .sale-done { display: grid; gap: var(--space-3); max-width: 40rem; padding: var(--space-4, 1rem); border: 1.5px solid var(--a-line); border-radius: 1.1rem; background: var(--a-surface); }
+.admin-root .sale-done h2 { margin: 0; }
+.admin-root .sale-ticket { width: min(100%, 18rem); height: auto; justify-self: center; border: 1.5px solid var(--a-line); border-radius: 0.5rem; background: #fff; }

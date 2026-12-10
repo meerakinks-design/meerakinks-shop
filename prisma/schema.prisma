@@ -119,6 +119,8 @@ enum EmailType {
   MONITOR_ALERT            // alerte de seuil de consommation d’un service (Neon, Cloudinary, Vercel, Resend)
   PAYMENT_RECEIVED_CUSTOMER // paiement en ligne reçu : confirmation au client (si email fourni)
   PAYMENT_ALERT_SELLER      // paiement en ligne reçu ou À VÉRIFIER : alerte à la vendeuse
+  BACKUP_ALERT_SELLER       // sauvegarde hebdomadaire en retard ou incomplète : alerte à la vendeuse
+  FEEDBACK_ALERT_SELLER     // nouveau retour client (avis sur le site et le service) : alerte à la vendeuse
 }
 
 enum EmailStatus {
@@ -418,7 +420,8 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  orders Order[]
+  orders    Order[]
+  feedbacks Feedback[]
 
   @@index([anonymizedAt])
 }
@@ -462,6 +465,8 @@ model Order {
   // Montant à régler pour confirmer : acompte (Abidjan, StoreSettings.depositAmount) ou
   // total (hors Abidjan, une fois les frais connus). null tant que non déterminé.
   upfrontAmount Int?
+  /// Poids estimé du COLIS (grammes, articles + carton), calculé par le serveur à la commande ; renseigné seulement pour l'international (annonce de la fourchette, message WhatsApp, admin). null = non calculé.
+  parcelWeightGrams Int?
   stockRestoredAt DateTime?
 
   createdAt DateTime @default(now())
@@ -473,6 +478,7 @@ model Order {
   paymentAttempts PaymentAttempt[]
   receipt  Receipt?
   emails   EmailNotification[]
+  feedbacks Feedback[]
 
   @@index([deliveryStatus, createdAt])
   @@index([createdAt])
@@ -947,4 +953,102 @@ model GameSession {
 
   @@index([playerId, startedAt])
   @@index([status, startedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Sauvegardes automatiques (lot A, décembre 2026 : src/server/services/backup.service.ts)
+// ---------------------------------------------------------------------------
+// Une ligne par passage de la sauvegarde hebdomadaire (cron du dimanche) ou du bouton « Sauvegarder maintenant ».
+// Aucune donnée de client ici : seulement des compteurs, des tailles et des dates. La ligne est écrite à la FIN du passage
+// (donc absente de la sauvegarde qu'elle décrit). Purgée après BACKUP_RUN_RETENTION_DAYS par la tâche quotidienne.
+
+enum BackupRunStatus {
+  OK           // sauvegarde complète, e-mail parti
+  INCOMPLETE   // temps ou taille dépassés : RIEN n'a été joint à l'e-mail, la vendeuse est alertée
+  EMAIL_FAILED // sauvegarde faite, mais aucun e-mail n'est parti (Resend absent ou en panne)
+  FAILED       // échec avant la fin (clé absente, base illisible…)
+}
+
+enum BackupTrigger {
+  CRON
+  MANUAL
+}
+
+model BackupRun {
+  id          String          @id @default(cuid())
+  trigger     BackupTrigger
+  status      BackupRunStatus
+  startedAt   DateTime
+  finishedAt  DateTime        @default(now())
+  /// Taille du fichier chiffré joint (octets) ; 0 si rien n'a été produit.
+  bytes       Int             @default(0)
+  /// Lignes sauvegardées, par table : { "Order": 12, ... }.
+  counts      Json?
+  /// Code court du motif (NO_KEY, TIMEOUT, TOO_LARGE, EMAIL_NOT_CONFIGURED, EMAIL_ERROR, ERROR), jamais un message technique complet.
+  errorCode   String?
+  /// Nombre de destinataires qui ont reçu le fichier.
+  emailsSent  Int             @default(0)
+  adminUserId String?
+
+  @@index([finishedAt])
+  @@index([status, finishedAt])
+}
+
+// ----------------------------------------------------------------------------
+// RETOURS CLIENTS (décembre 2026) : avis sur le site et le service, sujets d'amélioration, message libre.
+// Les notes servent à la moyenne affichée sur la landing (à partir de 5 retours) ; un message n'est montré au public que s'il est
+// publié par la vendeuse ET que la cliente a coché la case d'accord. Aucune adresse IP n'est enregistrée.
+// Coordonnées (e-mail, téléphone) : effacées 90 jours après « traité », 24 mois après réception sinon ; effacées aussi si la cliente
+// vérifiée demande l'effacement de ses données.
+// ----------------------------------------------------------------------------
+enum FeedbackTopic {
+  SITE_DESIGN
+  SITE_SPEED
+  PRODUCTS
+  PRICES
+  ORDERING
+  PAYMENT
+  DELIVERY
+  SERVICE
+  OTHER
+}
+
+enum FeedbackStatus {
+  NEW
+  SEEN
+  TREATED
+}
+
+model Feedback {
+  id             String          @id @default(cuid())
+  // Générée dans le navigateur à l'ouverture de la fenêtre : un double clic ne crée pas deux avis.
+  idempotencyKey String          @unique
+  siteRating     Int // 1 à 5, obligatoire
+  serviceRating  Int? // 1 à 5, facultatif
+  topics         FeedbackTopic[]
+  message        String?
+  // « On me répond » : au moins un des deux champs est rempli.
+  wantsReply     Boolean         @default(false)
+  contactEmail   String?
+  contactPhone   String? // format E.164
+  contactPurgedAt DateTime? // coordonnées effacées par la conservation automatique
+  // Affichage public : accord de la cliente + prénom + validation par la vendeuse.
+  publishConsent Boolean         @default(false)
+  firstName      String?
+  isPublished    Boolean         @default(false)
+  // « Cliente vérifiée » : la référence de commande saisie existe (on ne dit jamais à l'internaute si elle existait).
+  orderId        String?
+  order          Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  customerId     String?
+  customer       Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  status         FeedbackStatus  @default(NEW)
+  treatedAt      DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([status, createdAt])
+  @@index([isPublished, publishConsent, createdAt])
+  @@index([createdAt])
+  @@index([customerId])
+  @@index([orderId])
 }

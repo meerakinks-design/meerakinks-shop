@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BackupPanel } from '@/components/admin/infrastructure/BackupPanel';
 import { RefreshButton } from '@/components/admin/infrastructure/RefreshButton';
 import { ServiceCard } from '@/components/admin/infrastructure/ServiceCard';
 import { LevelBadge } from '@/components/admin/infrastructure/UsageBar';
@@ -10,6 +11,7 @@ import { ADMIN_HOME_PATH } from '@/lib/constants/auth';
 import { LIMITS_VERIFIED_ON, MONITORING_HISTORY_DAYS, USAGE_THRESHOLDS } from '@/lib/constants/service-limits';
 import { displayPercent } from '@/lib/monitoring/levels';
 import { requireAdminPage } from '@/server/auth/guards';
+import { getBackupStatus } from '@/server/services/backup.service';
 import { getMonitoringOverview } from '@/server/services/monitoring.service';
 
 export const metadata: Metadata = { title: 'Infrastructure' };
@@ -37,7 +39,7 @@ export default async function InfrastructurePage() {
     );
   }
 
-  const overview = await getMonitoringOverview();
+  const [overview, backupStatus] = await Promise.all([getMonitoringOverview(), getBackupStatus()]);
   const { health } = overview;
   const dailyJobLate = health.lastDailyJobAt === null || overview.generatedAt.getTime() - health.lastDailyJobAt.getTime() > DAILY_JOB_LATE_AFTER_HOURS * HOUR_MS;
   // Vercel n'est plus affiché : son API d'usage est refusée sur ce compte (403) et la saisie manuelle n'est pas utilisée.
@@ -102,6 +104,8 @@ export default async function InfrastructurePage() {
           </p>
         ) : null}
       </section>
+
+      <BackupPanel status={backupStatus} />
 
       <div className="infra-grid">
         {services.map((service) => (

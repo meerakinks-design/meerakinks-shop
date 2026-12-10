@@ -61,8 +61,11 @@ describe('/llms.txt', () => {
     expect(norm(build({ depositAmount: 3500 }))).toContain('acompte de 3 500 FCFA');
     expect(norm(text)).toContain('acompte de 2 000 FCFA');
     expect(text).toContain('paiement intégral');
-    expect(text).toContain('en ligne via SasPay en Côte d’Ivoire et en Afrique, ou par TapTap Send');
+    // Intérieur du pays : SasPay. International (Afrique comprise, 8 déc. 2026) : pas de paiement en ligne, la vendeuse confirme les frais sur WhatsApp puis propose un moyen.
+    expect(text).toContain('en ligne via SasPay ; à l’international (Afrique comprise), notre équipe vous confirme les frais d’expédition sur WhatsApp');
+    expect(text).toContain('TapTap Send');
     expect(text).not.toContain('Wave (ou par TapTapSend');
+    expect(text).toContain('WhatsApp s’ouvre vers l’équipe avec le message de commande déjà rédigé');
     expect(text).not.toMatch(/\+?\d[\d ]{7,}\d/); // aucun numéro de téléphone ou de paiement
   });
 
@@ -120,8 +123,9 @@ describe('/llms.txt', () => {
     expect(flat).not.toContain('à partir de 1 000 FCFA');
     expect(flat).not.toContain('fixes selon la zone —');
     expect(flat).toContain('Expédition à l’intérieur du pays : 2 500 FCFA');
-    expect(flat).toContain('Expédition internationale (Afrique et Europe) : à partir de 6 000 FCFA');
-    for (const service of ['licy express', 'yango', 'zoliv express', 'un livreur personnel']) expect(text.toLowerCase()).toContain(service);
+    expect(flat).toContain('Expédition internationale (Afrique et Europe) : de 6 500 à 12 000 FCFA');
+    expect(flat).not.toContain('à partir de 6 000 FCFA');
+    for (const brand of ['licy', 'yango', 'zoliv']) expect(text.toLowerCase()).not.toContain(brand); // aucune publicité pour une société de livraison
     expect(text).toContain(`(${SITE}/aide#organisation-des-livraisons)`);
     expect(text).toContain(`[Aide](${SITE}/aide)`);
     for (const label of ['Disponible', 'Presque épuisé', 'Produit épuisé']) expect(text).toContain(`« ${label} »`);

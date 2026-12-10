@@ -1,7 +1,8 @@
 import { LANDING } from '@/content/landing';
 import { SMASH_BOARD } from '@/lib/constants/smash-board';
 import type { LeaderboardEntry, PlayerSummary } from '@/lib/smash/board-types';
-import { ordinal, spoken } from '@/lib/smash/format';
+import { spoken } from '@/lib/smash/format';
+import { Crown, RankBadge } from './RankBadge';
 import type { RankingState } from './useSmashBoard';
 
 const text = LANDING.smash.board;
@@ -19,10 +20,11 @@ function Podium({ entries, mePseudo }: { entries: LeaderboardEntry[]; mePseudo: 
     <ol className="smash-podium" aria-label={text.podium}>
       {entries.map((entry) => (
         <li key={entry.rank} className="smash-podium-place" data-place={entry.rank} data-me={entry.pseudo === mePseudo}>
-          <span className="smash-podium-rank" aria-label={ordinal(entry.rank)}>
-            {entry.rank}
-          </span>
-          <strong className="smash-podium-pseudo">{entry.pseudo}</strong>
+          <RankBadge rank={entry.rank} />
+          <strong className="smash-podium-pseudo">
+            {entry.rank === 1 && <Crown />}
+            {entry.pseudo}
+          </strong>
           <span className="smash-podium-time">{spoken(entry.seconds)}</span>
           <span className="smash-podium-score">
             {entry.score} {text.score.toLowerCase()}

@@ -141,7 +141,7 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     name: 'Mousse Kinky',
     kind: 'Shampoing ambunu & shikakai',
     gamme: 'jaune',
-    size: '250 ml',
+    size: '300 ml',
     productType: 'Shampoing',
     benefits: 'Nettoyant et démêlant',
     price: 6000,
@@ -150,8 +150,8 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     description:
       'Mousse Kinky est le shampoing ambunu & shikakai de Meëra Kinks, nettoyant et démêlant. Il se masse sur cheveux mouillés, puis se rince à l’eau.\n\nIl fait partie de la gamme jaune, « lavage et pousse », et forme le duo jaune avec Elixir Wunter. Fabriqué en Côte d’Ivoire.',
     seoTitle: 'Mousse Kinky, shampoing ambunu & shikakai',
-    metaDescription: 'Mousse Kinky : shampoing ambunu & shikakai Meëra Kinks, nettoyant et démêlant. 250 ml, fabriqué en Côte d’Ivoire.',
-    images: [{ file: 'mousse-kinky-1.webp', alt: 'Flacon pompe de Mousse Kinky, shampoing ambunu et shikakai Meëra Kinks, 250 ml.' }],
+    metaDescription: 'Mousse Kinky : shampoing ambunu & shikakai Meëra Kinks, nettoyant et démêlant. 300 ml, fabriqué en Côte d’Ivoire.',
+    images: [{ file: 'mousse-kinky-1.webp', alt: 'Flacon pompe de Mousse Kinky, shampoing ambunu et shikakai Meëra Kinks, 300 ml.' }],
     usage: ['Appliquer sur cheveux mouillés et masser le cuir chevelu.', 'Rincer à l’eau.'],
     precautions: [
       'Usage externe.',

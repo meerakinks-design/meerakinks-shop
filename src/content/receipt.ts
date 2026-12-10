@@ -12,6 +12,8 @@ export const RECEIPT_TEXT = {
   deliveryLabel: 'Livraison',
   subtotalLabel: 'Sous-total',
   deliveryFeeLabel: 'Frais de livraison',
+  /** International : poids du colis calculé par le serveur (kg), ligne ajoutée avant les frais. */
+  parcelWeightLabel: 'Poids estimé du colis',
   totalLabel: 'TOTAL',
   toConfirm: 'à confirmer',
   stamp: 'PAIEMENT EN ATTENTE',

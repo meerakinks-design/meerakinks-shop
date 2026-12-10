@@ -167,9 +167,9 @@ describe('drapeau « reçu à télécharger tout de suite »', () => {
 describe('reçu « paiement reçu » (après un paiement en ligne vérifié)', () => {
   const abidjan = () => order({ subtotal: 88500, deliveryFee: 1000, total: 89500, upfrontAmount: 2000 });
 
-  it('à Abidjan, après l’acompte : tampon « PAIEMENT REÇU », montant reçu, reste à régler et solde à la livraison', () => {
+  it('à Abidjan, après l’acompte : tampon « PAIEMENT CONFIRMÉ », montant reçu, reste à régler et solde à la livraison', () => {
     const model = buildTicketModel(abidjan(), { issuedAt: ISSUED, paidAmount: 2000 });
-    expect(model.stamp).toBe('PAIEMENT REÇU');
+    expect(model.stamp).toBe('PAIEMENT CONFIRMÉ');
     expect(model.stampTone).toBe('paid');
     expect(model.stampNote).toBe('Reçu : 2 000 FCFA. Reste à régler : 87 500 FCFA.');
     expect(model.totals.at(-2)).toMatchObject({ label: 'Paiement reçu', value: '2 000 FCFA' });

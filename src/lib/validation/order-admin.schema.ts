@@ -3,6 +3,7 @@ import {
   ADMIN_INTERNAL_NOTE_MAX,
   ADMIN_NOTE_MAX,
   ADMIN_PAGE_SIZE,
+  INTERNATIONAL_FEE_MAX,
   ORDER_DELIVERY_FILTERS,
   ORDER_PAYMENT_FILTERS,
   PAYMENT_MAX_AMOUNT,
@@ -62,6 +63,16 @@ export const voidPaymentSchema = z.object({
     .max(PAYMENT_NOTE_MAX, `Le motif ne peut pas dépasser ${PAYMENT_NOTE_MAX} caractères.`),
 });
 export type VoidPaymentInput = z.infer<typeof voidPaymentSchema>;
+
+/** Frais d'expédition confirmés par la vendeuse pour une commande hors Côte d'Ivoire (après calcul avec le transporteur). */
+export const deliveryFeeSchema = z.object({
+  fee: z
+    .number({ required_error: 'Renseigne les frais d’expédition.', invalid_type_error: 'Les frais doivent être un nombre.' })
+    .int('Les frais doivent être un nombre entier de FCFA.')
+    .min(0, 'Les frais ne peuvent pas être négatifs.')
+    .max(INTERNATIONAL_FEE_MAX, 'Ces frais sont trop élevés : vérifie le montant.'),
+});
+export type DeliveryFeeInput = z.infer<typeof deliveryFeeSchema>;
 
 export const internalNoteSchema = z.object({
   note: z

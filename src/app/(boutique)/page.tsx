@@ -15,6 +15,8 @@ import { cld } from '@/lib/cloudinary-static';
 import { hasPromotion } from '@/lib/shop/product-display';
 import { buildShopLayout } from '@/lib/shop/sections';
 import { absoluteUrl, websiteJsonLd } from '@/lib/shop/seo';
+import { CLIENT_FEEDBACK } from '@/content/retours';
+import { getPublicFeedbackSummary } from '@/server/services/feedback.service';
 import { getHeroMedia, getPublicDelivery, getPublicSettings, getPublishedTestimonials, getShopData, getShowcaseRows } from '@/server/services/catalog.queries';
 import { getBannerPromotion } from '@/server/services/promotions.service';
 
@@ -28,13 +30,14 @@ export default async function HomePage() {
   const settings = await getPublicSettings();
   // Vitrine photo (étape 1) : la section Boutique vient de src/content/vitrine.ts ; le catalogue de la base n'est pas lu.
   const noShopData: Awaited<ReturnType<typeof getShopData>> = { categories: [], products: [] };
-  const [{ categories, products }, showcaseRows, delivery, testimonials, heroMedia, promo] = await Promise.all([
+  const [{ categories, products }, showcaseRows, delivery, testimonials, heroMedia, promo, ratings] = await Promise.all([
     SHOWCASE_ENABLED ? noShopData : getShopData(),
     SHOWCASE_ENABLED ? getShowcaseRows() : [],
     getPublicDelivery(),
     getPublishedTestimonials(),
     getHeroMedia(),
     getBannerPromotion(),
+    getPublicFeedbackSummary(),
   ]);
   const layout = buildShopLayout(categories, products);
   const siteUrl = absoluteUrl('/');
@@ -49,7 +52,7 @@ export default async function HomePage() {
       {/* Parcours : héros (le pot Fluffy Kinks 3D sort de l'affiche) → coffret qui s'ouvre au scroll → chiffres clés → section « guide » (Vos cheveux ont des besoins…) → boutique
           (l'ancienne page /boutique, déplacée ici : vitrine photo tant que SHOWCASE_ENABLED, sinon catalogue avec recherche, catégories,
           offres, tri) → collections par besoin → produits par catégorie → témoignages (slide automatique) → FAQ (la brume prend le relais) → contact (titre fixe à gauche,
-          formulaire à droite) → CTA (la brume glisse sous sa carte). Pas d'avis chiffrés ni de notes : seulement les captures déposées par la vendeuse. */}
+          formulaire à droite) → CTA (la brume glisse sous sa carte). Étoiles de la moyenne seulement à partir de FEEDBACK_MIN_RATINGS_TO_SHOW retours (lib/constants/feedback.ts) ; citations seulement publiées par la vendeuse avec l'accord de la cliente. */}
       <Hero showCollections={layout.mode === 'categories'} iconSrc={cld('/brand/favicon-icon.png')} media={heroMedia} promo={promo} />
       <Marquee />
       {/* Coffret piloté par le scroll (7 déc. 2026) : la vidéo du coffret qui s'ouvre, image par image, AVANT les chiffres clés. Réglages : src/content/unboxing.ts. */}
@@ -91,7 +94,7 @@ export default async function HomePage() {
       )}
 
       {/* Retours de clientes (captures d'écran déposées dans le back-office), avant la FAQ. Rien sans capture publiée. */}
-      <Testimonials items={testimonials} />
+      <Testimonials items={testimonials} feedback={[...CLIENT_FEEDBACK, ...ratings.comments.map((comment) => ({ name: comment.firstName, date: comment.date, dateKind: 'on' as const, messages: [comment.message] as [string] }))]} ratings={ratings} />
 
       <Faq settings={settings} delays={delivery.summary} notes={delivery.notes} />
       <Contact settings={settings} />

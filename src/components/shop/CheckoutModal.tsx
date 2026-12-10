@@ -69,7 +69,7 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }
   const billableLines = useMemo(() => (quote ? quote.lines.filter((line) => line.quantity > 0) : []), [quote]);
   const hasProblems = quote ? quote.lines.some((line) => line.status !== 'ok') : false;
   const subtotal = quote?.subtotal ?? 0;
-  const amounts = estimateCheckoutAmounts({ subtotal, zoneType: values.zoneType, depositAmount });
+  const amounts = estimateCheckoutAmounts({ subtotal, zoneType: values.zoneType, depositAmount, parcelWeightGrams: quote?.parcelWeightGrams ?? null });
   const canSubmit = quoteIsCurrent && !hasProblems && subtotal > 0;
 
   function changeField(field: keyof CheckoutValues, value: string | boolean) {
@@ -158,9 +158,10 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }
       return;
     }
 
-    // Côte d'Ivoire et Afrique : on ouvre tout de suite la session de paiement SasPay (le montant est recalculé par le serveur). Le reçu ne se télécharge
+    // Côte d'Ivoire (Abidjan, intérieur) : on ouvre tout de suite la session de paiement SasPay (le montant est recalculé par le serveur). Le reçu ne se télécharge
     // qu'au retour, une fois le paiement VÉRIFIÉ (« PAIEMENT CONFIRMÉ »). Si la session ne s'ouvre pas, on retombe sur la confirmation, où « Payer en ligne » reste disponible.
-    if (result.data.outsideAfrica !== true) {
+    // International (Afrique comprise, 8 déc. 2026) : jamais de paiement en ligne ; la confirmation télécharge le reçu et ouvre WhatsApp vers la vendeuse.
+    if (result.data.international !== true) {
       const started = await postJson<{ checkoutUrl: string }>(`/api/v1/orders/${encodeURIComponent(result.data.reference)}/pay`, undefined, { timeoutMs: ORDER_TIMEOUT_MS });
       if (started.ok && started.data.checkoutUrl) {
         setStatus('redirecting');
@@ -230,7 +231,7 @@ export function CheckoutModal({ depositAmount, zones, deliveryNotes, storeName }
     body = (
       <>
         <p className="help-text checkout-intro">
-          Renseignez vos coordonnées, puis réglez en ligne pour confirmer votre commande (hors d’Afrique, WhatsApp s’ouvre pour convenir du paiement). Vous recevez aussi une confirmation par e-mail.
+          Renseignez vos coordonnées, puis réglez en ligne pour confirmer votre commande (à l’international, WhatsApp s’ouvre pour confirmer les frais d’expédition et convenir du paiement). Vous recevez aussi une confirmation par e-mail.
         </p>
         <CheckoutForm
           idPrefix={idPrefix}

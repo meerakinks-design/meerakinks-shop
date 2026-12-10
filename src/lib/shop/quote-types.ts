@@ -25,4 +25,9 @@ export interface QuoteLine {
 export interface CartQuote {
   lines: QuoteLine[];
   subtotal: number;
+  /**
+   * Poids ESTIMÉ du colis (grammes, articles + carton), calculé par le serveur ; sert seulement à annoncer la fourchette de frais d'expédition internationale
+   * dans le panier et le formulaire (la commande recalcule le sien). null = inconnu (un article sans poids) ou panier vide.
+   */
+  parcelWeightGrams?: number | null;
 }

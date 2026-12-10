@@ -1,7 +1,9 @@
 'use client';
 
 import { gsap } from 'gsap';
+import Link from 'next/link';
 import { Fragment, useEffect, useId, useRef, type ReactNode } from 'react';
+import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { prefersReducedMotion } from '@/lib/shop/motion';
 import { useModal } from './useModal';
 
@@ -33,7 +35,7 @@ interface CurtainModalProps {
   closeLabel?: string;
   /** Logo de la marque affiché à GAUCHE de l'en-tête (menu, panier) à la place du titre ; le titre reste dans le HTML, masqué à l'écran. */
   logoSrc?: string;
-  /** Nom de la marque : texte alternatif du logo. Le logo n'est pas un lien : le focus reste sur ✕ à l'ouverture. */
+  /** Nom de la marque : texte alternatif du logo. Le logo est un lien vers l'accueil (il referme le tiroir) ; le focus reste pourtant sur ✕ à l'ouverture. */
   logoLabel?: string;
   /**
    * Titre « d'affichage » (commande, confirmation) : à la place du petit titre gras, le titre prend la police et la taille des titres de section du site
@@ -85,6 +87,8 @@ export function CurtainModal({ hash, title, ariaLabel, closeLabel = 'Fermer', lo
         // utilise `overflow: clip` (aucun défilement possible) : les rideaux rejouent à CHAQUE ouverture et fermeture.
         dialog.scrollLeft = 0;
         dialog.scrollTop = 0;
+        // Le logo est un lien placé avant ✕ : sans cela, showModal() lui donnerait le focus. On le remet sur ✕.
+        dialog.querySelector<HTMLElement>('.curtain-close')?.focus({ preventScroll: true });
       }
       if (prefersReducedMotion()) {
         gsap.set(dialog.querySelectorAll('.curtain-layer, .curtain-panel, .menu-item-label, [data-rise]'), { clearProps: 'all' });
@@ -140,10 +144,11 @@ export function CurtainModal({ hash, title, ariaLabel, closeLabel = 'Fermer', lo
       <div className="curtain-panel">
         <header className="curtain-head">
           {logoSrc && (
-            <span className="curtain-logo">
+            // `leave` : la navigation vers l'accueil referme le tiroir sans reculer dans l'historique (voir useModal).
+            <Link className="curtain-logo" href={PUBLIC_ROUTES.home} aria-label={logoLabel ? `${logoLabel} — accueil` : 'Accueil'} {...modal.leave}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={logoSrc} alt={logoLabel ?? ''} width={133} height={52} />
-            </span>
+            </Link>
           )}
           {titleInBody ? null : (
             <h2 id={titleId} className={`curtain-title${logoSrc ? ' visually-hidden' : ''}${displayTitle && !logoSrc ? ' curtain-title-display' : ''}`}>

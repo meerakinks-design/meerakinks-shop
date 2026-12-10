@@ -88,16 +88,7 @@ export default async function HelpPage() {
           ))}
         </div>
 
-        <div className="aide-services">
-          <h3>{copy.delivery.services.title}</h3>
-          <p>{copy.delivery.services.text}</p>
-          <ul className="aide-service-list">
-            {copy.delivery.services.items.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-          <p className="help-text">{copy.delivery.services.note}</p>
-        </div>
+        <p className="help-text">{copy.delivery.note}</p>
       </section>
 
       <p className="reading-actions">

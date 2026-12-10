@@ -1,5 +1,7 @@
 import type { EmailType, Prisma } from '@prisma/client';
 import { formatAbidjanDateTime, sourceLabel } from '@/lib/analytics/classify';
+import { parseBackupAlertKey } from '@/lib/backup/alert-key';
+import { FEEDBACK_ADMIN_PATH, FEEDBACK_ENABLED, FEEDBACK_ORDER_PARAM, FEEDBACK_LOW_RATING_MAX, FEEDBACK_TOPIC_LABELS, feedbackIdFromDedupeKey } from '@/lib/constants/feedback';
 import { MONITORING_PATH } from '@/lib/constants/service-limits';
 import { STORE_SETTINGS_ID } from '@/lib/constants/store';
 import { getServerEnv } from '@/lib/env';
@@ -9,8 +11,11 @@ import { limitFor, metricDefinition, SERVICE_SHORT_LABELS } from '@/lib/monitori
 import { prisma } from '@/server/db';
 import { createResendTransport, getEmailConfig, EmailSendError, scrubError, type EmailConfig, type EmailFailureReason, type EmailTransport, type OutgoingEmail } from '@/server/integrations/resend';
 import { renderReceiptPdf } from '@/server/integrations/pdf';
+import { renderReceiptPng } from '@/server/integrations/receipt-image';
+import { receiptFilename } from '@/lib/shop/receipt-ticket';
+import { ticketModelFromReceiptData } from '@/server/services/receipt-recap';
 import { logError, logInfo } from '@/server/logger';
-import { buildCustomerReceivedEmail, buildMonitorAlertEmail, buildNewVisitorEmail, buildPaymentAlertEmail, buildPaymentReceivedEmail, buildSellerNewOrderEmail, buildStatusChangedEmail, type EmailContent } from '@/server/services/email-templates';
+import { buildBackupAlertEmail, buildCustomerReceivedEmail, buildFeedbackAlertEmail, buildMonitorAlertEmail, buildNewVisitorEmail, buildPaymentAlertEmail, buildPaymentReceivedEmail, buildSellerNewOrderEmail, buildStatusChangedEmail, type EmailContent } from '@/server/services/email-templates';
 import { netPaid } from '@/lib/shop/payments';
 import { sessionIdFromDedupeKey } from '@/server/services/analytics.service';
 import { confirmationUrl } from '@/lib/shop/newsletter-links';
@@ -88,10 +93,19 @@ function adminOrderUrl(orderId: string): string | null {
 }
 
 /** Page Infrastructure du back-office, pour le bouton de l'alerte de surveillance ; null sans NEXT_PUBLIC_SITE_URL (pas de bouton). */
-function adminInfrastructureUrl(): string | null {
+function adminUrl(path: string): string | null {
   const site = getServerEnv().NEXT_PUBLIC_SITE_URL;
-  return site ? new URL(MONITORING_PATH, site).toString() : null;
+  return site ? new URL(path, site).toString() : null;
 }
+/** Lien « donner mon avis » du courriel de livraison : la page d'accueil, qui ouvre la fenêtre avec la référence. null si les avis sont désactivés ou sans adresse de site. */
+function feedbackLink(reference: string): string | null {
+  const site = FEEDBACK_ENABLED ? getServerEnv().NEXT_PUBLIC_SITE_URL : undefined;
+  if (!site) return null;
+  const url = new URL('/', site);
+  url.searchParams.set(FEEDBACK_ORDER_PARAM, reference);
+  return url.toString();
+}
+const adminInfrastructureUrl = (): string | null => adminUrl(MONITORING_PATH);
 
 /** Construit l'email d'une ligne. Le reçu PDF n'est joint qu'à l'alerte de la vendeuse. */
 async function composeEmail(row: DueRow): Promise<ComposedEmail> {
@@ -142,6 +156,39 @@ async function composeEmail(row: DueRow): Promise<ComposedEmail> {
       adminUrl: adminInfrastructureUrl(),
     });
   }
+  if (row.type === 'BACKUP_ALERT_SELLER') {
+    // Le motif est dans la clé de déduplication (`backup-alert:<MOTIF>:<jeton>`) ; la date de la dernière sauvegarde réussie est relue ici.
+    const key = parseBackupAlertKey(row.dedupeKey);
+    if (!key) throw new PermanentEmailError('Alerte de sauvegarde illisible.');
+    const [settings, lastOk] = await Promise.all([
+      prisma.storeSettings.findUnique({ where: { id: STORE_SETTINGS_ID }, select: { storeName: true } }),
+      prisma.backupRun.findFirst({ where: { status: 'OK' }, orderBy: { finishedAt: 'desc' }, select: { finishedAt: true } }),
+    ]);
+    return buildBackupAlertEmail({ storeName: settings?.storeName ?? 'Meëra Kinks', reason: key.kind, lastSuccess: lastOk ? formatAbidjanDateTime(lastOk.finishedAt) : null, adminUrl: adminInfrastructureUrl() });
+  }
+  if (row.type === 'FEEDBACK_ALERT_SELLER') {
+    // Le retour est retrouvé par la clé de déduplication (`feedback:<id>`). Retour supprimé entre-temps : plus rien à annoncer, pas de nouvel essai.
+    const feedbackId = feedbackIdFromDedupeKey(row.dedupeKey);
+    if (!feedbackId) throw new PermanentEmailError('Alerte de retour illisible.');
+    const [settings, feedback] = await Promise.all([
+      prisma.storeSettings.findUnique({ where: { id: STORE_SETTINGS_ID }, select: { storeName: true } }),
+      prisma.feedback.findUnique({ where: { id: feedbackId }, select: { siteRating: true, serviceRating: true, topics: true, message: true, orderId: true, wantsReply: true, createdAt: true } }),
+    ]);
+    if (!feedback) throw new PermanentEmailError('Retour supprimé : alerte abandonnée.');
+    const low = feedback.siteRating <= FEEDBACK_LOW_RATING_MAX || (feedback.serviceRating !== null && feedback.serviceRating <= FEEDBACK_LOW_RATING_MAX);
+    return buildFeedbackAlertEmail({
+      storeName: settings?.storeName ?? 'Meëra Kinks',
+      siteRating: feedback.siteRating,
+      serviceRating: feedback.serviceRating,
+      topicLabels: feedback.topics.map((topic) => FEEDBACK_TOPIC_LABELS[topic]),
+      message: feedback.message,
+      verified: feedback.orderId !== null,
+      wantsReply: feedback.wantsReply,
+      low,
+      receivedAt: formatAbidjanDateTime(feedback.createdAt),
+      adminUrl: adminUrl(FEEDBACK_ADMIN_PATH),
+    });
+  }
   if (!row.orderId) throw new PermanentEmailError('Email sans commande associée.');
   const order = await loadOrderDocument({ id: row.orderId });
   if (!order?.receipt) throw new PermanentEmailError('Commande ou reçu introuvable.');
@@ -158,11 +205,23 @@ async function composeEmail(row: DueRow): Promise<ComposedEmail> {
   const type: EmailType = row.type;
   switch (type) {
     case 'NEW_ORDER_SELLER': {
-      const pdf = await renderReceiptPdf({ number: order.receipt.number, reference: order.reference, receipt, payments: order.payments });
+      // Le reçu joint est LE MÊME ticket (PNG, format POS-58) que celui téléchargé par la cliente. Si le dessin serveur échoue (moteur
+      // d'images indisponible…), on joint l'ancien PDF A4 : l'e-mail de la vendeuse ne doit jamais rester bloqué pour un souci d'image.
+      let attachment: { filename: string; content: string };
+      let receiptFormat: 'png' | 'pdf' = 'png';
+      try {
+        const png = await renderReceiptPng(ticketModelFromReceiptData(order.reference, receipt, storeName));
+        attachment = { filename: receiptFilename(order.reference), content: png.toString('base64') };
+      } catch (error) {
+        logError('receipt.png_failed', { reference: order.reference, message: scrubError(error instanceof Error ? error.message : String(error)) });
+        const pdf = await renderReceiptPdf({ number: order.receipt.number, reference: order.reference, receipt, payments: order.payments });
+        attachment = { filename: `${order.receipt.number}.pdf`, content: Buffer.from(pdf).toString('base64') };
+        receiptFormat = 'pdf';
+      }
       return {
-        ...buildSellerNewOrderEmail({ reference: order.reference, receipt, customerNote: order.customerNote, storeName, adminUrl: adminOrderUrl(order.id) }),
+        ...buildSellerNewOrderEmail({ reference: order.reference, receipt, customerNote: order.customerNote, storeName, adminUrl: adminOrderUrl(order.id), receiptFormat }),
         ...(receipt.customer.email ? { replyTo: receipt.customer.email } : {}),
-        attachments: [{ filename: `${order.receipt.number}.pdf`, content: Buffer.from(pdf).toString('base64') }],
+        attachments: [attachment],
       };
     }
     case 'ORDER_RECEIVED_CUSTOMER': {
@@ -176,7 +235,7 @@ async function composeEmail(row: DueRow): Promise<ComposedEmail> {
       };
     }
     case 'STATUS_CHANGED_CUSTOMER':
-      return { ...buildStatusChangedEmail({ reference: order.reference, receipt, storeName, deliveryStatus: order.deliveryStatus }), ...(settings?.contactEmail ? { replyTo: settings.contactEmail } : {}) };
+      return { ...buildStatusChangedEmail({ reference: order.reference, receipt, storeName, deliveryStatus: order.deliveryStatus, feedbackUrl: feedbackLink(order.reference) }), ...(settings?.contactEmail ? { replyTo: settings.contactEmail } : {}) };
     case 'PAYMENT_RECEIVED_CUSTOMER': {
       // Le paiement est retrouvé par son identifiant de transaction, porté par la clé de déduplication (`<réf>:PAYMENT_RECEIVED_CUSTOMER:<id>`).
       const providerRef = paymentIdFromDedupeKey(row.dedupeKey);
@@ -345,6 +404,16 @@ export async function sendVisitorAlertNow(dedupeKey: string): Promise<OutboxSumm
     return await processOutbox({ dedupeKey, limit: 1, concurrency: 1, timeoutMs: IMMEDIATE_TIMEOUT_MS, timeBudgetMs: IMMEDIATE_TIME_BUDGET_MS });
   } catch (error) {
     logError('email.visitor_alert_failed', {}, error);
+    return null;
+  }
+}
+
+/** Tentative immédiate de l'alerte « Nouveau retour client ». Ne lève JAMAIS : sans clé Resend, la ligne attend le cron. */
+export async function sendFeedbackAlertNow(dedupeKey: string): Promise<OutboxSummary | null> {
+  try {
+    return await processOutbox({ dedupeKey, limit: 1, concurrency: 1, timeoutMs: IMMEDIATE_TIMEOUT_MS, timeBudgetMs: IMMEDIATE_TIME_BUDGET_MS });
+  } catch (error) {
+    logError('email.feedback_alert_failed', {}, error);
     return null;
   }
 }

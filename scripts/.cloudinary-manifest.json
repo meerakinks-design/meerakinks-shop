@@ -114,10 +114,10 @@
     "updatedAt": "2026-11-27T06:50:27.771Z"
   },
   "products/mousse-kinky-1.webp": {
-    "hash": "e8c6433200ef466259a747a2986af5cddaa7e1615cbaaba25e694c29ef2ba98a",
+    "hash": "76902790fa445b890ee933d519304c8460a69123d3be7ad0ce326af65a89fe95",
     "publicId": "meera/public/products/mousse-kinky-1",
     "resourceType": "image",
-    "updatedAt": "2026-11-27T06:50:29.005Z"
+    "updatedAt": "2026-12-10T08:27:21.594Z"
   },
   "products/slik-1.webp": {
     "hash": "a23968865e744b4cea84b8b8816a8b175eaba35523aee69d8ccfe2a94a07f9d7",
@@ -196,5 +196,11 @@
     "publicId": "meera/public/stage/affiche-soins",
     "resourceType": "image",
     "updatedAt": "2026-12-08T07:48:42.802Z"
+  },
+  "brand/logo-meera-kinks-ticket.webp": {
+    "hash": "5567fe4cfad6872388633a8a2c308454a9c5da02c6a507dc3a5a4fc0f73f71dc",
+    "publicId": "meera/public/brand/logo-meera-kinks-ticket",
+    "resourceType": "image",
+    "updatedAt": "2026-12-10T08:28:56.534Z"
   }
 }

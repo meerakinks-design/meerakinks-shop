@@ -60,7 +60,7 @@ describe('quoteCart', () => {
   });
 
   it('un panier vide ne touche pas la base', async () => {
-    expect(await quoteCart([])).toEqual({ lines: [], subtotal: 0 });
+    expect(await quoteCart([])).toEqual({ lines: [], subtotal: 0, parcelWeightGrams: null });
     expect(db.product.findMany).not.toHaveBeenCalled();
   });
 });

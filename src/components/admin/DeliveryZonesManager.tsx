@@ -221,7 +221,7 @@ function ZoneRow({ zone }: { zone: DeliveryZoneItem }) {
         </div>
         <div className="field">
           <p className="help-text">
-            Frais de livraison : <strong>{deliveryFeeDisplay(zone.type)}</strong>{DELIVERY_FEE_IS_MINIMUM[zone.type] ? `, selon ${DELIVERY_FEE_DEPENDS_ON[zone.type] ?? 'la zone'} : le montant définitif est confirmé au client avec la commande. Rien à saisir ici.` : ', fixes et automatiques pour toute la zone. Rien à saisir.'}
+            Frais de livraison : <strong>{deliveryFeeDisplay(zone.type)}</strong>{zone.type === 'INTERNATIONAL' ? ', selon le poids du colis : fourchette indicative. Le montant exact se confirme avec le client sur WhatsApp, puis se saisit dans la fiche de chaque commande (rubrique « Frais d’expédition »). Rien à saisir ici.' : DELIVERY_FEE_IS_MINIMUM[zone.type] ? `, selon ${DELIVERY_FEE_DEPENDS_ON[zone.type] ?? 'la zone'} : le montant définitif est confirmé au client avec la commande. Rien à saisir ici.` : ', fixes et automatiques pour toute la zone. Rien à saisir.'}
           </p>
         </div>
         <div className="field">

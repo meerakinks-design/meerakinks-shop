@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import { deliveryFeeText } from '@/content/livraison';
+import { deliveryFeeText, totalText } from '@/content/livraison';
+import { formatKilograms } from '@/lib/shop/shipping-weight';
 import { PAYMENT_KIND_LABELS, PAYMENT_METHOD_LABELS, type PaymentKindValue, type PaymentMethodValue } from '@/lib/constants/payment';
 import { formatFcfa } from '@/lib/money';
 import { delaySentence, effectiveDelay } from '@/lib/shop/delivery-delay';
@@ -241,8 +242,10 @@ export async function renderReceiptPdf(input: ReceiptPdfInput): Promise<Uint8Arr
   writer.rule();
   const { amounts } = receipt;
   writer.amountLine('Sous-total', formatFcfa(amounts.subtotal));
-  writer.amountLine('Frais de livraison', deliveryFeeText(receipt.delivery.zoneType, amounts.deliveryFee));
-  writer.amountLine('Total', amounts.total === null ? 'à confirmer' : formatFcfa(amounts.total), { bold: true });
+  const weight = receipt.delivery.zoneType === 'INTERNATIONAL' ? (receipt.delivery.parcelWeightGrams ?? null) : null;
+  if (weight !== null) writer.amountLine('Poids estimé du colis', formatKilograms(weight));
+  writer.amountLine('Frais de livraison', deliveryFeeText(receipt.delivery.zoneType, amounts.deliveryFee, 'à confirmer', weight));
+  writer.amountLine('Total', totalText(receipt.delivery.zoneType, amounts.deliveryFee, amounts.total), { bold: true });
 
   writer.heading('Modalités de paiement annoncées');
   writer.paragraph(receipt.paymentTerms);

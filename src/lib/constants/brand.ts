@@ -6,3 +6,5 @@ export const BRAND_LOGO_SRC = '/brand/logo-meera-kinks.png';
 export const BRAND_LOGO_BEIGE_SRC = '/brand/logo-meera-kinks-beige.png';
 /** Dimensions des deux fichiers (identiques) : sert à réserver la place avant leur chargement. */
 export const BRAND_LOGO_SIZE = { width: 1600, height: 624 } as const;
+/** Logo du ticket de caisse (WebP, sans perte, fond transparent) : converti en noir et blanc par le dessin du ticket (src/lib/shop/receipt-ticket.ts). Fichier à part pour ne rien changer au logo du site. */
+export const BRAND_TICKET_LOGO_SRC = '/brand/logo-meera-kinks-ticket.webp';

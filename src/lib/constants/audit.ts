@@ -8,10 +8,11 @@ export const AUDIT_ACTIONS = [
   'ORDERS_EXPORTED', // export Excel ou CSV des commandes (details : format, filtres, nombre de lignes)
   'ORDER_CANCELLED', // annulation d'une commande (details : référence, stock restitué, montant à rembourser)
   'ORDER_PAYMENT_RECORDED', // encaissement ou remboursement saisi (details : référence, type, mode, montant)
+  'ORDER_WALK_IN_CREATED', // vente sur place saisie dans l'onglet « Reçu » (details : référence, nombre de lignes, total, montant encaissé, livraison oui ou non)
   'ORDER_PAYMENT_VOIDED', // paiement annulé pour erreur de saisie (details : référence, type, montant)
   'ONLINE_PAYMENT_RECEIVED', // paiement en ligne vérifié et enregistré par le système (details : référence, type, montant, identifiant de transaction)
   'ONLINE_PAYMENT_REVIEW', // paiement en ligne reçu mais NON enregistré, à trancher par la vendeuse (details : référence, motif, identifiant de transaction)
-  'ORDER_FEE_SET', // ancien : frais fixés à la main par la vendeuse (plus possible depuis le 1er déc. 2026) ; gardé pour lire l'historique
+  'ORDER_FEE_SET', // frais d'expédition INTERNATIONAL confirmés par la vendeuse (details : référence, ancien montant, nouveau montant) ; avant le 9 déc. 2026, frais saisis à la main pour toutes les zones
   'SETTINGS_UPDATED', // paramètres de la boutique modifiés (details : noms des champs changés, jamais leurs valeurs)
   'EMAIL_REQUEUED', // email abandonné relancé depuis la fiche commande (details : référence, type)
   'MONITORING_COLLECTED', // collecte de la surveillance des services (details : déclencheur, état et motif de chaque service, alertes créées)
@@ -26,6 +27,9 @@ export const AUDIT_ACTIONS = [
   'SUBSCRIBERS_EXPORTED', // export CSV des abonnées (details : nombre de lignes)
   'CAMPAIGN_CANCELLED', // campagne d'annonce annulée (details : identifiant de la campagne)
   'SMASH_PLAYER_HIDDEN', // classement du mini-jeu : joueur masqué ou ré-affiché (details : identifiant du joueur, masqué ou non ; jamais le pseudo)
+  'BACKUP_RUN', // sauvegarde lancée à la main depuis la page Infrastructure (details : état, taille, nombre d'e-mails partis ; jamais le contenu)
+  'FEEDBACK_PUBLISHED', // retour client affiché sur le site, ou retiré de l'affichage (details : identifiant, publié ou non ; jamais le texte)
+  'FEEDBACK_DELETED', // retour client supprimé définitivement (details : identifiant)
   'SMASH_PLAYER_DELETED', // classement du mini-jeu : joueur et parties supprimés par la modération (details : identifiant du joueur)
 ] as const;
 

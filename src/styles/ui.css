@@ -93,7 +93,7 @@ html.is-intro { overflow: hidden; }
 .curtain-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: 1rem 1.25rem 0.5rem; }
 .curtain-title { margin: 0; font-size: clamp(1.375rem, 5.5vw, 1.75rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; }
 /* Menu et panier : le logo de la marque tient la gauche de l'en-tête (même logo que l'en-tête du site), le ✕ reste à droite ; le titre n'est plus qu'un nom accessible. */
-.curtain-logo { display: inline-flex; align-items: center; min-height: 3.25rem; }
+.curtain-logo { display: inline-flex; align-items: center; min-height: 3.25rem; text-decoration: none; }
 .curtain-logo img { display: block; width: auto; height: 3.25rem; aspect-ratio: 1600 / 624; object-fit: contain; }
 .curtain-close { display: inline-grid; flex: none; place-items: center; width: 3.25rem; height: 3.25rem; padding: 0; border: 2px solid var(--color-brown); border-radius: 12px; background: transparent; color: var(--color-brown); cursor: pointer; }
 .curtain-close:hover { background: var(--color-brown); color: var(--color-beige); }

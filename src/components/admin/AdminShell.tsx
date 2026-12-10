@@ -25,6 +25,8 @@ interface AdminShellProps {
   initial: string;
   sidebarAccount: ReactNode;
   sheetAccount: ReactNode;
+  /** Retours clients encore « Nouveau » : pastille du menu. */
+  feedbackNew?: number;
   children: ReactNode;
 }
 
@@ -88,7 +90,7 @@ function AccountMenu({ name, initial, role, children }: { name: string; initial:
   );
 }
 
-export function AdminShell({ isOwner, name, initial, sidebarAccount, sheetAccount, children }: AdminShellProps) {
+export function AdminShell({ isOwner, name, initial, sidebarAccount, sheetAccount, feedbackNew = 0, children }: AdminShellProps) {
   const [rail, setRail] = useState(false);
 
   // Préférence de repli : lue après l'affichage (le serveur ne la connaît pas), sans jamais casser si le stockage est bloqué.
@@ -134,7 +136,7 @@ export function AdminShell({ isOwner, name, initial, sidebarAccount, sheetAccoun
           </button>
         </div>
         <div className="admin-side-scroll">
-          <AdminNav variant="side" isOwner={isOwner} />
+          <AdminNav variant="side" isOwner={isOwner} badges={{ '/admin/retours': feedbackNew }} />
         </div>
         <AccountMenu name={name} initial={initial} role={isOwner ? 'Propriétaire' : 'Équipe'}>
           {sidebarAccount}
@@ -161,7 +163,7 @@ export function AdminShell({ isOwner, name, initial, sidebarAccount, sheetAccoun
         </div>
       </div>
 
-      <AdminNav variant="tabs" isOwner={isOwner} />
+      <AdminNav variant="tabs" isOwner={isOwner} badges={{ '/admin/retours': feedbackNew }} />
     </div>
   );
 }

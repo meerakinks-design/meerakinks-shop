@@ -198,13 +198,14 @@ describe('formulaire de commande — destination', () => {
 });
 
 describe('formulaire de commande — prix de la livraison et accordéon', () => {
-  it('affiche le prix de chaque zone à côté de son choix : de 1 000 à 2 500 (Abidjan), 2 500 + commande, à partir de 6 000 + commande', () => {
+  it('affiche le prix de chaque zone à côté de son choix : de 1 000 à 2 500 (Abidjan), 2 500 + commande, de 6 500 à 12 000 + commande (indicatif)', () => {
     const html = form();
     expect(html).toContain(`de ${new Intl.NumberFormat('fr-FR').format(1000)} à ${formatFcfa(2500)}</span>`); // Abidjan : une fourchette, selon la commune
     expect(html).not.toContain(`à partir de ${formatFcfa(1000)}`); // Abidjan : une fourchette, jamais « à partir de »
     expect(html.replace(/[\u202f\u00a0]/g, ' ')).not.toMatch(/(?<!\d)1 500 FCFA/); // une erreur d'un instant
     expect(html).toContain(`${formatFcfa(2500)} + commande`);
-    expect(html).toContain(`à partir de ${formatFcfa(6000)} + commande`); // international : un minimum, selon le poids
+    expect(html).toContain(`de ${new Intl.NumberFormat('fr-FR').format(6500)} à ${formatFcfa(12000)} + commande`); // international : fourchette indicative, selon le poids
+    expect(html).not.toContain(formatFcfa(6000));
   });
 
   it('remplace l’ancienne note par l’accordéon « Infos livraison et expéditions », ouvert, qui suit la zone choisie', () => {
@@ -221,7 +222,7 @@ describe('formulaire de commande — prix de la livraison et accordéon', () => 
     const interior = form({}, { zoneType: 'INTERIOR' });
     expect(interior).toMatch(/<tr class="is-selected" aria-current="true"><th scope="row">Intérieur du pays</);
     expect(interior).toContain('Expédition partout en Côte d’Ivoire.');
-    expect(interior).not.toContain('Livraison assurée par Licy Express');
+    expect(interior).not.toContain('Livraison à Abidjan :');
   });
 
   it('la grille vient AVANT le texte ; le texte est rangé par rubriques (zone, paiement et suivi, moyens de paiement)', () => {
@@ -229,7 +230,7 @@ describe('formulaire de commande — prix de la livraison et accordéon', () => 
     expect(html.indexOf('<table class="pay-grid">')).toBeGreaterThan(-1);
     expect(html.indexOf('<table class="pay-grid">')).toBeLessThan(html.indexOf('class="cart-info-section"'));
     expect(html).toContain('Livraison à Abidjan');
-    expect(html).toContain(`Livraison assurée par Licy Express, ${deliveryFeeDisplay('ABIDJAN')}`);
+    expect(html).toContain(`Livraison à Abidjan : ${deliveryFeeDisplay('ABIDJAN')}`);
     expect(html).toContain(`Un acompte de ${formatFcfa(2000)} est demandé pour confirmer votre commande.`);
     expect(html).toContain('Paiement et suivi');
     expect(html).toContain('Moyens de paiement');
@@ -238,14 +239,15 @@ describe('formulaire de commande — prix de la livraison et accordéon', () => 
     expect(html.split(deliveryFeeDisplay('ABIDJAN')).length - 1).toBeGreaterThanOrEqual(2);
   });
 
-  it('commande hors d’Afrique : TapTap Send ou autre moyen proposé par l’équipe, sans carte bancaire', () => {
-    const html = form({}, { zoneType: 'INTERNATIONAL' });
+  it('expédition internationale (Afrique comprise) : fourchette indicative selon le poids, WhatsApp pour confirmer les frais, pas de paiement SasPay', () => {
+    const html = form({}, { zoneType: 'INTERNATIONAL' }).replace(/[\u202f\u00a0]/g, ' ');
     expect(html).toContain('À l’international');
     expect(html).toContain('TapTap Send');
-    expect(html).toContain('SasPay');
-    expect(html).toContain('selon le poids de la commande');
-    expect(html).toContain('Notre équipe vous confirme le montant exact et les modalités d’expédition après validation de votre commande');
-    expect(html).toContain(`à partir de ${formatFcfa(6000)}`);
+    expect(html).toContain('de 6 500 à 12 000 FCFA pour un colis jusqu’à 1 kg, à partir de 12 000 FCFA au-delà, selon le poids');
+    expect(html).toContain('Cette fourchette est indicative : notre équipe vous confirme le montant exact sur WhatsApp');
+    expect(html).toContain('le paiement en ligne SasPay n’est pas proposé à l’international');
+    expect(html).toContain('Total intégral + expédition (confirmée par WhatsApp)');
+    expect(html).not.toContain('6 000 FCFA');
   });
 });
 
@@ -346,11 +348,27 @@ describe('formulaire de commande — montants et note de paiement', () => {
   });
 
   it('hors Abidjan : paiement intégral avant expédition, aucun numéro de paiement affiché (RM-08)', () => {
-    const html = form({ amounts: { deliveryFee: 6000, total: 26000, upfrontAmount: 26000 } }, { zoneType: 'INTERNATIONAL' });
-    expect(html).toContain('Le paiement intégral est demandé avant l’expédition.');
+    const html = form({ amounts: { deliveryFee: 2500, total: 22500, upfrontAmount: 22500 } }, { zoneType: 'INTERIOR' });
+    expect(html).toContain('Le paiement intégral de la commande est demandé avant l’expédition.');
     expect(html).not.toContain('Un acompte de');
     expect(html).toContain('À régler avant expédition');
+    expect(html).toContain(formatFcfa(22500));
     expect(html).not.toMatch(/\+225\s?\d/); // jamais de numéro Wave dans le formulaire
+  });
+
+  it('international : frais, total et montant à régler « à confirmer » ; le poids estimé et le total indicatif aident à décider, sans jamais être un prix', () => {
+    const heavy = form({ amounts: { deliveryFee: null, total: null, upfrontAmount: null, parcelWeightGrams: 1300 } }, { zoneType: 'INTERNATIONAL' }).replace(/[\u202f\u00a0]/g, ' ');
+    expect(heavy).toContain('Poids estimé du colis');
+    expect(heavy).toContain('1,30 kg');
+    expect(heavy).toContain('à partir de 12 000 FCFA, à confirmer');
+    expect(heavy).toContain('Total indicatif');
+    expect(heavy).toContain('à partir de 32 000 FCFA');
+    expect(heavy).toContain('montant confirmé par notre équipe');
+    expect(heavy).not.toContain('Total estimé');
+    const light = form({ amounts: { deliveryFee: null, total: null, upfrontAmount: null, parcelWeightGrams: 800 } }, { zoneType: 'INTERNATIONAL' }).replace(/[\u202f\u00a0]/g, ' ');
+    expect(light).toContain('de 6 500 à 12 000 FCFA, à confirmer');
+    expect(light).toContain('de 26 500 à 32 000 FCFA');
+    expect(heavy).not.toMatch(/\+225\s?\d/);
   });
 
   it('frais connus : affiche frais et total estimé', () => {
@@ -447,16 +465,20 @@ describe('page de confirmation', () => {
     expect(html).not.toContain('wa.me');
   });
 
-  describe('livraison hors d’Afrique', () => {
-    const abroad = (overrides: Partial<OrderCreated> = {}) => order({ zoneType: 'INTERNATIONAL', placeLabel: 'Paris, France', upfrontAmount: null, outsideAfrica: true, ...overrides });
+  describe('expédition internationale (Afrique comprise, 8 déc. 2026)', () => {
+    const abroad = (overrides: Partial<OrderCreated> = {}) => order({ zoneType: 'INTERNATIONAL', placeLabel: 'Paris, France', upfrontAmount: null, parcelWeightGrams: 1300, international: true, ...overrides });
 
-    it('WhatsApp s’ouvre vers l’équipe avec le message prérempli : texte, lien de secours, et rappel que les paiements bancaires ne sont pas disponibles', () => {
-      const html = renderToStaticMarkup(<OrderConfirmation order={abroad()} depositAmount={2000} />);
+    it('WhatsApp s’ouvre vers l’équipe avec le message prérempli : texte, lien de secours, poids, total « à confirmer » et pas de paiement sur le site', () => {
+      const html = renderToStaticMarkup(<OrderConfirmation order={abroad()} depositAmount={2000} />).replace(/[\u202f\u00a0]/g, ' ');
       expect(html).toContain('WhatsApp s’ouvre sur la conversation avec notre équipe');
       expect(html).toContain('wa.me/2250102030405');
       expect(html).toContain('Ouvrir WhatsApp avec ma commande');
-      expect(html).toContain('Le paiement ne se fait pas sur le site pour une livraison hors d’Afrique');
+      expect(html).toContain('Le paiement ne se fait pas sur le site pour une expédition internationale');
       expect(html).toContain('TapTap Send');
+      expect(html).toContain('Poids estimé du colis');
+      expect(html).toContain('1,30 kg');
+      expect(html).toContain('à partir de 12 000 FCFA, à confirmer');
+      expect(html).toContain('montant confirmé par notre équipe');
     });
 
     it('ancienne commande « e-mail seulement » (le serveur ne fournit aucun lien) : aucune redirection, l’e-mail de confirmation est annoncé et l’équipe propose les moyens de paiement', () => {
@@ -465,7 +487,7 @@ describe('page de confirmation', () => {
       expect(html).not.toContain('Ouvrir WhatsApp avec ma commande');
       expect(html).not.toContain('Vous avez choisi l’e-mail');
       expect(html).toContain('Un e-mail de confirmation vous est envoyé');
-      expect(html).toContain('notre équipe vous propose les moyens de paiement disponibles');
+      expect(html).toContain('puis vous propose les moyens de paiement disponibles');
     });
 
     it('avec le lien : l’e-mail de confirmation est aussi annoncé (les deux coordonnées sont obligatoires)', () => {
@@ -477,10 +499,10 @@ describe('page de confirmation', () => {
       const html = renderToStaticMarkup(<OrderConfirmation order={abroad({ whatsappUrl: null })} depositAmount={2000} />);
       expect(html).not.toContain('wa.me');
       expect(html).toContain('Notre équipe vous contactera sur WhatsApp');
-      expect(html).toContain('Le paiement ne se fait pas sur le site pour une livraison hors d’Afrique');
+      expect(html).toContain('Le paiement ne se fait pas sur le site pour une expédition internationale');
     });
 
-    it('une commande sans le champ « hors Afrique » (gardée dans l’onglet avant ce changement) n’ouvre jamais WhatsApp', () => {
+    it('une commande sans le champ « international » (gardée dans l’onglet avant ce changement) n’ouvre jamais WhatsApp', () => {
       const html = renderToStaticMarkup(<OrderConfirmation order={order({ zoneType: 'INTERNATIONAL', placeLabel: 'Paris, France' })} depositAmount={2000} />);
       expect(html).not.toContain('wa.me');
       expect(html).not.toContain('WhatsApp s’ouvre');

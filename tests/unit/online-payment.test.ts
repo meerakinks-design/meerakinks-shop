@@ -28,9 +28,12 @@ describe('onlinePaymentOffer', () => {
   it('Abidjan sans acompte fixé : rien', () => {
     expect(onlinePaymentOffer(order({ upfrontAmount: null }))).toBeNull();
   });
-  it('intérieur et international : le paiement intégral, frais compris', () => {
+  it('intérieur : le paiement intégral, frais compris', () => {
     expect(onlinePaymentOffer(order({ zoneType: 'INTERIOR', total: 12500, upfrontAmount: 12500 }))).toEqual({ kind: 'FULL', amount: 12500 });
-    expect(onlinePaymentOffer(order({ zoneType: 'INTERNATIONAL', total: 31000, upfrontAmount: 31000 }))).toEqual({ kind: 'FULL', amount: 31000 });
+  });
+  it('international (Afrique comprise, 8 déc. 2026) : jamais de paiement en ligne, même avec un total saisi', () => {
+    expect(onlinePaymentOffer(order({ zoneType: 'INTERNATIONAL', total: 31000, upfrontAmount: 31000 }))).toBeNull();
+    expect(onlinePaymentOffer(order({ zoneType: 'INTERNATIONAL', total: null, upfrontAmount: null }))).toBeNull();
   });
   it('ailleurs qu’à Abidjan, après un paiement partiel : le solde restant', () => {
     expect(onlinePaymentOffer(order({ zoneType: 'INTERIOR', total: 12500, upfrontAmount: 12500, payments: [line('BALANCE', 5000)] }))).toEqual({ kind: 'BALANCE', amount: 7500 });

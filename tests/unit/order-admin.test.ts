@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  checkDeliveryFee,
   checkNewPayment,
   collectedSince,
   deliveryActions,
@@ -212,5 +213,38 @@ describe('collectedSince (RM-23)', () => {
       { ...pay('FULL', 9999, new Date()), receivedAt: new Date('2026-11-22T10:00:00Z') },
     ];
     expect(collectedSince(rows, day)).toBe(1500);
+  });
+});
+
+describe('checkDeliveryFee (frais d’expédition internationaux)', () => {
+  const base = { deliveryStatus: 'PENDING', zoneType: 'INTERNATIONAL', subtotal: 20000, payments: [] } as const;
+  it('calcule le total et le montant à régler (paiement intégral, frais inclus)', () => {
+    expect(checkDeliveryFee(base, 9500)).toEqual({ ok: true, deliveryFee: 9500, total: 29500, upfrontAmount: 29500 });
+  });
+  it('accepte des frais nuls (expédition offerte)', () => {
+    expect(checkDeliveryFee(base, 0)).toEqual({ ok: true, deliveryFee: 0, total: 20000, upfrontAmount: 20000 });
+  });
+  it('ne concerne que l’international : ailleurs, les frais sont fixes', () => {
+    for (const zoneType of ['ABIDJAN', 'INTERIOR'] as const) {
+      const check = checkDeliveryFee({ ...base, zoneType }, 3000);
+      expect(check.ok).toBe(false);
+    }
+  });
+  it('refuse une commande livrée ou annulée (définitif, RM-16)', () => {
+    expect(checkDeliveryFee({ ...base, deliveryStatus: 'DELIVERED' }, 9500).ok).toBe(false);
+    expect(checkDeliveryFee({ ...base, deliveryStatus: 'CANCELLED' }, 9500).ok).toBe(false);
+    expect(checkDeliveryFee({ ...base, deliveryStatus: 'SHIPPED' }, 9500).ok).toBe(true);
+  });
+  it('refuse des frais non entiers ou négatifs', () => {
+    expect(checkDeliveryFee(base, 9500.5).ok).toBe(false);
+    expect(checkDeliveryFee(base, -1).ok).toBe(false);
+  });
+  it('refuse un nouveau total inférieur à ce qui est déjà encaissé, mais ignore les paiements annulés', () => {
+    const paid = [{ kind: 'FULL', amount: 29500, voidedAt: null }] as const;
+    const refused = checkDeliveryFee({ ...base, payments: paid }, 5000);
+    expect(refused.ok).toBe(false);
+    expect(!refused.ok && refused.message).toContain('Rembourse');
+    expect(checkDeliveryFee({ ...base, payments: paid }, 9500).ok).toBe(true);
+    expect(checkDeliveryFee({ ...base, payments: [{ kind: 'FULL', amount: 29500, voidedAt: new Date() }] }, 5000).ok).toBe(true);
   });
 });
