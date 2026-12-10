@@ -11,15 +11,13 @@ const CONTROL_CHARACTERS_EXCEPT_NEWLINE = /[\u0000-\u0009\u000b-\u001f\u007f]/;
 const FORBIDDEN = 'Certains caractères ne sont pas autorisés.';
 const blankToUndefined = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : value);
 
-const rating = (required: boolean) => {
-  const base = z.number({ invalid_type_error: T.siteRatingNeeded, required_error: T.siteRatingNeeded }).int(T.siteRatingNeeded).min(FEEDBACK_RATING.min, T.siteRatingNeeded).max(FEEDBACK_RATING.max, T.siteRatingNeeded);
-  return required ? base : z.preprocess((value) => (value === null || value === 0 ? undefined : value), base.optional());
-};
+const baseRating = z.number({ invalid_type_error: T.siteRatingNeeded, required_error: T.siteRatingNeeded }).int(T.siteRatingNeeded).min(FEEDBACK_RATING.min, T.siteRatingNeeded).max(FEEDBACK_RATING.max, T.siteRatingNeeded);
+const optionalRating = z.preprocess((value) => (value === null || value === 0 ? undefined : value), baseRating.optional());
 
 export const feedbackInputSchema = z
   .object({
-    siteRating: rating(true),
-    serviceRating: rating(false),
+    siteRating: baseRating,
+    serviceRating: optionalRating,
     topics: z
       .array(z.enum(FEEDBACK_TOPICS))
       .max(FEEDBACK_TOPICS.length)
