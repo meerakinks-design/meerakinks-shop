@@ -5,7 +5,7 @@
 body:has(.wa-fab) .fb-fab { bottom: calc(1rem + 3.5rem + 0.75rem + env(safe-area-inset-bottom, 0px)); }
 .fb-fab:hover { background: var(--color-brown); color: var(--color-beige); transform: translateY(-2px); }
 .fb-fab:focus-visible { outline: 3px solid var(--color-brown); outline-offset: 3px; }
-.fb-fab-mark { font-size: 1.05rem; letter-spacing: 0.02em; }
+.fb-fab-mark { display: inline-flex; align-items: center; justify-content: center; }
 .fb-fab-label { display: inline-block; max-width: 0; margin-left: -0.6rem; overflow: hidden; white-space: nowrap; opacity: 0; font-size: 1rem; transition: max-width 0.3s ease, margin-left 0.3s ease, opacity 0.2s ease; }
 @media (min-width: 700px) {
   .fb-fab { right: 1.5rem; bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }

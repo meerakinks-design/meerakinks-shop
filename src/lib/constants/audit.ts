@@ -8,6 +8,7 @@ export const AUDIT_ACTIONS = [
   'ORDERS_EXPORTED', // export Excel ou CSV des commandes (details : format, filtres, nombre de lignes)
   'ORDER_CANCELLED', // annulation d'une commande (details : référence, stock restitué, montant à rembourser)
   'ORDER_PAYMENT_RECORDED', // encaissement ou remboursement saisi (details : référence, type, mode, montant)
+  'CATALOGUE_PATCH_APPLIED', // retouche du catalogue appliquée au déploiement (details : identifiant de la retouche, produits réalignés) ; sert de marque « déjà faite »
   'ORDER_WALK_IN_CREATED', // vente sur place saisie dans l'onglet « Reçu » (details : référence, nombre de lignes, total, montant encaissé, livraison oui ou non)
   'ORDER_PAYMENT_VOIDED', // paiement annulé pour erreur de saisie (details : référence, type, montant)
   'ONLINE_PAYMENT_RECEIVED', // paiement en ligne vérifié et enregistré par le système (details : référence, type, montant, identifiant de transaction)

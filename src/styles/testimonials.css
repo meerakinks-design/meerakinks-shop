@@ -24,9 +24,6 @@
 .testi-btn:active { transform: translateY(-50%) scale(0.95); }
 .testi-btn:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
 
-.testi-foot { margin: var(--space-4) 0 0; text-align: center; }
-.testi-pause { min-width: 8.5rem; }
-
 @media (prefers-reduced-motion: reduce) { .testi-btn { transition: none; } .testi-btn:active { transform: translateY(-50%); } }
 
 /* ---------- Retours écrits des clientes : boucle cinétique (7 déc. 2026, deux colonnes sur ordinateur depuis le 8 déc.) ----------
@@ -56,8 +53,6 @@
 .voices[data-loop='on'] .voices-lane { overflow: hidden; scroll-snap-type: none; touch-action: pan-y; }
 .voices[data-loop='on'] .voices-track { will-change: transform; }
 .voices[data-loop='on'] .voices-window { -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent); }
-
-.voices-controls { margin: var(--space-4) 0 0; text-align: center; }
 
 @media (min-width: 900px) {
   .voices-window { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }

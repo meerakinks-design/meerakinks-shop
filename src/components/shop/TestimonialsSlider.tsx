@@ -14,8 +14,6 @@ export interface TestimonialsLabels {
   region: string;
   previous: string;
   next: string;
-  pause: string;
-  play: string;
   /** Modèle avec {position} et {total} : « Témoignage {position} sur {total} ». */
   slide: string;
 }
@@ -31,15 +29,12 @@ const Chevron = ({ direction }: { direction: 'left' | 'right' }) => (
 
 /**
  * Captures d'écran de retours clients en slide : défilement automatique, flèches gauche et droite aux deux extrémités (le slide boucle),
- * balayage au doigt, flèches du clavier. Le défilement automatique s'arrête quand la visiteuse survole, touche ou navigue au clavier,
- * quand le slide n'est pas à l'écran, quand l'onglet est caché, quand « mouvement réduit » est demandé, et à tout moment avec le bouton Pause
- * (règle d'accessibilité : un contenu qui bouge seul doit pouvoir être arrêté).
+ * balayage au doigt, flèches du clavier. Le défilement automatique ne s'arrête PAS au survol de la souris (décision du 10 déc. 2026, et aucun bouton pause) ;
+ * il s'arrête quand la visiteuse utilise le clavier, quand le slide n'est pas à l'écran, quand l'onglet est caché, ou quand « mouvement réduit » est demandé.
  */
 export function TestimonialsSlider({ items, labels }: { items: readonly TestimonialSlide[]; labels: TestimonialsLabels }) {
   const trackRef = useRef<HTMLUListElement>(null);
   const holdUntil = useRef(0);
-  const [wantsPlay, setWantsPlay] = useState(true);
-  const [hovering, setHovering] = useState(false);
   const [focusing, setFocusing] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -90,7 +85,7 @@ export function TestimonialsSlider({ items, labels }: { items: readonly Testimon
     holdUntil.current = Date.now() + INTERACTION_HOLD_MS;
   }, []);
 
-  const autoplay = wantsPlay && !hovering && !focusing && visible && !reduceMotion && scrollable;
+  const autoplay = !focusing && visible && !reduceMotion && scrollable;
   useEffect(() => {
     if (!autoplay) return;
     const timer = window.setInterval(() => {
@@ -110,7 +105,16 @@ export function TestimonialsSlider({ items, labels }: { items: readonly Testimon
   }
 
   return (
-    <div className="testi" role="group" aria-roledescription="carrousel" aria-label={labels.region}>
+    <div
+      className="testi"
+      role="group"
+      aria-roledescription="carrousel"
+      aria-label={labels.region}
+      onFocusCapture={() => setFocusing(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusing(false);
+      }}
+    >
       <div className="testi-stage">
         {scrollable && (
           <button type="button" className="testi-btn testi-prev" aria-label={labels.previous} onClick={() => press(-1)}>
@@ -123,10 +127,6 @@ export function TestimonialsSlider({ items, labels }: { items: readonly Testimon
           // Contenu qui défile : atteignable au clavier (flèches gauche et droite).
           tabIndex={0}
           aria-live={autoplay ? 'off' : 'polite'}
-          onMouseEnter={() => setHovering(true)}
-          onMouseLeave={() => setHovering(false)}
-          onFocus={() => setFocusing(true)}
-          onBlur={() => setFocusing(false)}
           onTouchStart={hold}
           onWheel={hold}
           onKeyDown={handleKeyDown}
@@ -146,13 +146,6 @@ export function TestimonialsSlider({ items, labels }: { items: readonly Testimon
           </button>
         )}
       </div>
-      {scrollable && !reduceMotion && (
-        <p className="testi-foot">
-          <button type="button" className="btn btn-quiet testi-pause" aria-pressed={!wantsPlay} onClick={() => setWantsPlay((value) => !value)}>
-            {wantsPlay ? labels.pause : labels.play}
-          </button>
-        </p>
-      )}
     </div>
   );
 }

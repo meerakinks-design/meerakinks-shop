@@ -114,8 +114,6 @@ export const LANDING = {
     region: 'Retours de clientes, en capture d’écran',
     previous: 'Témoignage précédent',
     next: 'Témoignage suivant',
-    pause: 'Mettre en pause',
-    play: 'Lecture',
     // Modèle de texte (une fonction ne peut pas passer d'un composant serveur à un composant client).
     slide: 'Témoignage {position} sur {total}',
     // 🟡 Retours écrits des clientes (28 nov. 2026) : À VALIDER.

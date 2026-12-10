@@ -100,7 +100,11 @@ export function FeedbackFab() {
     <>
       <button type="button" className="fb-fab" onClick={() => show()} aria-label={T.fabLabel} aria-haspopup="dialog">
         <span className="fb-fab-mark" aria-hidden="true">
-          FB
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+            {/* Bulle de message avec une étoile : « donner son avis ». Plus de trois points, qu'on prenait pour Messenger. */}
+            <path d="M20.5 11.5a8 8 0 0 1-8 8H6l-3 1.5 1.4-4.1a8 8 0 1 1 16.1-5.4Z" />
+            <polygon points="12.00,7.80 12.88,10.19 15.42,10.29 13.43,11.86 14.12,14.31 12.00,12.90 9.88,14.31 10.57,11.86 8.58,10.29 11.12,10.19" fill="currentColor" strokeWidth="1" />
+          </svg>
         </span>
         <span className="fb-fab-label" aria-hidden="true">
           {T.fabShort}

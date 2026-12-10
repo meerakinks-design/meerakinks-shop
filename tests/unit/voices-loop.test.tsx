@@ -117,24 +117,23 @@ describe('témoignages en boucle : comportement du composant', () => {
     expect(css).toContain(".voices[data-loop='on']");
   });
 
-  it('s’arrête au survol de la souris (pas du doigt), au clavier, par un bouton, hors de l’écran et onglet caché', () => {
-    expect(source).toContain("event.pointerType === 'mouse'");
+  it('ne s’arrête PAS au survol de la souris (décision du 10 déc. 2026) ; s’arrête au clavier, hors de l’écran et onglet caché, sans bouton pause', () => {
+    expect(source).not.toContain("event.pointerType === 'mouse'");
+    expect(source).not.toContain('pointerenter');
+    expect(source).not.toContain('pointerleave');
+    expect(source).not.toContain('hovered');
+    expect(source).toContain('const stopped = focused;');
     expect(source).toContain(':focus-visible');
-    expect(source).toContain('aria-pressed={paused}');
+    expect(source).not.toContain('aria-pressed');
     expect(source).toContain('IntersectionObserver');
     expect(source).toContain('document.hidden');
+    expect(source).not.toContain('testi-pause');
   });
 
-  it('le survol ne compte que sur les retours : le bouton « Lecture » n’y est pas, sinon il resterait sans effet sous la souris', () => {
-    expect(source).toContain(".voices-window");
-    expect(source).toMatch(/windowElement\.addEventListener\('pointerenter'/);
-    expect(source).not.toMatch(/root\.addEventListener\('pointerenter'/);
-  });
-
-  it('le bouton est dans le HTML client seulement quand la boucle tourne, avec les libellés du contenu', () => {
-    const html = renderToStaticMarkup(<ClientFeedbackWall items={CLIENT_FEEDBACK} label="Retours" controls={{ pause: 'Mettre en pause', play: 'Lecture' }} />);
-    expect(html).not.toContain('testi-pause'); // rendu serveur : boucle éteinte, pas de bouton
-    expect(source).toContain('looping && controls');
+  it('n’affiche aucun contrôle de pause', () => {
+    const html = renderToStaticMarkup(<ClientFeedbackWall items={CLIENT_FEEDBACK} label="Retours" />);
+    expect(html).not.toContain('testi-pause');
+    expect(source).not.toContain('controls');
   });
 
   it('mobile : lignes horizontales, cartes à leur hauteur (jamais étirées), bords fondus', () => {

@@ -9,8 +9,6 @@ interface ClientFeedbackWallProps {
   items: readonly ClientFeedback[];
   /** Nom accessible de la zone (lu par les lecteurs d'écran). */
   label: string;
-  /** Textes du bouton qui arrête et relance la boucle (arrêter un mouvement automatique doit toujours être possible). */
-  controls?: { pause: string; play: string };
 }
 
 /**
@@ -20,7 +18,7 @@ interface ClientFeedbackWallProps {
  * sans JavaScript ou avec « moins d'animations », c'est la même mise en page à l'arrêt (colonnes visibles en entier, ou lignes balayées au doigt).
  * Aucune note ni étoile : aucune n'a été collectée.
  */
-export function ClientFeedbackWall({ items, label, controls }: ClientFeedbackWallProps) {
+export function ClientFeedbackWall({ items, label }: ClientFeedbackWallProps) {
   if (items.length === 0) return null;
   const sorted = sortFeedback(items);
   const cards = sorted.map((entry, index) => (
@@ -35,5 +33,5 @@ export function ClientFeedbackWall({ items, label, controls }: ClientFeedbackWal
       <img src={VOICES_POSTER.src} alt={VOICES_POSTER.alt} width={VOICES_POSTER.width} height={VOICES_POSTER.height} loading="lazy" decoding="async" draggable={false} />
     </figure>
   );
-  return <VoicesRegion label={label} cards={cards} poster={poster} controls={controls} />;
+  return <VoicesRegion label={label} cards={cards} poster={poster} />;
 }

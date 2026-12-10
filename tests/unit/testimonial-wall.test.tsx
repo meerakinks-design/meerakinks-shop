@@ -59,6 +59,25 @@ describe('section Témoignages : même mise en page sur ordinateur et sur télé
     expect(read('src/components/shop/VoicesRegion.tsx')).not.toContain('useAutoSlide');
   });
 
+  it('les témoignages ne s’arrêtent PAS au survol de la souris et n’ont aucun bouton pause (seul le clavier les arrête)', () => {
+    const slider = read('src/components/shop/TestimonialsSlider.tsx');
+    expect(slider).not.toContain('onMouseEnter');
+    expect(slider).not.toContain('onMouseLeave');
+    expect(slider).not.toContain('hovering');
+    expect(slider).toContain('onFocusCapture={() => setFocusing(true)}');
+    expect(slider).toContain('const autoplay = !focusing &&');
+    const wall = read('src/components/shop/VoicesRegion.tsx');
+    expect(wall).not.toContain('pointerenter');
+    expect(wall).not.toContain('hovered');
+    expect(wall).toContain('const stopped = focused;');
+    for (const source of [slider, wall, read('src/components/shop/LandingSections.tsx')]) {
+      expect(source).not.toContain('testi-pause');
+      expect(source).not.toContain('voices-pause');
+      expect(source).not.toContain('wantsPlay');
+    }
+    expect(read('src/styles/testimonials.css')).not.toMatch(/(testi|voices)[^{]*:hover[^{]*\{[^}]*animation-play-state/);
+  });
+
   it('ordinateur : les retours sont en trois colonnes ; mobile : trois lignes qui défilent côte à côte', () => {
     const css = read('src/styles/testimonials.css');
     expect(css).toMatch(/@media \(min-width: 900px\) \{\s*\.voices-window \{ display: grid;|@media \(min-width: 900px\) \{\s*\.voices-window \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);

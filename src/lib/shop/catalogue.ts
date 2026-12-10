@@ -177,12 +177,13 @@ export interface SeedPlan {
 }
 
 /** Décide, produit par produit, ce que le seed fait. Fonction pure : le seed ne fait ensuite qu'exécuter ce plan. */
-export function planSeed(existingSlugs: Iterable<string>, sync: boolean, rows: readonly CatalogueSeedRow[] = SEED_ROWS): SeedPlan {
+export function planSeed(existingSlugs: Iterable<string>, sync: boolean, rows: readonly CatalogueSeedRow[] = SEED_ROWS, syncSlugs: readonly string[] = []): SeedPlan {
   const existing = new Set(existingSlugs);
+  const selectedForSync = new Set(syncSlugs);
   const plan: SeedPlan = { create: [], update: [], keep: [] };
   for (const row of rows) {
     if (!existing.has(row.slug)) plan.create.push(row);
-    else if (sync) plan.update.push(row);
+    else if (sync || selectedForSync.has(row.slug)) plan.update.push(row);
     else plan.keep.push(row);
   }
   return plan;

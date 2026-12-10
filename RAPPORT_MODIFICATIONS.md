@@ -1,3 +1,33 @@
+# Rapport des modifications : MAJ du 10 décembre 2026 (4e lot) — retouche du catalogue en production, témoignages sans arrêt au survol, icône du bouton Avis
+
+Base : **boutique-20**. Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Aucune migration, aucune dépendance, aucun fichier à supprimer.**
+
+## 1. Mousse Kinky en production : la retouche s'applique enfin au déploiement
+- **Constat** : le seed de production (`prisma db seed`, lancé par `npm run build:vercel`) réalignait déjà `mousse-kinky` à chaque déploiement, mais (a) un échec d'envoi de la photo chez Cloudinary faisait tomber **toute** la mise à jour, y compris la contenance, et le déploiement continuait quand même (« ATTENTION : le seed a échoué ») ; (b) le réalignement se rejouait à **chaque** déploiement, donc le prix ou le texte retouchés par la vendeuse étaient écrasés.
+- **Nouveau** : les **retouches** (`src/lib/shop/catalogue-patches.ts`). Une retouche = « réaligner ces produits sur le dossier, **une seule fois** ». Une fois faite, elle s'inscrit au journal d'audit (`CATALOGUE_PATCH_APPLIED`, `details.patch` = identifiant) et ne se rejoue plus : plus aucun écrasement des prix de la vendeuse. Première retouche : `2026-12-10-mousse-kinky-300ml`.
+- **Photo qui ne part pas** : les textes (300 ml…) sont réalignés quand même, les anciennes photos restent, l'échec est écrit en clair dans le journal du déploiement, et la retouche n'est **pas** marquée : elle est retentée au déploiement suivant.
+- **Photos de la vendeuse** : si elle a elle-même envoyé la photo de ce produit depuis le back-office, elle est conservée (le texte est réaligné, la photo non).
+- **À la main** (sans attendre un déploiement) : `npm run db:patch:catalogue` (simulation : `-- --dry-run`) avec `DATABASE_URL` de production et les trois clés Cloudinary dans `.env.local`.
+- **Où vérifier** dans le journal de build Vercel : la ligne « Retouche « 2026-12-10-mousse-kinky-300ml » : appliquée et inscrite au journal ». Si elle manque, chercher plus haut « Seed échoué » (ADMIN_EMAIL / ADMIN_PASSWORD absents, par exemple : le seed s'arrête avant le catalogue) ou « photo NON envoyée ». Rappel : `public/products/mousse-kinky-1.webp` doit être dans le dépôt (même nom que l'ancienne photo, sinon le seed ne la reconnaît pas).
+- Pour une prochaine retouche du dossier : ajouter UNE entrée (identifiant nouveau) dans `CATALOGUE_PATCHES`, modifier `src/content/catalogue.ts`, déployer.
+- Fichiers : `src/lib/shop/catalogue-patches.ts` (nouveau), `prisma/catalogue-seeder.ts`, `prisma/seed.ts`, `prisma/seed-catalogue.ts`, `package.json` (script `db:patch:catalogue`), `src/lib/constants/audit.ts`. Tests : `tests/unit/catalogue-patches.test.ts` (base simulée : une seule application, stock et autres produits intacts, photo refusée, photo de la vendeuse).
+
+## 2. Témoignages : plus d'arrêt au survol, aucun bouton pause
+- Le mur des retours écrits (`VoicesRegion`) et le carrousel des captures (`TestimonialsSlider`) **ne s'arrêtent plus quand la souris les survole**. Ils s'arrêtent toujours : au clavier (focus visible), hors de l'écran, onglet caché ; et n'existent pas si « moins d'animations » est demandé.
+- **Aucun bouton pause** n'existait dans cette version (recherche faite dans les composants, les styles et les tests, qui l'interdisent) : rien à retirer. Si vous en voyez un en ligne, c'est une ancienne version encore en cache ou en production.
+- Attention accessibilité : sans bouton pause ni arrêt au survol, seul le clavier et « moins d'animations » arrêtent le mouvement.
+- Fichiers : `src/components/shop/VoicesRegion.tsx`, `TestimonialsSlider.tsx`. Tests : `testimonial-wall.test.tsx`, `voices-loop.test.tsx`.
+
+## 3. Bouton flottant des avis : bonne icône
+- La bulle à **trois points** (qu'on prenait pour Messenger / « fb ») devient une **bulle avec une étoile** : « donner son avis ». Le bouton reste nommé « Donner mon avis » et affiche « Avis » au survol.
+- Fichier : `src/components/shop/FeedbackFab.tsx`. Test : `tests/unit/feedback-fab-icon.test.ts`.
+
+## Limites
+- Seules les suites sans rendu React tournent ici : `catalogue-patches` (9 tests) et `feedback-fab-icon` (2 tests) passent. Les tests `.tsx` modifiés (`testimonial-wall`, `voices-loop`) n'ont pu être lancés ici : leurs nouvelles vérifications portent sur le code source et ont été rejouées à la main. À lancer chez vous : `npm test`.
+- Je n'ai pas accès au journal de build Vercel ni à votre base : la cause exacte du non-passage en production n'est pas observée ; les deux défauts ci-dessus (échec de photo qui bloque tout, rejouée à chaque déploiement) sont corrigés et tracés.
+
+---
+
 # Rapport des modifications : MAJ du 9–10 décembre 2026 (3e lot) — expédition internationale (poids du colis, frais confirmés par la vendeuse, tout par WhatsApp) ; coffret en plein écran ; témoignages en sens contraires ; fusion de vos deux zips (sauvegardes / retours / emojis, puis ticket POS-58 et vente sur place)
 
 Base : **la livraison du 8 décembre (2e lot, témoignages sur deux colonnes)**. Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Une migration** (`20261209000000_parcel_weight`, une colonne facultative), **une dépendance** à installer (`@napi-rs/canvas`, pour le ticket 58 mm de votre zip), rien à supprimer. Détail du flux international : `docs/EXPEDITION-INTERNATIONALE.md`.

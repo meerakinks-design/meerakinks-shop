@@ -16,7 +16,7 @@ import { BRAND_CONTACTS } from '../src/content/brand-contacts';
 import { QUARTIERS_BY_COMMUNE } from '../src/content/quartiers';
 import { neighborhoodKey } from '../src/lib/shop/neighborhoods';
 import { readEnvAdminConfig, syncEnvAdmin } from '../src/server/auth/env-admin';
-import { seedCatalogue } from './catalogue-seeder';
+import { applyCataloguePatches, seedCatalogue } from './catalogue-seeder';
 
 const prisma = new PrismaClient();
 
@@ -146,7 +146,12 @@ async function main() {
   await seedSettings(adminEmail);
   await seedZones();
   // Le catalogue Meëra Kinks (dossier produit v1.1) : crée ce qui manque, ne modifie aucun produit existant. SEED_CATALOGUE=0 pour l'ignorer.
-  if (process.env.SEED_CATALOGUE !== '0') await seedCatalogue(prisma, { sync: false, dryRun: false });
+  if (process.env.SEED_CATALOGUE !== '0') {
+    await seedCatalogue(prisma, { sync: false, dryRun: false });
+    // Retouches du dossier produit (contenance, photo) sur une base déjà en service : une seule fois chacune, voir src/lib/shop/catalogue-patches.ts.
+    // En production (Vercel) automatiquement ; ailleurs, seulement si CATALOGUE_PATCHES=1 (ou à la main : npm run db:patch:catalogue).
+    if (process.env.VERCEL_ENV === 'production' || process.env.CATALOGUE_PATCHES === '1') await applyCataloguePatches(prisma);
+  }
   if (process.env.SEED_DEMO === '1') await seedDemoProducts();
   console.info('Seed terminé.');
 }

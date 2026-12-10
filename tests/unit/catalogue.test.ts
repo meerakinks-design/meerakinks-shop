@@ -332,6 +332,13 @@ describe('seed : plan d’exécution', () => {
     expect(plan.create).toHaveLength(9);
   });
 
+  it('peut réaligner un produit précis sans modifier les autres produits présents', () => {
+    const plan = planSeed(['mousse-kinky', 'velvet'], false, SEED_ROWS, ['mousse-kinky']);
+    expect(plan.update.map((row) => row.slug)).toEqual(['mousse-kinky']);
+    expect(plan.keep.map((row) => row.slug)).toEqual(['velvet']);
+    expect(plan.create).toHaveLength(8);
+  });
+
   it('est relançable : une deuxième exécution ne crée rien', () => {
     const all = SEED_ROWS.map((row) => row.slug);
     expect(planSeed(all, false).create).toHaveLength(0);

@@ -23,6 +23,7 @@ import path from 'node:path';
 import { CATALOGUE_CATEGORIES } from '../src/content/catalogue';
 import { initialStockFor } from '../src/lib/shop/stock';
 import { SEED_ROWS, canReplaceImages, planSeed, type CatalogueSeedRow } from '../src/lib/shop/catalogue';
+import { CATALOGUE_PATCHES, patchIdOf, patchListProblems, pendingPatches } from '../src/lib/shop/catalogue-patches';
 import { signCloudinaryParams } from '../src/server/integrations/cloudinary';
 
 const root = path.join(__dirname, '..');
@@ -72,14 +73,23 @@ async function resolveImages(row: CatalogueSeedRow, cloudinary: CloudinaryConfig
 export interface SeedCatalogueOptions {
   /** Réaligne aussi les produits déjà présents (jamais le stock, le statut, ni les photos de la vendeuse). */
   sync: boolean;
+  /** Réaligne ces produits existants en plus du mode global ; les autres restent intacts. */
+  syncSlugs?: readonly string[];
   /** Affiche le plan sans rien écrire ni envoyer. */
   dryRun: boolean;
+  /**
+   * Une photo qui ne part pas chez Cloudinary (fichier absent, réseau, clé refusée) n'empêche plus le réalignement des textes : les anciennes
+   * photos restent, l'échec est affiché et rendu dans `failed`. Sans cette option (commande manuelle), l'erreur est levée.
+   */
+  keepOnPhotoFailure?: boolean;
 }
 
 export interface SeedCatalogueResult {
   created: number;
   updated: number;
   kept: number;
+  /** Produits dont la photo n'a pas pu être envoyée (voir `keepOnPhotoFailure`). */
+  failed: string[];
 }
 
 async function seedCategories(prisma: PrismaClient, { sync, dryRun }: SeedCatalogueOptions): Promise<Map<string, string>> {
@@ -118,6 +128,7 @@ const scalarData = (row: CatalogueSeedRow, categoryId: string) => ({
 
 export async function seedCatalogue(prisma: PrismaClient, options: SeedCatalogueOptions): Promise<SeedCatalogueResult> {
   const { sync, dryRun } = options;
+  const failed: string[] = [];
   const cloudinary = readCloudinaryConfig();
   console.info(
     `${dryRun ? '[simulation] ' : ''}Catalogue Meëra Kinks : ${SEED_ROWS.length} produits. Photos : ${cloudinary ? 'envoi chez Cloudinary' : 'fichiers locaux (Cloudinary non configuré : le back-office refusera d’enregistrer ces produits avant l’envoi des photos)'}.`,
@@ -126,7 +137,7 @@ export async function seedCatalogue(prisma: PrismaClient, options: SeedCatalogue
   const categoryIds = await seedCategories(prisma, options);
   const existingRows = await prisma.product.findMany({ where: { slug: { in: SEED_ROWS.map((row) => row.slug) } }, select: { slug: true, id: true } });
   const idBySlug = new Map(existingRows.map((row) => [row.slug, row.id]));
-  const plan = planSeed(idBySlug.keys(), sync);
+  const plan = planSeed(idBySlug.keys(), sync, SEED_ROWS, options.syncSlugs);
 
   for (const row of plan.keep) console.info(`  = ${row.slug} : déjà présent, laissé tel quel (--sync pour le réaligner).`);
 
@@ -161,17 +172,68 @@ export async function seedCatalogue(prisma: PrismaClient, options: SeedCatalogue
       console.info(`  ~ ${row.slug} : à réaligner${replaceImages ? ' (photos comprises)' : ' (photos de la vendeuse conservées)'}.`);
       continue;
     }
-    const images = replaceImages ? await resolveImages(row, cloudinary) : [];
+    let images: ResolvedImage[] = [];
+    let photoFailed = false;
+    if (replaceImages) {
+      try {
+        images = await resolveImages(row, cloudinary);
+      } catch (error) {
+        if (!options.keepOnPhotoFailure) throw error;
+        photoFailed = true;
+        failed.push(row.slug);
+        console.error(`  ! ${row.slug} : photo NON envoyée (${error instanceof Error ? error.message : 'erreur inconnue'}) ; textes réalignés, anciennes photos conservées.`);
+      }
+    }
     await prisma.$transaction(async (tx) => {
       await tx.product.update({ where: { id }, data: scalarData(row, categoryId) });
-      if (replaceImages) {
+      if (replaceImages && !photoFailed) {
         await tx.productImage.deleteMany({ where: { productId: id } });
         await tx.productImage.createMany({ data: images.map((image, position) => ({ ...image, productId: id, position })) });
       }
     });
-    console.info(`  ~ ${row.slug} : réaligné${replaceImages ? '' : ' (photos de la vendeuse conservées)'}.`);
+    console.info(`  ~ ${row.slug} : réaligné${replaceImages ? (photoFailed ? ' (photo à renvoyer)' : '') : ' (photos de la vendeuse conservées)'}.`);
   }
 
   console.info(`${dryRun ? '[simulation] ' : ''}Catalogue : ${plan.create.length} créé(s), ${plan.update.length} réaligné(s), ${plan.keep.length} laissé(s) tel(s) quel(s).`);
-  return { created: plan.create.length, updated: plan.update.length, kept: plan.keep.length };
+  return { created: plan.create.length, updated: plan.update.length, kept: plan.keep.length, failed };
+}
+
+export interface CataloguePatchesResult {
+  /** Retouches appliquées et inscrites au journal. */
+  applied: string[];
+  /** Retouches non terminées (photo non envoyée) : elles seront retentées au prochain déploiement. */
+  retry: string[];
+}
+
+/**
+ * Applique, une seule fois chacune, les retouches de `src/lib/shop/catalogue-patches.ts` (réalignement des produits nommés sur le dossier).
+ * « Déjà faite » = une ligne CATALOGUE_PATCH_APPLIED au journal d'audit avec le même identifiant. Une retouche dont la photo n'a pas pu
+ * partir n'est PAS marquée : elle sera retentée au déploiement suivant (les textes sont alors réalignés une fois de plus, sans conséquence
+ * tant que la vendeuse n'a pas retouché ce produit entre-temps).
+ */
+export async function applyCataloguePatches(prisma: PrismaClient, { dryRun = false }: { dryRun?: boolean } = {}): Promise<CataloguePatchesResult> {
+  const result: CataloguePatchesResult = { applied: [], retry: [] };
+  const problems = patchListProblems();
+  if (problems.length > 0) throw new Error(`Retouches du catalogue invalides : ${problems.join(' ; ')}`);
+  const logs = await prisma.adminAuditLog.findMany({ where: { action: 'CATALOGUE_PATCH_APPLIED' }, select: { details: true } });
+  const done = logs.map((log) => patchIdOf(log.details)).filter((id): id is string => id !== null);
+  const todo = pendingPatches(done);
+  if (todo.length === 0) {
+    console.info(`Retouches du catalogue : aucune à appliquer (${CATALOGUE_PATCHES.length} déjà faite${CATALOGUE_PATCHES.length > 1 ? 's' : ''}).`);
+    return result;
+  }
+  for (const patch of todo) {
+    console.info(`${dryRun ? '[simulation] ' : ''}Retouche « ${patch.id} » : ${patch.note}`);
+    const outcome = await seedCatalogue(prisma, { sync: false, syncSlugs: patch.slugs, dryRun, keepOnPhotoFailure: true });
+    if (dryRun) continue;
+    if (outcome.failed.length > 0) {
+      console.error(`ATTENTION : la retouche « ${patch.id} » n'est pas terminée (photo de ${outcome.failed.join(', ')}). Elle sera retentée au prochain déploiement, ou : npm run db:patch:catalogue.`);
+      result.retry.push(patch.id);
+      continue;
+    }
+    await prisma.adminAuditLog.create({ data: { action: 'CATALOGUE_PATCH_APPLIED', details: { patch: patch.id, slugs: [...patch.slugs], updated: outcome.updated } } });
+    console.info(`Retouche « ${patch.id} » : appliquée et inscrite au journal (elle ne se rejouera plus).`);
+    result.applied.push(patch.id);
+  }
+  return result;
 }

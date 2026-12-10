@@ -374,11 +374,11 @@ export function Testimonials({ items, feedback = CLIENT_FEEDBACK, ratings }: { i
         <p className="lead lead-wide">{hasFeedback ? copy.textWritten : copy.text}</p>
         {showRatings && ratings && ratings.average !== null && <StarsSummary average={ratings.average} count={ratings.count} />}
       </div>
-      {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} controls={{ pause: copy.pause, play: copy.play }} />}
+      {hasFeedback && <ClientFeedbackWall items={feedback} label={copy.feedbackRegion} />}
       {hasCaptures && (
         <>
           {hasFeedback && <h3 className="testi-subtitle">{copy.capturesTitle}</h3>}
-          <TestimonialsSlider items={items} labels={{ region: copy.region, previous: copy.previous, next: copy.next, pause: copy.pause, play: copy.play, slide: copy.slide }} />
+          <TestimonialsSlider items={items} labels={{ region: copy.region, previous: copy.previous, next: copy.next, slide: copy.slide }} />
         </>
       )}
     </section>

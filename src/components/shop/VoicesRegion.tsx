@@ -9,7 +9,6 @@ interface VoicesRegionProps {
   cards: readonly ReactNode[];
   /** L'affiche des soins : sur ordinateur seulement, FIXE entre les deux colonnes (elle ne tourne pas) ; cachée sur téléphone et sans JavaScript. */
   poster?: ReactNode;
-  controls?: { pause: string; play: string };
 }
 
 const DESKTOP_QUERY = '(min-width: 900px)';
@@ -36,19 +35,16 @@ function useDesktop(): boolean {
  * Chaque piste tourne en boucle sans fin (son contenu est répété, puis remis à zéro sans saut) ; tout s'inverse quand la page change de sens (voir
  * lib/shop/kinetic-loop.ts). La vitesse suit celle du défilement : le sens et l'élan sont lus sur la position de la page, déjà lissée par Lenis (SmoothScroll) :
  * image par image, comme le logo du pied de page.
- * Elle s'arrête quand les retours sont survolés à la souris ou prise au clavier, par le bouton, hors de l'écran, onglet caché, et n'existe pas du tout si
+ * Elle ne s'arrête PAS au survol de la souris (décision du 10 déc. 2026, et aucun bouton pause) ; elle s'arrête quand les retours sont pris au clavier, hors de l'écran, onglet caché, et n'existe pas du tout si
  * « moins d'animations » est demandé : la mise en page reste alors à l'arrêt (voir testimonials.css).
  */
-export function VoicesRegion({ label, cards, poster, controls }: VoicesRegionProps) {
+export function VoicesRegion({ label, cards, poster }: VoicesRegionProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const desktopNow = useDesktop();
   const laneCount = desktopNow ? DESKTOP_LANES : PHONE_LANES;
   const lanes = splitLanes(cards, laneCount);
   const [looping, setLooping] = useState(false);
   const [copies, setCopies] = useState(1);
-  const [paused, setPaused] = useState(false);
-  const pausedRef = useRef(false);
-  pausedRef.current = paused;
 
   // Active la boucle dans le navigateur, sauf demande de « moins d'animations » (qui peut aussi changer en cours de route).
   useEffect(() => {
@@ -77,7 +73,6 @@ export function VoicesRegion({ label, cards, poster, controls }: VoicesRegionPro
     let direction: ScrollDirection = 1; // on arrive sur la section en descendant
     let pageSpeed = 0;
     let visible = false;
-    let hovered = false;
     let focused = false;
 
     // Longueur d'un tour = écart entre le début de deux copies voisines (l'espace entre les cartes y est compris).
@@ -109,7 +104,7 @@ export function VoicesRegion({ label, cards, poster, controls }: VoicesRegionPro
       lastY = y;
       if (Math.abs(delta) > SCROLL_DEAD_ZONE) direction = delta > 0 ? 1 : -1;
       pageSpeed = approach(pageSpeed, Math.abs(delta) / seconds, seconds, 0.15);
-      const stopped = pausedRef.current || hovered || focused;
+      const stopped = focused;
       const vertical = desktop.matches;
       tracks.forEach((track, index) => {
         const length = lengths[index]!;
@@ -138,12 +133,6 @@ export function VoicesRegion({ label, cards, poster, controls }: VoicesRegionPro
     });
     intersection.observe(root);
 
-    const onPointerEnter = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse') hovered = true;
-    };
-    const onPointerLeave = () => {
-      hovered = false;
-    };
     const onFocusIn = (event: FocusEvent) => {
       // Seulement le clavier : un simple clic dans la zone ne doit pas l'arrêter pour de bon.
       focused = (event.target as HTMLElement).matches(':focus-visible');
@@ -151,10 +140,6 @@ export function VoicesRegion({ label, cards, poster, controls }: VoicesRegionPro
     const onFocusOut = () => {
       focused = false;
     };
-    // Le survol ne compte que sur les retours : le bouton « Lecture » est à côté, pas dedans, sinon il resterait sans effet tant que la souris est dessus.
-    const windowElement = root.querySelector<HTMLElement>('.voices-window') ?? root;
-    windowElement.addEventListener('pointerenter', onPointerEnter);
-    windowElement.addEventListener('pointerleave', onPointerLeave);
     root.addEventListener('focusin', onFocusIn);
     root.addEventListener('focusout', onFocusOut);
     document.addEventListener('visibilitychange', sync);
@@ -171,8 +156,6 @@ export function VoicesRegion({ label, cards, poster, controls }: VoicesRegionPro
       cancelAnimationFrame(frame);
       intersection.disconnect();
       resize.disconnect();
-      windowElement.removeEventListener('pointerenter', onPointerEnter);
-      windowElement.removeEventListener('pointerleave', onPointerLeave);
       root.removeEventListener('focusin', onFocusIn);
       root.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('visibilitychange', sync);
@@ -197,13 +180,6 @@ export function VoicesRegion({ label, cards, poster, controls }: VoicesRegionPro
         ))}
         {poster && <div className="voices-poster">{poster}</div>}
       </div>
-      {looping && controls && (
-        <p className="voices-controls">
-          <button type="button" className="btn btn-quiet testi-pause" aria-pressed={paused} onClick={() => setPaused((value) => !value)}>
-            {paused ? controls.play : controls.pause}
-          </button>
-        </p>
-      )}
     </div>
   );
 }

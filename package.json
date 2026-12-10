@@ -18,6 +18,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:seed:catalogue": "tsx prisma/seed-catalogue.ts",
+    "db:patch:catalogue": "tsx prisma/seed-catalogue.ts --patches",
     "db:studio": "prisma studio",
     "e2e:visual": "node e2e/visual-check.mjs",
     "e2e:pots": "node e2e/pots-sheet.mjs",
