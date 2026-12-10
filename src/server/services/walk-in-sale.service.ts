@@ -99,7 +99,7 @@ export async function listSaleProducts(now: Date = new Date()): Promise<SaleProd
       regularPrice: resolved.price,
       stock: row.stock,
       variants: row.variants.map((variant) => {
-        const price = resolvePrice({ price: variant.price, salePrice: variant.salePrice }, row.categoryId, promotions, now);
+        const price = resolvePrice({ price: variant.price ?? row.price, salePrice: variant.salePrice ?? row.salePrice }, row.categoryId, promotions, now);
         return { id: variant.id, label: variant.label, price: effectivePrice(price), regularPrice: price.price, stock: variant.stock };
       }),
     };
