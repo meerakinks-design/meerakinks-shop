@@ -20,6 +20,7 @@ import { SmoothScroll } from '@/components/shop/SmoothScroll';
 import { TranslateRuntime } from '@/components/shop/TranslateRuntime';
 import { WhatsAppFab } from '@/components/shop/WhatsAppFab';
 import { FeedbackFab } from '@/components/shop/FeedbackFab';
+import { socialMetadata } from '@/lib/shop/social-meta';
 import { FEEDBACK_ENABLED } from '@/lib/constants/feedback';
 import { ConfirmationModal } from '@/components/shop/ConfirmationModal';
 import { ModalRouteSync } from '@/components/shop/ModalRouteSync';
@@ -56,7 +57,8 @@ export async function generateMetadata(): Promise<Metadata> {
     description: SEO.home.description,
     // og:site_name est le 2e signal du nom de site pour Google : on lui donne le nom en casse normale, pas « MEËRA KINKS ».
     applicationName: SITE_NAME,
-    openGraph: { siteName: SITE_NAME, locale: 'fr_FR', type: 'website' },
+    // Aperçu de partage par défaut (WhatsApp, Instagram, Facebook, X) : la carte de marque /og. Chaque page peut donner le sien (voir socialMetadata).
+    ...socialMetadata({ title: SEO.home.title, description: SEO.home.description, path: '/' }),
   };
 }
 

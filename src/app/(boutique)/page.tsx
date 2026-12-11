@@ -17,6 +17,11 @@ import { buildShopLayout } from '@/lib/shop/sections';
 import { absoluteUrl, websiteJsonLd } from '@/lib/shop/seo';
 import { CLIENT_FEEDBACK } from '@/content/retours';
 import { getPublicFeedbackSummary } from '@/server/services/feedback.service';
+import { socialMetadata } from '@/lib/shop/social-meta';
+import { organizationJsonLd } from '@/lib/shop/structured-data';
+import { BRAND_FACTS } from '@/content/about';
+import { COMMON } from '@/content/catalogue';
+import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { getHeroMedia, getPublicDelivery, getPublicSettings, getPublishedTestimonials, getShopData, getShowcaseRows } from '@/server/services/catalog.queries';
 import { getBannerPromotion } from '@/server/services/promotions.service';
 
@@ -24,7 +29,12 @@ import { getBannerPromotion } from '@/server/services/promotions.service';
 // chaque modification du back-office. La valeur doit être écrite en toutes lettres : Next ne lit pas une constante importée ici.
 export const revalidate = 300;
 
-export const metadata: Metadata = { title: { absolute: SEO.home.title }, description: SEO.home.description, alternates: { canonical: '/' } };
+export const metadata: Metadata = {
+  title: { absolute: SEO.home.title },
+  description: SEO.home.description,
+  alternates: { canonical: '/' },
+  ...socialMetadata({ title: SEO.home.title, description: SEO.home.description, path: '/' }),
+};
 
 export default async function HomePage() {
   const settings = await getPublicSettings();
@@ -102,14 +112,21 @@ export default async function HomePage() {
 
       {/* Nom du site pour Google (« Meëra Kinks » au-dessus de l'adresse) : il ne le lit que dans ce bloc WebSite de la page d'accueil. */}
       <JsonLd data={websiteJsonLd(SITE_NAME, SITE_ALTERNATE_NAMES, siteUrl)} />
+      {/* La marque et sa boutique : fondatrice, année de création, zones servies, réseaux, contact (ce que le site affiche déjà). Sert aussi de repère aux assistants IA (GEO). */}
       <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'Organization',
+        data={organizationJsonLd({
           name: settings.storeName,
-          ...(siteUrl ? { url: siteUrl } : {}),
-          ...(sameAs.length > 0 ? { sameAs } : {}),
-        }}
+          siteUrl,
+          logoUrl: cld('/brand/logo-meera-kinks.png', { width: 600 }),
+          sameAs: sameAs.filter((link): link is string => Boolean(link)),
+          email: settings.contactEmail ?? COMMON.contactEmail,
+          telephone: settings.contactPhone,
+          founderName: BRAND_FACTS.founderName,
+          founderUrl: absoluteUrl(PUBLIC_ROUTES.about),
+          foundingYear: BRAND_FACTS.founded,
+          slogan: COMMON.slogan,
+          description: SEO.home.description,
+        })}
       />
     </>
   );

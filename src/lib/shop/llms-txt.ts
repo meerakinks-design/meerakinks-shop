@@ -145,6 +145,7 @@ export function buildLlmsTxt({ siteUrl, depositAmount, contacts }: LlmsTxtInput)
     '## Optional',
     '',
     `- [Conditions générales de vente](${link(PUBLIC_ROUTES.cgv)}) · [Conditions générales d’utilisation](${link(PUBLIC_ROUTES.cgu)}) · [Mentions légales](${link(PUBLIC_ROUTES.legalNotice)}) · [Politique de confidentialité](${link(PUBLIC_ROUTES.privacy)})`,
+    `- [Version détaillée pour les assistants IA](${link('/llms-full.txt')}) — fiches complètes des soins (bienfaits, mode d’emploi, précautions, ingrédients), questions fréquentes et biographie.`,
     `- [Crédits](${link(PUBLIC_ROUTES.credits)}) — site web, jeu Cosmetic Smash et images en 3D conçus par [${AKATECH_NAME}](${AKATECH_URL}), Abidjan.`,
     '',
     '## Notes pour les assistants IA',

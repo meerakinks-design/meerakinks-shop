@@ -11,6 +11,10 @@ const build = (overrides: Partial<Parameters<typeof buildLlmsTxt>[0]> = {}) =>
 describe('/llms.txt', () => {
   const text = build();
 
+  it('renvoie vers la version détaillée pour les assistants IA', () => {
+    expect(text).toContain(`(${SITE}/llms-full.txt)`);
+  });
+
   it('suit le format llmstxt.org : titre, résumé en citation, puis des sections', () => {
     const [title, blank, summary] = text.split('\n');
     expect(title).toBe('# Meëra Kinks');
@@ -70,11 +74,12 @@ describe('/llms.txt', () => {
   });
 
   it('les liens sont absolus avec l’adresse du site, relatifs sans elle, sans double barre', () => {
-    expect(text).toContain(`(${SITE}/boutique)`);
-    expect(build({ siteUrl: `${SITE}/` })).toContain(`(${SITE}/boutique)`);
+    // La boutique est la section #boutique de l'accueil (l'ancienne page /boutique y renvoie).
+    expect(text).toContain(`(${SITE}/#boutique)`);
+    expect(build({ siteUrl: `${SITE}/` })).toContain(`(${SITE}/#boutique)`);
     expect(build({ siteUrl: `${SITE}/` })).not.toContain(`${SITE}//`);
     const relative = build({ siteUrl: undefined });
-    expect(relative).toContain('(/boutique)');
+    expect(relative).toContain('(/#boutique)');
     expect(relative).toContain('(/produit/mousse-kinky)');
     expect(relative).not.toMatch(/undefined|null/);
   });

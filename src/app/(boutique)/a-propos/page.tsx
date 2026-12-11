@@ -6,13 +6,21 @@ import { ABOUT } from '@/content/about';
 import { SEO } from '@/content/seo';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { absoluteUrl } from '@/lib/shop/seo';
+import { socialMetadata } from '@/lib/shop/social-meta';
+import { founderJsonLd } from '@/lib/shop/structured-data';
+import { BRAND_FACTS } from '@/content/about';
 import { getPublicSettings } from '@/server/services/catalog.queries';
 
 // Page dédiée « À propos » (avant : modal « Notre histoire »). Textes du PDF « Biographie » (src/content/about.ts), deux sections :
 // « La fondatrice » avec le portrait, puis « Biographie de la marque » avec le flacon Mousse Kinky détouré (juste sous le titre)
 // et le tableau couleur → besoin. Même largeur que la landing, voir src/styles/reading.css.
 export const revalidate = 3600;
-export const metadata: Metadata = { title: { absolute: SEO.about.title }, description: SEO.about.description, alternates: { canonical: PUBLIC_ROUTES.about } };
+export const metadata: Metadata = {
+  title: { absolute: SEO.about.title },
+  description: SEO.about.description,
+  alternates: { canonical: PUBLIC_ROUTES.about },
+  ...socialMetadata({ title: SEO.about.title, description: SEO.about.description, path: PUBLIC_ROUTES.about }),
+};
 
 export default async function AboutPage() {
   const settings = await getPublicSettings();
@@ -88,6 +96,8 @@ export default async function AboutPage() {
           name: SEO.about.title,
           ...(url ? { url } : {}),
           about: { '@type': 'Organization', name: settings.storeName },
+          // La fondatrice, entité nommée reliée à la marque (qui a fondé Meëra Kinks ? Yappi Akouassi, en 2024).
+          mainEntity: founderJsonLd({ name: BRAND_FACTS.founderName, jobTitle: 'Fondatrice', url, organizationName: settings.storeName }),
         }}
       />
     </article>

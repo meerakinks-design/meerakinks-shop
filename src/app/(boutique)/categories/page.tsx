@@ -4,10 +4,16 @@ import { SEO } from '@/content/seo';
 import { readableTextColor } from '@/lib/color';
 import { categoryPath, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { FALLBACK_ACCENTS } from '@/lib/shop/sections';
+import { socialMetadata } from '@/lib/shop/social-meta';
 import { listActiveCategories } from '@/server/services/catalog.queries';
 
 export const revalidate = 300; // 5 minutes : la fin d'une promotion se voit sans attendre la tâche planifiée (la facturation, elle, est toujours exacte)
-export const metadata: Metadata = { title: { absolute: SEO.categories.title }, description: SEO.categories.description, alternates: { canonical: '/categories' } };
+export const metadata: Metadata = {
+  title: { absolute: SEO.categories.title },
+  description: SEO.categories.description,
+  alternates: { canonical: '/categories' },
+  ...socialMetadata({ title: SEO.categories.title, description: SEO.categories.description, path: '/categories' }),
+};
 
 export default async function CategoriesPage() {
   const categories = await listActiveCategories();

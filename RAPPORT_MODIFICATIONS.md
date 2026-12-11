@@ -1,3 +1,54 @@
+# Rapport des modifications : 11 décembre 2026 — Duo jaune (photo et contenance 300 ml)
+
+Base : le projet complet du 10 décembre. **Aucune migration, aucune dépendance, aucun fichier à supprimer.**
+
+## Ce qui change
+- **Photo du duo** : `public/products/duo-jaune-1.webp` remplacée par la nouvelle photo (Elixir Wunter 50 ml à côté de Mousse Kinky **300 ml**, 864 × 1152). Même nom de fichier, obligatoire : le catalogue et la retouche le cherchent sous ce nom. `duo-jaune-2.webp` (la goutte) ne change pas.
+- **Contenance** : la fiche du duo affichait « Contenu : Mousse Kinky (250 ml) + Elixir Wunter (50 ml) » parce que la base en ligne gardait l'ancien texte. Le dossier (`src/content/catalogue.ts`) disait déjà 300 ml ; c'est la base de production qu'il fallait réaligner. La **Gamme Kinks complète** avait le même défaut dans son « Contenu » : elle est réalignée aussi.
+- **Poids** : le poids du colis d'un duo est la somme de ses soins : Mousse Kinky 380 g (300 ml, flacon à pompe) + Elixir Wunter 110 g = **490 g** (`src/content/poids.ts`, déjà à jour, aucun changement de code). Un poids saisi à la main dans la fiche produit du back-office l'emporte toujours sur cette estimation : si vous en aviez saisi un pour la Mousse Kinky ou le duo avant le passage à 300 ml, corrigez-le dans l'onglet Produits.
+
+## Comment c'est appliqué en production
+- Une **2e retouche unique**, `2026-12-11-duo-jaune-300ml-photo` (`src/lib/shop/catalogue-patches.ts`), réaligne `duo-jaune` et `gamme-kinks-complete` sur le dossier au prochain déploiement de production, puis s'inscrit au journal d'audit et ne se rejoue plus. Même mécanisme que la Mousse Kinky : voir le chapitre précédent.
+- Elle réaligne le nom, les textes, les prix, l'ordre et les photos du seed de ces deux offres. **Un prix que la vendeuse aurait retouché sur le duo jaune ou sur la gamme complète est donc remis au prix du dossier, une seule fois** (duo jaune : 10 500 FCFA barré, 10 000 FCFA). Le stock n'est jamais touché. Si la vendeuse a elle-même envoyé la photo du duo depuis le back-office, cette photo est gardée.
+- Dans le journal de build Vercel, cherchez : « Retouche « 2026-12-11-duo-jaune-300ml-photo » : appliquée et inscrite au journal ». Sans Cloudinary valide, la photo ne part pas : les textes sont alignés quand même et la retouche est retentée au déploiement suivant. À la main : `npm run db:patch:catalogue`.
+- **Le dossier `public/products/` de votre dépôt doit contenir** `duo-jaune-1.webp` (nouvelle), `duo-jaune-2.webp` et `mousse-kinky-1.webp`. Sans eux, l'envoi de la photo échoue.
+
+## Vérifications
+- `catalogue-patches` 11/11 (dont : « Contenu » du duo et de la gamme passe à 300 ml, la photo du dossier est enregistrée, le stock reste, le poids du duo vaut 490 g), `shipping-weight` 14/14, `product-sheet` 13/13, `llms-txt` 13/13, `seo-geo-improvements` 13/13.
+- Non vérifié ici : l'envoi réel de la photo chez Cloudinary (pas de réseau) ; le rendu de la page en ligne.
+
+---
+
+# Rapport des modifications : projet complet du 10 décembre 2026 — fusion SEO / AEO / GEO
+
+Base : **boutique-20** + MAJ du 10 décembre (4e lot : retouche du catalogue, témoignages, icône Avis) + zip **SEO-AEO-GEO fichiers modifiés**. Ce zip est le **projet complet** (pas un différentiel). **Aucune migration, aucune dépendance, aucun fichier à supprimer.**
+
+## Ce qui est fusionné (détail dans `SEO-AEO-GEO.md`)
+- Aperçu de partage (WhatsApp, Instagram, Facebook, X) : carte de marque `/og` en 1200 × 630, carte Twitter, nom du site, langue et adresse de page, sur toutes les pages.
+- Données structurées : `OnlineStore` complet (fondatrice, 2024, slogan, logo, zones, réseaux, contact), `Person` (fondatrice), `CollectionPage` + `ItemList` (catégories), fiches produit enrichies. Aucune note, aucun avis ni adresse postale inventés.
+- GEO : `/llms-full.txt` (fiches complètes des soins, FAQ, biographie) et renvoi depuis `/llms.txt`.
+- Titres (60 caractères au plus) et descriptions (160 au plus) : accueil, À propos, Aide.
+- Fichiers nouveaux : `src/lib/shop/social-meta.ts`, `structured-data.ts`, `llms-full-txt.ts`, `src/app/og/route.tsx`, `src/app/llms-full.txt/route.ts`, tests `seo-geo-improvements` et `og-image`, `SEO-AEO-GEO.md`.
+
+## Fusion à la main (le zip SEO venait d'une base plus ancienne)
+Reprendre ses fichiers tels quels aurait **supprimé** des travaux récents. Les ajouts SEO ont donc été reportés sur la version actuelle :
+- `layout.tsx` : on garde le bouton Avis (`FeedbackFab`) et les feuilles `unboxing.css` / `feedback.css` ; on ajoute seulement l'aperçu de partage par défaut.
+- Page d'accueil : on garde le coffret au scroll, les avis clients et leur moyenne ; on ajoute l'aperçu de partage et l'`OnlineStore` complet.
+- `llms-txt.ts` : on garde **l'absence de noms de sociétés de livraison** (demande de la cliente) et la mention WhatsApp pour l'international ; on ajoute le lien vers `/llms-full.txt`.
+- `tests/unit/llms-txt.test.ts` : on garde les attentes actuelles (frais 6 500 à 12 000 FCFA, aucune société de livraison citée) ; on ajoute le lien `/llms-full.txt` et la correction `/#boutique`.
+- Fichiers repris sans changement du zip SEO (identiques à la base ancienne, donc sans risque) : fiche produit, À propos, catégorie, catégories, `seo.ts`. `aide/page.tsx` : fusion automatique propre.
+
+## Vérifications
+- Suites passées ici (maquette de test sans réseau) : `llms-txt` 13/13, `seo-geo-improvements` 13/13, `aide-page` 9/9, `catalogue-patches` 9/9, `feedback-fab-icon` 2/2, `legal-pages` 24/24. L'ensemble des tests exécutables ici donne les mêmes résultats que la base d'origine, sauf 3 suites qui passent en plus.
+- Les attentes lues dans le code source par les tests `.tsx` (cookies, coffret avant les chiffres clés, pied de page, accordéon de livraison, À propos) ont été revérifiées à la main sur les fichiers fusionnés : toutes tenues.
+- **Non exécutés ici** : les tests de rendu `.tsx` et `og-image` (besoin de `next/og` et de React, absents ici). Lancez `npm test` puis `npm run build` chez vous avant de déployer.
+
+## Ce zip ne contient pas
+- **`.env`** : clés secrètes, volontairement retiré. Gardez le vôtre.
+- `docs/` et `public/` (hormis `public/products/mousse-kinky-1.webp`) : absents de votre zip boutique-20, donc non repris.
+
+---
+
 # Rapport des modifications : MAJ du 10 décembre 2026 (4e lot) — retouche du catalogue en production, témoignages sans arrêt au survol, icône du bouton Avis
 
 Base : **boutique-20**. Zip différentiel : seulement les fichiers touchés, à leurs chemins. **Aucune migration, aucune dépendance, aucun fichier à supprimer.**

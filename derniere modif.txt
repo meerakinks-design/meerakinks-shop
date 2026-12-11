@@ -1,0 +1,1 @@
+4. `npm run db:seed:catalogue -- --sync` (comme indiqué dans votre zip : photo et contenance 300 ml de la Mousse Kinky). en prod vercel json na pas appliquer ca regle ca puis temoignage pas darret au survole de souris et retire le bouton pause, ,met icon approprier sur feedback au lieu de fb sur son bouton flottant

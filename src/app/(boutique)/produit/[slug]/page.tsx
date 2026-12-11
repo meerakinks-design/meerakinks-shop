@@ -4,7 +4,8 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { PRODUCT_TEXT } from '@/content/product-page';
 import { FICHE } from '@/content/fiche-produit';
 import { SHOWCASE_CART, SHOWCASE_ENABLED } from '@/content/vitrine';
-import { SEO } from '@/content/seo';
+import { SEO, SITE_NAME } from '@/content/seo';
+import { GAMMES } from '@/content/catalogue';
 import { DeliveryInfo } from '@/components/shop/DeliveryInfo';
 import { JsonLd } from '@/components/shop/JsonLd';
 import { ProductBadges } from '@/components/shop/ProductBadges';
@@ -15,6 +16,7 @@ import { categoryPath, productPath, PUBLIC_ROUTES } from '@/lib/constants/routes
 import { findEntry, isBundle, relatedOfferSlugs } from '@/lib/shop/catalogue';
 import { effectivePrice, isOutOfStock } from '@/lib/shop/product-display';
 import { absoluteUrl, summarize } from '@/lib/shop/seo';
+import { socialMetadata } from '@/lib/shop/social-meta';
 import { getProductPage, getProductsBySlugs, getPublicSettings, getRelatedProducts } from '@/server/services/catalog.queries';
 import { resolveProductSlug } from '@/server/services/slug-redirects.service';
 
@@ -41,18 +43,23 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const product = await getProductPage(resolution.id);
   if (!product) return {};
   const image = product.images[0];
+  // Titre et méta-description : ceux saisis en back-office, sinon générés depuis le nom et la description.
+  const title = product.seoTitle ?? product.name;
+  const description = product.metaDescription ?? (product.description.trim() ? summarize(product.description) : SEO.productFallback(product.name));
   return {
-    // Titre et méta-description : ceux saisis en back-office, sinon générés depuis le nom et la description.
-    title: product.seoTitle ?? product.name,
-    description: product.metaDescription ?? (product.description.trim() ? summarize(product.description) : SEO.productFallback(product.name)),
+    title,
+    description,
     alternates: { canonical: productPath(product.slug) },
-    openGraph: { title: product.seoTitle ?? product.name, ...(image ? { images: [{ url: image.url, alt: image.alt }] } : {}) },
+    // Aperçu de partage complet (nom du site, langue, adresse, carte Twitter) ; la photo du produit, sinon la carte de marque.
+    ...socialMetadata({ title, description, path: productPath(product.slug), images: image ? [{ url: image.url, alt: image.alt }] : undefined }),
   };
 }
 
 export default async function ProductPage({ params }: { params: { slug: string } }) {
   const product = await loadProduct(params.slug);
   const entry = findEntry(product.slug);
+  // Fiche d'un soin du catalogue (pas d'une offre) : contenance, type et ingrédients, pour les données structurées.
+  const details = entry && !isBundle(entry) ? entry : null;
   // `ordering` : catalogue complet (commande ouverte). `purchasable` : la fiche propose « − 1 + » et « Ajouter au panier » (aussi en
   // vitrine tant que SHOWCASE_CART vaut true, voir src/content/vitrine.ts).
   const ordering = !SHOWCASE_ENABLED;
@@ -122,6 +129,19 @@ export default async function ProductPage({ params }: { params: { slug: string }
           '@context': 'https://schema.org',
           '@type': 'Product',
           name: product.name,
+          brand: { '@type': 'Brand', name: SITE_NAME },
+          ...(product.category ? { category: product.category.name } : {}),
+          // Ce que la fiche affiche déjà (contenance, besoin, ingrédients) : des faits que Google et les assistants IA peuvent citer.
+          ...(details
+            ? {
+                size: details.size,
+                additionalProperty: [
+                  { '@type': 'PropertyValue', name: 'Type de produit', value: details.productType },
+                  { '@type': 'PropertyValue', name: 'Besoin', value: GAMMES[details.gamme].need },
+                  { '@type': 'PropertyValue', name: 'Ingrédients', value: details.inci.join(', ') },
+                ],
+              }
+            : {}),
           description: product.metaDescription ?? summarize(product.description, 300),
           ...(product.sku ? { sku: product.sku } : {}),
           ...(product.images.length > 0 ? { image: product.images.map((image) => image.url) } : {}),
@@ -131,6 +151,8 @@ export default async function ProductPage({ params }: { params: { slug: string }
             ? {
                 offers: {
                   '@type': 'Offer',
+                  itemCondition: 'https://schema.org/NewCondition',
+                  seller: { '@type': 'Organization', name: SITE_NAME },
                   priceCurrency: 'XOF',
                   price: price,
                   // Promotion en cours : le prix promo est annoncé jusqu'à sa fin (même contenu que celui qui est visible).

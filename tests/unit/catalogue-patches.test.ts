@@ -5,8 +5,11 @@ import { applyCataloguePatches } from '../../prisma/catalogue-seeder';
 import { AUDIT_ACTIONS } from '@/lib/constants/audit';
 import { CATALOGUE_PATCHES, patchIdOf, patchListProblems, pendingPatches } from '@/lib/shop/catalogue-patches';
 import { SEED_ROWS } from '@/lib/shop/catalogue';
+import { defaultPackedWeight } from '@/content/poids';
 
 const PATCH = '2026-12-10-mousse-kinky-300ml';
+const PATCH_DUO = '2026-12-11-duo-jaune-300ml-photo';
+const DUO = SEED_ROWS.find((row) => row.slug === 'duo-jaune')!;
 const MOUSSE = SEED_ROWS.find((row) => row.slug === 'mousse-kinky')!;
 
 /** Base minimale en mémoire : juste ce que lisent et écrivent le semeur et les retouches. */
@@ -18,7 +21,11 @@ function fakeDatabase(options: { sellerPhoto?: boolean } = {}) {
   products.set('mousse-kinky', { id: 'p1', slug: 'mousse-kinky', name: 'Mousse Kinky', characteristics: ['Contenance : 250 ml'], price: 7000, stock: 12 });
   images.push({ productId: 'p1', publicId: options.sellerPhoto ? 'boutique/products/photo-de-la-vendeuse' : MOUSSE.images[0]!.publicId, url: 'https://old.example/mousse.webp' });
   const others = SEED_ROWS.filter((row) => row.slug !== 'mousse-kinky');
-  others.forEach((row, index) => products.set(row.slug, { id: `o${index}`, slug: row.slug, name: row.name, characteristics: row.characteristics, price: row.price, stock: 5 }));
+  // Le duo jaune et la gamme complète déjà en ligne affichent l'ancienne contenance de la Mousse Kinky (« Contenu : Mousse Kinky (250 ml) + … »).
+  const oldSize = (lines: string[]) => lines.map((line) => (line.startsWith('Contenu') ? line.replace('300 ml', '250 ml') : line));
+  others.forEach((row, index) => products.set(row.slug, { id: `o${index}`, slug: row.slug, name: row.name, characteristics: oldSize(row.characteristics), price: row.price, stock: 5 }));
+  images.push({ productId: 'o-duo', publicId: 'boutique/products/duo-jaune-1', url: 'https://old.example/duo.webp' });
+  for (const [slug, product] of products) if (slug === 'duo-jaune') product.id = 'o-duo';
 
   const tx = {
     product: {
@@ -58,6 +65,7 @@ describe('retouches du catalogue en production', () => {
   it('la liste est valide et contient la retouche Mousse Kinky 300 ml', () => {
     expect(patchListProblems()).toEqual([]);
     expect(CATALOGUE_PATCHES.map((patch) => patch.id)).toContain(PATCH);
+    expect(CATALOGUE_PATCHES.map((patch) => patch.id)).toContain(PATCH_DUO);
     expect(AUDIT_ACTIONS).toContain('CATALOGUE_PATCH_APPLIED');
     expect(MOUSSE.characteristics.some((line) => line.includes('300 ml'))).toBe(true);
   });
@@ -68,7 +76,8 @@ describe('retouches du catalogue en production', () => {
     expect(patchIdOf([PATCH])).toBeNull();
     expect(patchIdOf({ patch: 3 })).toBeNull();
     expect(pendingPatches([]).map((patch) => patch.id)).toEqual(CATALOGUE_PATCHES.map((patch) => patch.id));
-    expect(pendingPatches([PATCH])).toEqual([]);
+    expect(pendingPatches([PATCH]).map((patch) => patch.id)).toEqual([PATCH_DUO]);
+    expect(pendingPatches([PATCH, PATCH_DUO])).toEqual([]);
   });
 
   it('refuse un identifiant en double, mal formé, ou une retouche sans produit', () => {
@@ -86,23 +95,44 @@ describe('retouches du catalogue en production', () => {
     const velvetBefore = { ...products.get('velvet')! };
 
     const first = await applyCataloguePatches(prisma);
-    expect(first).toEqual({ applied: [PATCH], retry: [] });
+    expect(first).toEqual({ applied: [PATCH, PATCH_DUO], retry: [] });
     const mousse = products.get('mousse-kinky')!;
     expect(mousse.characteristics.some((line) => line.includes('300 ml'))).toBe(true);
     expect(mousse.characteristics.some((line) => line.includes('250 ml'))).toBe(false);
     expect(mousse.stock).toBe(12); // le stock n'est jamais touché
     expect(images.find((image) => image.productId === 'p1')!.url).toBe(MOUSSE.images[0]!.path); // photo du dossier (fichier local sans Cloudinary)
     expect(products.get('velvet')).toEqual(velvetBefore); // les autres produits ne bougent pas
-    expect(audit).toHaveLength(1);
+    expect(audit).toHaveLength(2);
     expect(audit[0]!.action).toBe('CATALOGUE_PATCH_APPLIED');
-    expect(patchIdOf(audit[0]!.details)).toBe(PATCH);
+    expect(audit.map((entry) => patchIdOf(entry.details))).toEqual([PATCH, PATCH_DUO]);
 
     // La vendeuse change ensuite le prix : un nouveau déploiement ne l'écrase pas.
     mousse.price = 6500;
     const second = await applyCataloguePatches(prisma);
     expect(second).toEqual({ applied: [], retry: [] });
     expect(products.get('mousse-kinky')!.price).toBe(6500);
-    expect(audit).toHaveLength(1);
+    expect(audit).toHaveLength(2);
+  });
+
+  it('duo jaune et gamme complète : « Contenu » passe à Mousse Kinky (300 ml), la nouvelle photo du duo est enregistrée, le stock reste', async () => {
+    delete process.env.CLOUDINARY_CLOUD_NAME;
+    delete process.env.CLOUDINARY_API_KEY;
+    delete process.env.CLOUDINARY_API_SECRET;
+    const { prisma, products, images } = fakeDatabase();
+    const content = (slug: string) => products.get(slug)!.characteristics.find((line) => line.startsWith('Contenu'))!;
+    expect(content('duo-jaune')).toContain('Mousse Kinky (250 ml)'); // état de départ : l'ancienne contenance, comme en ligne
+
+    await applyCataloguePatches(prisma);
+    expect(content('duo-jaune')).toBe('Contenu : Mousse Kinky (300 ml) + Elixir Wunter (50 ml)');
+    expect(content('gamme-kinks-complete')).toContain('Mousse Kinky (300 ml)');
+    expect(products.get('duo-jaune')!.stock).toBe(5);
+    expect(images.find((image) => image.productId === 'o-duo')!.url).toBe(DUO.images[0]!.path); // photo du dossier : duo-jaune-1.webp
+    expect(DUO.images[0]!.path).toContain('duo-jaune-1.webp');
+  });
+
+  it('le poids du colis du duo jaune suit la nouvelle contenance : Mousse Kinky 300 ml (380 g) + Elixir Wunter (110 g)', () => {
+    expect(defaultPackedWeight('mousse-kinky')).toBe(380);
+    expect(defaultPackedWeight('duo-jaune')).toBe(490);
   });
 
   it('si la photo ne part pas chez Cloudinary : textes réalignés, anciennes photos gardées, retouche NON marquée (retentée au déploiement suivant)', async () => {
@@ -113,7 +143,8 @@ describe('retouches du catalogue en production', () => {
     const { prisma, products, images, audit } = fakeDatabase();
 
     const result = await applyCataloguePatches(prisma);
-    expect(result).toEqual({ applied: [], retry: [PATCH] });
+    expect(result.applied).toEqual([]);
+    expect(result.retry).toContain(PATCH);
     expect(products.get('mousse-kinky')!.characteristics.some((line) => line.includes('300 ml'))).toBe(true);
     expect(images.find((image) => image.productId === 'p1')!.url).toBe('https://old.example/mousse.webp');
     expect(audit).toHaveLength(0);
@@ -126,15 +157,16 @@ describe('retouches du catalogue en production', () => {
     globalThis.fetch = (async () => new Response(JSON.stringify({ secure_url: 'https://res.cloudinary.com/demo/image/upload/v2/boutique/products/mousse-kinky-1.webp' }), { status: 200 })) as typeof fetch;
     const { prisma, images, audit } = fakeDatabase();
 
-    expect(await applyCataloguePatches(prisma)).toEqual({ applied: [PATCH], retry: [] });
+    const result = await applyCataloguePatches(prisma);
+    expect(result.applied).toContain(PATCH);
     expect(images.find((image) => image.productId === 'p1')!.url).toContain('/v2/boutique/products/mousse-kinky-1.webp');
-    expect(audit).toHaveLength(1);
+    expect(audit.map((entry) => patchIdOf(entry.details))).toContain(PATCH);
   });
 
   it('respecte les photos que la vendeuse a elle-même envoyées : texte réaligné, photos gardées', async () => {
     delete process.env.CLOUDINARY_CLOUD_NAME;
     const { prisma, products, images } = fakeDatabase({ sellerPhoto: true });
-    expect((await applyCataloguePatches(prisma)).applied).toEqual([PATCH]);
+    expect((await applyCataloguePatches(prisma)).applied).toEqual([PATCH, PATCH_DUO]);
     expect(products.get('mousse-kinky')!.characteristics.some((line) => line.includes('300 ml'))).toBe(true);
     expect(images.find((image) => image.productId === 'p1')!.publicId).toBe('boutique/products/photo-de-la-vendeuse');
   });

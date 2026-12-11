@@ -11,8 +11,8 @@ export const SITE_ALTERNATE_NAMES = ['Meera Kinks', 'MeeraKinks'] as const;
 // Le titre « absolu » remplace le modèle « % – Meëra Kinks » : il contient déjà le nom de la marque.
 export const SEO = {
   home: {
-    title: 'Meëra Kinks – Soins pour cheveux crépus',
-    description: 'Découvrez Meëra Kinks : des soins capillaires organisés par besoin pour accompagner votre routine et célébrer vos cheveux crépus.',
+    title: 'Soins pour cheveux crépus – Meëra Kinks (Côte d’Ivoire)',
+    description: 'Soins naturels pour cheveux crépus, faits en Côte d’Ivoire : six soins classés par besoin (lavage, hydratation, nutrition), livrés à Abidjan et à l’étranger.',
   },
   shop: {
     title: 'Boutique Meëra Kinks – Soins capillaires',
@@ -23,12 +23,12 @@ export const SEO = {
     description: 'Parcourez les familles de soins Meëra Kinks et choisissez les produits qui correspondent aux besoins de vos cheveux crépus.',
   },
   about: {
-    title: 'Biographie – Meëra Kinks',
+    title: 'Yappi Akouassi, fondatrice de Meëra Kinks – Biographie',
     description: 'Yappi Akouassi, fondatrice de Meëra Kinks, et l’histoire de la marque : des soins capillaires simples et efficaces, faits en Côte d’Ivoire.',
   },
   help: {
-    title: 'Aide et livraison – Meëra Kinks',
-    description: 'Le parcours d’une commande Meëra Kinks, le paiement et l’organisation des livraisons : à Abidjan, en Côte d’Ivoire et à l’international.',
+    title: 'Aide : commande, paiement et livraison – Meëra Kinks',
+    description: 'Comment commander, régler l’acompte et suivre la livraison : le parcours d’une commande Meëra Kinks à Abidjan, en Côte d’Ivoire et à l’international.',
   },
   credits: {
     title: 'Crédits – Meëra Kinks',

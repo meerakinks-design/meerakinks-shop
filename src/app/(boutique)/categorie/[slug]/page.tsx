@@ -3,8 +3,10 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { JsonLd } from '@/components/shop/JsonLd';
 import { ShopGrid } from '@/components/shop/ShopGrid';
-import { categoryPath, PUBLIC_ROUTES } from '@/lib/constants/routes';
+import { categoryPath, productPath, PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { absoluteUrl, summarize } from '@/lib/shop/seo';
+import { socialMetadata } from '@/lib/shop/social-meta';
+import { collectionPageJsonLd } from '@/lib/shop/structured-data';
 import { getCategoryPage } from '@/server/services/catalog.queries';
 import { resolveCategorySlug } from '@/server/services/slug-redirects.service';
 
@@ -30,10 +32,12 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   if (resolution.kind !== 'found') return {};
   const page = await getCategoryPage(resolution.id);
   if (!page) return {};
+  const description = summarize(page.category.description ?? `Découvrez la collection ${page.category.name}.`);
   return {
     title: page.category.name,
-    description: summarize(page.category.description ?? `Découvrez la collection ${page.category.name}.`),
+    description,
     alternates: { canonical: categoryPath(page.category.slug) },
+    ...socialMetadata({ title: page.category.name, description, path: categoryPath(page.category.slug) }),
   };
 }
 
@@ -58,6 +62,16 @@ export default async function CategoryPage({ params }: { params: { slug: string 
         </div>
       ) : (
         <ShopGrid products={products} />
+      )}
+      {url && (
+        <JsonLd
+          data={collectionPageJsonLd({
+            name: category.name,
+            description: category.description ?? `Découvrez la collection ${category.name}.`,
+            url,
+            items: products.map((item) => ({ name: item.name, url: absoluteUrl(productPath(item.slug)) })),
+          })}
+        />
       )}
       {home && url && (
         <JsonLd

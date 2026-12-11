@@ -25,6 +25,11 @@ export const CATALOGUE_PATCHES: readonly CataloguePatch[] = [
     slugs: ['mousse-kinky'],
     note: 'Mousse Kinky : contenance 300 ml (au lieu de 250 ml) et nouvelle photo (public/products/mousse-kinky-1.webp).',
   },
+  {
+    id: '2026-12-11-duo-jaune-300ml-photo',
+    slugs: ['duo-jaune', 'gamme-kinks-complete'],
+    note: 'Duo jaune : nouvelle photo (public/products/duo-jaune-1.webp) et « Contenu : Mousse Kinky (300 ml) + Elixir Wunter (50 ml) ». Gamme Kinks complète : son « Contenu » reprend aussi les 300 ml. Le poids du colis suit (380 g + 110 g, src/content/poids.ts).',
+  },
 ];
 
 /** Identifiant de retouche lu dans le champ `details` (JSON libre) d'une ligne du journal d'audit ; null si absent ou mal formé. */

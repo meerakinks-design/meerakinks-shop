@@ -8,6 +8,7 @@ import { LANDING } from '@/content/landing';
 import { SEO } from '@/content/seo';
 import { PUBLIC_ROUTES } from '@/lib/constants/routes';
 import { absoluteUrl } from '@/lib/shop/seo';
+import { socialMetadata } from '@/lib/shop/social-meta';
 import { fill } from '@/lib/shop/template';
 import { whatsappLink } from '@/lib/shop/whatsapp';
 import { getPublicDelivery, getPublicSettings } from '@/server/services/catalog.queries';
@@ -16,7 +17,12 @@ import { getPublicDelivery, getPublicSettings } from '@/server/services/catalog.
 // landing) puis l'organisation des livraisons. La section « Organisation des livraisons » porte l'ancre #organisation-des-livraisons :
 // c'est là que mène « En savoir plus » dans le panier. Acompte et délais viennent des réglages (src/content/aide.ts).
 export const revalidate = 3600;
-export const metadata: Metadata = { title: { absolute: SEO.help.title }, description: SEO.help.description, alternates: { canonical: PUBLIC_ROUTES.help } };
+export const metadata: Metadata = {
+  title: { absolute: SEO.help.title },
+  description: SEO.help.description,
+  alternates: { canonical: PUBLIC_ROUTES.help },
+  ...socialMetadata({ title: SEO.help.title, description: SEO.help.description, path: PUBLIC_ROUTES.help }),
+};
 
 export default async function HelpPage() {
   const [settings, delivery] = await Promise.all([getPublicSettings(), getPublicDelivery()]);
