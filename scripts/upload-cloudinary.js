@@ -4,6 +4,10 @@
  *   npm run media:sync            envoie ce qui a changé
  *   npm run media:sync -- --force renvoie tout
  *   npm run media:sync -- --include scroll/portrait --include scroll/landscape
+ *   npm run media:sync -- --purge --include scroll/portrait --include scroll/landscape
+ *                                 supprime d'abord ces dossiers sur Cloudinary (anciennes images comprises, y compris celles
+ *                                 en trop quand la nouvelle séquence est plus courte), puis renvoie tout ce qui est dans ces dossiers
+ *                                 et vérifie le nombre de médias en ligne. Exige --include : jamais de suppression de tout `public/`.
  *   npm run media:sync:dry        simule, n'envoie rien
  *
  * - Tous les formats médias partent : images (png, jpg, webp, gif, avif, svg…), vidéos (webm, mp4, mov…), sons (mp3, wav…)
@@ -40,6 +44,7 @@ for (const envFile of ['.env', '.env.local']) {
 
 const FORCE = process.argv.includes('--force');
 const DRY_RUN = process.argv.includes('--dry-run');
+const PURGE = process.argv.includes('--purge');
 const INCLUDE_PATHS = [];
 for (let index = 2; index < process.argv.length; index += 1) {
   if (process.argv[index] !== '--include') continue;
@@ -51,6 +56,10 @@ for (let index = 2; index < process.argv.length; index += 1) {
   }
   INCLUDE_PATHS.push(normalized);
   index += 1;
+}
+if (PURGE && INCLUDE_PATHS.length === 0) {
+  console.error('❌ --purge exige au moins un --include (ex. --include scroll/portrait) : on ne vide jamais tout Cloudinary.');
+  process.exit(1);
 }
 const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
 const apiKey = process.env.CLOUDINARY_API_KEY;
@@ -109,6 +118,59 @@ function generateSignature(params, secret) {
   return crypto.createHash('sha1').update(payload + secret).digest('hex');
 }
 
+// --- Option --purge : API d'administration de Cloudinary (authentification de base, sans dépendance) ---
+const RESOURCE_TYPES = ['image', 'video', 'raw'];
+
+async function adminCall(method, pathname, params) {
+  const init = { method, headers: { Authorization: `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString('base64')}` } };
+  let url = `https://api.cloudinary.com/v1_1/${cloudName}${pathname}`;
+  if (params && method === 'GET') url += `?${new URLSearchParams(params)}`;
+  else if (params) init.body = new URLSearchParams(params);
+  const response = await fetch(url, init);
+  const text = await response.text();
+  let data;
+  try { data = JSON.parse(text); } catch { data = { raw: text.slice(0, 200) }; }
+  return { ok: response.ok, status: response.status, data };
+}
+
+const adminError = (what, result) => new Error(`${what} : ${result.data.error?.message || `HTTP ${result.status}`}`);
+
+/** Médias (images, vidéos, « raw ») dont l'identifiant commence par le préfixe. Le « / » final évite de toucher un dossier voisin au nom proche. */
+async function countRemote(prefix) {
+  let total = 0;
+  for (const type of RESOURCE_TYPES) {
+    let cursor;
+    do {
+      const result = await adminCall('GET', `/resources/${type}/upload`, { prefix, max_results: '500', ...(cursor ? { next_cursor: cursor } : {}) });
+      if (!result.ok) throw adminError(`lecture de ${prefix} (${type})`, result);
+      total += result.data.resources.length;
+      cursor = result.data.next_cursor;
+    } while (cursor);
+  }
+  return total;
+}
+
+/** Supprime tout ce qui est sous `baseFolder/dossier/` (versions dérivées et cache du CDN compris) ; renvoie le nombre de médias supprimés. */
+async function deleteRemote(folder) {
+  const prefix = `${BASE_FOLDER}/${folder}/`;
+  let deleted = 0;
+  for (const type of RESOURCE_TYPES) {
+    let partial = true;
+    // 1 000 médias au plus par appel : on recommence tant que Cloudinary répond « partial ».
+    for (let round = 0; partial && round < 20; round += 1) {
+      const result = await adminCall('DELETE', `/resources/${type}/upload`, { prefix, invalidate: 'true' });
+      if (!result.ok) throw adminError(`suppression de ${prefix} (${type})`, result);
+      deleted += Object.values(result.data.deleted || {}).filter((state) => state === 'deleted').length;
+      partial = Boolean(result.data.partial);
+    }
+    if (partial) throw new Error(`suppression de ${prefix} (${type}) : trop de passes, relancez la commande.`);
+  }
+  // Le dossier lui-même (mode « dossiers dynamiques ») : absent ou déjà disparu avec son contenu, ce n'est pas une erreur.
+  const folderPath = `${BASE_FOLDER}/${folder}`.split('/').map(encodeURIComponent).join('/');
+  await adminCall('DELETE', `/folders/${folderPath}`).catch(() => {});
+  return deleted;
+}
+
 async function uploadFile(filePath, relativePath) {
   const publicId = publicIdFor(relativePath);
   const resourceType = resourceTypeFor(relativePath);
@@ -151,12 +213,35 @@ async function uploadAll() {
     return !path.basename(filePath).startsWith('.') && !isLocalOnly(relativePath) && isIncluded(relativePath);
   });
   if (INCLUDE_PATHS.length && files.length === 0) throw new Error(`Aucun média trouvé dans : ${INCLUDE_PATHS.join(', ')}`);
+  const localFiles = files.map((filePath) => path.relative(publicDir, filePath).replace(/\\/g, '/'));
+  const expectedIn = (folder) => localFiles.filter((relativePath) => relativePath === folder || relativePath.startsWith(`${folder}/`)).length;
   let uploaded = 0;
   let skipped = 0;
   let failed = 0;
   const seenPaths = new Set();
 
+  if (PURGE) {
+    // Garde-fou : on ne vide jamais un dossier Cloudinary sans avoir de quoi le remplir.
+    for (const folder of INCLUDE_PATHS) {
+      if (!expectedIn(folder)) throw new Error(`Aucun média local dans « ${folder} » : suppression annulée, rien n'a été touché.`);
+    }
+    // Les dossiers vont être vidés : le manifeste ne doit plus croire que ces fichiers sont déjà en ligne (sinon ils seraient sautés).
+    for (const knownPath of Object.keys(manifest)) if (isIncluded(knownPath)) delete manifest[knownPath];
+  }
+
   console.log(`🚀 Synchronisation de ${files.length} médias vers Cloudinary${INCLUDE_PATHS.length ? ` (${INCLUDE_PATHS.join(', ')})` : ''}${DRY_RUN ? ' (dry-run)' : ''}${FORCE ? ' (force)' : ''}`);
+
+  if (PURGE) {
+    for (const folder of INCLUDE_PATHS) {
+      const prefix = `${BASE_FOLDER}/${folder}/`;
+      if (DRY_RUN) {
+        const online = cloudName && apiKey && apiSecret ? `${await countRemote(prefix)} média(s) en ligne, ` : '';
+        console.log(`🗑️  (dry-run) ${prefix} : ${online}${expectedIn(folder)} à renvoyer`);
+      } else {
+        console.log(`🗑️  ${prefix} : ${await deleteRemote(folder)} média(s) supprimé(s)`);
+      }
+    }
+  }
 
   for (const filePath of files) {
     const relativePath = path.relative(publicDir, filePath).replace(/\\/g, '/');
@@ -189,6 +274,15 @@ async function uploadAll() {
   if (!DRY_RUN) fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
   console.log(`\nTerminé — envoyés: ${uploaded}, inchangés: ${skipped}, échecs: ${failed}`);
   if (failed) process.exitCode = 1;
+  if (PURGE && !DRY_RUN && failed) console.error('⚠️  Des dossiers ont été vidés : relancez la même commande sans --purge pour renvoyer les médias en échec.');
+  if (PURGE && !DRY_RUN && !failed) {
+    for (const folder of INCLUDE_PATHS) {
+      const online = await countRemote(`${BASE_FOLDER}/${folder}/`);
+      const expected = expectedIn(folder);
+      console.log(`${online === expected ? '✅' : '❌'} ${folder} : ${online} média(s) en ligne pour ${expected} attendus`);
+      if (online !== expected) process.exitCode = 1;
+    }
+  }
 }
 
 uploadAll().catch((error) => { console.error(`❌ ${error.message}`); process.exitCode = 1; });

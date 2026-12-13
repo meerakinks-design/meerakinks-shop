@@ -1,9 +1,12 @@
 
 git add .
-git commit -m "50 et fin "
+git commit -m "51 et fin "
 git branch -M main
 git remote add origin https://github.com/meerakinks-design/meerakinks-shop.git
 git push -u origin main
 
 
 npm run media:sync
+
+npm run media:sync -- --purge --dry-run --include scroll/portrait --include scroll/landscape
+npm run media:sync -- --purge --include scroll/portrait --include scroll/landscape

@@ -1,3 +1,25 @@
+# Rapport des modifications : 13 décembre 2026 — vidéo du coffret au scroll (nouvelles vidéos, sans noms ni flèches)
+
+Base : **boutique-27.zip**. **Aucune migration, aucune dépendance, aucune variable d'environnement.** Un fichier à supprimer (facultatif) : voir `A_LIRE_fichiers-a-supprimer.txt`.
+
+## Ce qui change
+- **Nouvelles images** : les deux vidéos fournies sont découpées à **12 images par seconde** (même réglage que la version précédente, `scripts/extract-scroll-frames.sh`). Portrait : 108 images, 1080 × 1920. Ordinateur : 84 images, 1080 × 608. `public/scroll/manifest.json` donne ces deux nombres au composant.
+- **Vidéo paysage recadrée** : le fichier fourni est une vidéo 16:9 posée au milieu d'un cadre vertical 1080 × 1920 (grandes bandes noires en haut et en bas). Le script la recadre sur la bande utile (`LANDSCAPE_CROP=1080:608:0:656`) : les images de l'ordinateur sont donc de vraies images 16:9, sans noir.
+- **Fins de vidéo** : la vidéo portrait se terminait par une image noire (retirée automatiquement). La vidéo paysage se terminait par un fondu au noir, précédé d'une main qui passe devant les soins : la séquence s'arrête à 7,0 s (`LANDSCAPE_END=7.0`) pour que le bas du scroll montre le coffret ouvert et les soins bien visibles. Pour garder plus de vidéo : relancer le script avec une autre valeur.
+- **Plus de noms ni de flèches** sur la vidéo : `ScrollUnboxing.tsx` ne dessine plus que le canvas (et la consigne « Faites défiler : le coffret s'ouvre », qui s'efface au premier défilement). Retirés : les noms néon, les flèches, les liens vers les fiches Mousse Kinky / Velvet / Brume posés sur la vidéo, le calage des étiquettes au redimensionnement, la « planche » `.unboxing-art`. `src/content/unboxing.ts` ne contient plus que le texte et les réglages de la section ; `src/styles/unboxing.css` est allégé en conséquence. Le reste (épinglage, plein écran, titre, chargement par proximité, « moins d'animations ») est inchangé.
+- **Lecture depuis Cloudinary** : les images passent toujours par `cld()` (`meera/public/scroll/portrait|landscape/NNNN`). Nouveau : `?v=` + `UNBOXING.version` (`2026-12-13`) à la fin de chaque adresse. Les images gardent les mêmes noms (0001, 0002…) : sans cela, un visiteur qui a déjà vu l'ancienne vidéo garderait ses anciennes images en cache et verrait un mélange. À la prochaine vidéo, changer cette date dans `src/content/unboxing.ts`.
+
+## À faire chez vous
+1. `npm run media:sync -- --include scroll/portrait --include scroll/landscape` : envoie les nouvelles images (elles remplacent les anciennes aux mêmes noms, cache de Cloudinary vidé par l'envoi). **Avant** de déployer : le manifest local (nombre d'images) et Cloudinary doivent être à jour en même temps.
+2. Déployer. Une fois les images sur Cloudinary, `public/scroll/portrait` et `public/scroll/landscape` peuvent être retirés du projet (seul `public/scroll/manifest.json` doit rester local) ; les tests le prévoient.
+3. `docs/SCROLL-COFFRET.md` (non fourni dans ce zip) décrit encore les étiquettes : à mettre à jour si vous le gardez.
+
+## Vérifications
+- Test automatisé `tests/unit/unboxing.test.tsx` réécrit (23 tests, tous réussis) : plus aucune image, aucun lien, aucune étiquette dans le HTML du coffret ; images lues par `cld()` avec `?v=` ; manifest cohérent avec les images (nombre et taille) ; section toujours juste avant les chiffres clés ; épinglage, plein écran et « moins d'animations ».
+- Contrôle dans Chromium avec le vrai composant (ordinateur 1440 × 900 ; téléphone 390 × 844 en 2×) : les 84 et 108 images sont demandées à `res.cloudinary.com` avec `?v=2026-12-13`, aucune au site lui-même ; à 0, 10, 25, 50, 75, 90 et 100 % du défilement, l'image affichée est exactement celle attendue ; scène épinglée sur tout l'écran ; mode « moins d'animations » : pas d'épinglage. Non testé : le site complet (base de données), `npm run build`.
+
+---
+
 # Rapport des modifications : 11 décembre 2026 — Duo jaune (photo et contenance 300 ml)
 
 Base : le projet complet du 10 décembre. **Aucune migration, aucune dépendance, aucun fichier à supprimer.**

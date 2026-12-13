@@ -1,1 +1,3 @@
+MAJ du 13 décembre 2026 : à supprimer du projet (facultatif, plus lus par le site) : le dossier public/scroll/etiquettes/ (mousse-nom.webp, mousse-fleche.webp, velvet-nom.webp, velvet-fleche.webp, brume-nom.webp, brume-fleche.webp : les noms et flèches du coffret). Sur Cloudinary, le dossier meera/public/scroll/etiquettes peut rester ou être supprimé depuis la médiathèque : rien ne l'appelle plus.
+
 boutique-10 : aucun fichier à supprimer. Tous les fichiers de boutique-10 remplacent (ou ajoutent) le fichier du même chemin dans boutique-9.

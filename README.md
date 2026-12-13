@@ -279,7 +279,7 @@ Le site mise sur une expérience fluide et soignée, sans jamais bloquer la lect
 **Fichiers :** `src/lib/smash/`, `SmashGame.tsx` · Des pots cosmétiques sont lancés, on les tranche pour gagner du temps, le bocal piège en retire. Moteur de jeu séparé du dessin (testable), chargé seulement à l'approche du footer, démarré au clic sur « Jouer ». Classement avec pseudo et modération.
 
 ## 9. Coffret piloté par le défilement
-**Fichiers :** `ScrollUnboxing.tsx`, `public/scroll/` · Scène épinglée dont la séquence d'images (portrait et paysage) avance avec le défilement, servie depuis Cloudinary si configuré. Détail : `docs/SCROLL-COFFRET.md`.
+**Fichiers :** `ScrollUnboxing.tsx`, `src/content/unboxing.ts`, `public/scroll/`, `scripts/extract-scroll-frames.sh` · Scène épinglée dont la séquence d'images (portrait et paysage, tirées des deux vidéos à 12 images par seconde) avance avec le défilement, lue depuis Cloudinary (`cld()`) si configuré. Les images défilent seules : plus de noms de soins ni de flèches posés dessus (13 déc. 2026). Détail : `RAPPORT_MODIFICATIONS.md` (premier chapitre).
 
 ## 10. Navigation mobile de l'admin
 **Fichier :** `AdminNav.tsx` · Trois onglets (Vente, Catalogue, Boutique) ; un appui ouvre une seconde barre au-dessus, un second appui la referme. Sur ordinateur, la barre latérale reste identique.
