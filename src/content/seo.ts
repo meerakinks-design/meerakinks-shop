@@ -16,7 +16,7 @@ export const SEO = {
   },
   shop: {
     title: 'Boutique Meëra Kinks – Soins capillaires',
-    description: 'Explorez les soins Meëra Kinks : hydratation, nettoyage, pousse et nutrition. Trouvez les produits adaptés à votre routine.',
+    description: 'Explorez les soins Meëra Kinks : nettoyage, pousse, hydratation et nutrition. Trouvez les produits adaptés à votre routine.',
   },
   categories: {
     title: 'Nos soins par besoin – Meëra Kinks',

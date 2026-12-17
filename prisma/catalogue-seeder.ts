@@ -224,6 +224,17 @@ export async function applyCataloguePatches(prisma: PrismaClient, { dryRun = fal
   }
   for (const patch of todo) {
     console.info(`${dryRun ? '[simulation] ' : ''}Retouche « ${patch.id} » : ${patch.note}`);
+    if (patch.orderOnly) {
+      if (dryRun) continue;
+      let updated = 0;
+      for (const row of SEED_ROWS.filter((item) => patch.slugs.includes(item.slug))) {
+        updated += (await prisma.product.updateMany({ where: { slug: row.slug }, data: { sortOrder: row.sortOrder } })).count;
+      }
+      await prisma.adminAuditLog.create({ data: { action: 'CATALOGUE_PATCH_APPLIED', details: { patch: patch.id, slugs: [...patch.slugs], updated } } });
+      console.info(`Retouche « ${patch.id} » : appliquée et inscrite au journal (elle ne se rejouera plus).`);
+      result.applied.push(patch.id);
+      continue;
+    }
     const outcome = await seedCatalogue(prisma, { sync: false, syncSlugs: patch.slugs, dryRun, keepOnPhotoFailure: true });
     if (dryRun) continue;
     if (outcome.failed.length > 0) {

@@ -97,7 +97,7 @@ interface CatalogueBase {
   metaDescription: string;
   /** Prix réel facturé, en FCFA (dossier). Sert à la base et aux tests, jamais à l'affichage. */
   price: number;
-  /** Ordre dans la boutique (1 = premier) : celui de la vitrine, Fluffy Kinks en tête, puis les duos, puis la gamme complète. */
+  /** Ordre dans la boutique (1 = premier) : celui de la vitrine, par couleur (jaune, orange, marron), puis les duos, puis la gamme complète. */
   sortOrder: number;
   category: CatalogueCategorySlug;
   /** La première photo est la photo principale. */
@@ -145,7 +145,7 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     productType: 'Shampoing',
     benefits: 'Nettoyant et démêlant',
     price: 6000,
-    sortOrder: 3,
+    sortOrder: 1,
     category: 'produits',
     description:
       'Mousse Kinky est le shampoing ambunu & shikakai de Meëra Kinks, nettoyant et démêlant. Il se masse sur cheveux mouillés, puis se rince à l’eau.\n\nIl fait partie de la gamme jaune, « lavage et pousse », et forme le duo jaune avec Elixir Wunter. Fabriqué en Côte d’Ivoire.',
@@ -175,7 +175,7 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     productType: 'Huile capillaire',
     benefits: 'Stimulante et fortifiante',
     price: 4500,
-    sortOrder: 5,
+    sortOrder: 2,
     category: 'produits',
     description:
       'Elixir Wunter est l’huile de croissance capillaire de Meëra Kinks, stimulante et fortifiante. Elle se masse sur le cuir chevelu et peut aussi s’appliquer sur les longueurs et les pointes, sans rinçage.\n\nIl fait partie de la gamme jaune, « lavage et pousse », et forme le duo jaune avec Mousse Kinky. Fabriqué en Côte d’Ivoire.',
@@ -214,7 +214,7 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     productType: 'Lait capillaire',
     benefits: 'Assouplissement et facilitation du démêlage',
     price: 6000,
-    sortOrder: 2,
+    sortOrder: 3,
     category: 'produits',
     description:
       'SLIK est le lait capillaire ultra hydratant de Meëra Kinks : il assouplit et facilite le démêlage. Il s’applique section par section sur cheveux humides, sans rinçage.\n\nIl fait partie de la gamme orange, « hydratation », et forme le duo orange avec Brume. Fabriqué en Côte d’Ivoire.',
@@ -245,7 +245,7 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     productType: 'Spray capillaire',
     benefits: 'Hydratation, rafraîchissement et souplesse',
     price: 6000,
-    sortOrder: 6,
+    sortOrder: 4,
     category: 'produits',
     description:
       'Brume est le spray capillaire hydratant de Meëra Kinks : hydratation, rafraîchissement et souplesse. Il se vaporise section par section sur cheveux humides ou secs, sans rinçage.\n\nIl fait partie de la gamme orange, « hydratation », et forme le duo orange avec SLIK. Fabriqué en Côte d’Ivoire.',
@@ -276,7 +276,7 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     productType: 'Chantilly capillaire',
     benefits: 'Nutrition, scellage et brillance',
     price: 4000,
-    sortOrder: 1,
+    sortOrder: 5,
     category: 'produits',
     description:
       'Fluffy Kinks est la chantilly capillaire de Meëra Kinks : nutrition, scellage et brillance. On prélève une noisette, on la réchauffe entre les mains, puis on l’applique sur cheveux secs ou humides, sans rinçage.\n\nElle fait partie de la gamme marron, « nutrition », et forme le duo marron avec Velvet. Fabriquée en Côte d’Ivoire.',
@@ -314,7 +314,7 @@ export const PRODUCTS: readonly CatalogueProduct[] = [
     productType: 'Masque capillaire',
     benefits: 'Hydratation, assouplissement et renforcement',
     price: 8000,
-    sortOrder: 4,
+    sortOrder: 6,
     category: 'produits',
     description:
       'Velvet est le masque capillaire nourrissant de Meëra Kinks : hydratation, assouplissement et renforcement. Après le shampoing, il s’applique sur cheveux mouillés, des pointes vers les racines, se laisse poser 10 à 20 minutes, puis se rince à l’eau.\n\nIl fait partie de la gamme marron, « nutrition », et forme le duo marron avec Fluffy Kinks. Fabriqué en Côte d’Ivoire.',

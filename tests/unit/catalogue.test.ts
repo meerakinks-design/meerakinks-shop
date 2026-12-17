@@ -33,9 +33,9 @@ describe('catalogue : conformité au dossier produit v1.1', () => {
     expect(CATALOGUE.map((entry) => entry.category)).toEqual([...Array(6).fill('produits'), ...Array(3).fill('duos'), 'gamme-complete']);
   });
 
-  it('affiche les soins dans l’ordre de la vitrine (Fluffy Kinks en tête), puis les duos, puis la gamme complète', () => {
+  it('affiche les soins dans l’ordre de la vitrine (jaune, orange, marron), puis les duos, puis la gamme complète', () => {
     expect(SHOP_ORDER.map((entry) => entry.name)).toEqual([
-      'Fluffy Kinks', 'SLIK', 'Mousse Kinky', 'Velvet', 'Elixir Wunter', 'Brume', 'Duo jaune', 'Duo orange', 'Duo marron', 'Gamme Kinks complète',
+      'Mousse Kinky', 'Elixir Wunter', 'SLIK', 'Brume', 'Fluffy Kinks', 'Velvet', 'Duo jaune', 'Duo orange', 'Duo marron', 'Gamme Kinks complète',
     ]);
     expect(CATALOGUE.map((entry) => entry.sortOrder).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });

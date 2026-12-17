@@ -11,7 +11,8 @@ import { prefersReducedMotion } from '@/lib/shop/motion';
  * qui puisse casser avec Lenis) : le défilement de la page fait avancer une séquence d'images WebP tirées de la vidéo, dessinées sur un
  * canvas. Rien n'est posé par-dessus l'image (13 déc. 2026 : plus de noms de soins ni de flèches) : seulement la vidéo, image par image.
  *
- *  - Images : public/scroll/{portrait,landscape}/0001.webp… + manifest.json (scripts/extract-scroll-frames.sh), LUES DEPUIS CLOUDINARY via `cld()`
+ *  - Images : public/scroll/{portrait,landscape}/0001.webp… + manifest.json (scripts/extract-scroll-frames.sh), LUES DEPUIS CLOUDINARY via `cld()`,
+ *    avec secours sur les fichiers de public/scroll (à garder dans le dépôt)
  *    (`npm run media:sync -- --include scroll`). Le format suit l'orientation de l'écran. Les images se chargent par proximité avec la position
  *    de défilement : la première suffit à afficher la scène. `?v=` (UNBOXING.version) évite qu'un navigateur garde les images de l'ancienne vidéo.
  *  - PLEIN ÉCRAN (ordinateur et téléphone) : le cadre couvre toute la scène (l'image est dessinée en « cover » : elle remplit l'écran, le surplus est rogné).
@@ -24,7 +25,6 @@ type Kind = 'portrait' | 'landscape';
 type Mode = 'loading' | 'frames' | 'fallback';
 type Manifest = Partial<Record<Kind, { count: number; width: number; height: number }>>;
 
-const DEFAULT_COUNT = 120;
 const MAX_PARALLEL = 6;
 // Plein écran : le canvas ne dépasse pas cette taille (en pixels, sur son grand côté). Les images de la vidéo sont bien plus petites : au-delà, on dessine plus pour rien.
 const MAX_CANVAS_SIDE = 1920;
@@ -34,6 +34,8 @@ const ease = (value: number) => {
   return t * t * (3 - 2 * t);
 };
 const frameUrl = (kind: Kind, index: number) => `${cld(`${UNBOXING.basePath}/${kind}/${String(index + 1).padStart(4, '0')}.webp`)}?v=${UNBOXING.version}`;
+/** Secours : le même fichier servi par le site (public/scroll), quand Cloudinary ne l'a pas sous ce nom. */
+const siteFrameUrl = (kind: Kind, index: number) => `${UNBOXING.basePath}/${kind}/${String(index + 1).padStart(4, '0')}.webp?v=${UNBOXING.version}`;
 
 export function ScrollUnboxing() {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -59,7 +61,8 @@ export function ScrollUnboxing() {
 
     let alive = true;
     let kind: Kind = portrait.matches ? 'portrait' : 'landscape';
-    let count = DEFAULT_COUNT;
+    let count: number = UNBOXING.frames[kind];
+    let fromSite = false; // passe à vrai au premier échec Cloudinary
     let manifest: Manifest | null = null;
     let frames: (HTMLImageElement | undefined)[] = [];
     let requested = new Set<number>();
@@ -154,6 +157,7 @@ export function ScrollUnboxing() {
     const load = (index: number, token: number) => {
       requested.add(index);
       inflight += 1;
+      const url = fromSite ? siteFrameUrl(kind, index) : frameUrl(kind, index);
       const image = new Image();
       image.decoding = 'async';
       image.onload = () => {
@@ -168,11 +172,17 @@ export function ScrollUnboxing() {
       image.onerror = () => {
         inflight -= 1;
         if (!alive || token !== generation) return;
+        // Cloudinary n'a pas l'image : on la redemande au site, et les suivantes aussi.
+        if (url !== siteFrameUrl(kind, index)) {
+          fromSite = true;
+          load(index, token);
+          return;
+        }
         // Pas même la première image : la section est masquée.
         if (index === 0) setMode('fallback');
         else pump(token);
       };
-      image.src = frameUrl(kind, index);
+      image.src = url;
     };
 
     const start = () => {
@@ -181,7 +191,7 @@ export function ScrollUnboxing() {
       requested = new Set();
       inflight = 0;
       shown = -1;
-      count = manifest?.[kind]?.count && manifest[kind]!.count > 1 ? manifest[kind]!.count : DEFAULT_COUNT;
+      count = manifest?.[kind]?.count && manifest[kind]!.count > 1 ? manifest[kind]!.count : UNBOXING.frames[kind];
       pump(generation);
     };
 
@@ -193,7 +203,7 @@ export function ScrollUnboxing() {
       requestAnimationFrame(resize);
     };
 
-    // Le manifest donne le nombre d'images de chaque série ; s'il manque, on part sur 120 (valeur de scripts/extract-scroll-frames.sh à 12 i/s sur 10 s).
+    // Le manifest donne le nombre d'images de chaque série ; s'il manque, on prend UNBOXING.frames.
     fetch(`${UNBOXING.basePath}/manifest.json?v=${UNBOXING.version}`)
       .then((response) => (response.ok ? (response.json() as Promise<Manifest>) : null))
       .catch(() => null)

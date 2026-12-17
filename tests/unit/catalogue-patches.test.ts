@@ -9,6 +9,7 @@ import { defaultPackedWeight } from '@/content/poids';
 
 const PATCH = '2026-12-10-mousse-kinky-300ml';
 const PATCH_DUO = '2026-12-11-duo-jaune-300ml-photo';
+const PATCH_ORDER = '2026-12-17-ordre-jaune-orange-marron';
 const DUO = SEED_ROWS.find((row) => row.slug === 'duo-jaune')!;
 const MOUSSE = SEED_ROWS.find((row) => row.slug === 'mousse-kinky')!;
 
@@ -43,7 +44,12 @@ function fakeDatabase(options: { sellerPhoto?: boolean } = {}) {
   };
   const prisma = {
     category: { findUnique: async () => ({ id: 'c1' }), update: async () => ({}), create: async () => ({ id: 'c1' }) },
-    product: { findMany: async () => [...products.values()].map(({ slug, id }) => ({ slug, id })), create: async () => ({}), update: tx.product.update },
+    product: { findMany: async () => [...products.values()].map(({ slug, id }) => ({ slug, id })), create: async () => ({}), update: tx.product.update,
+      updateMany: async ({ where, data }: { where: { slug: string }; data: { sortOrder: number } }) => {
+        const product = products.get(where.slug);
+        if (product) Object.assign(product, data);
+        return { count: product ? 1 : 0 };
+      } },
     productImage: { findMany: async ({ where }: { where: { productId: string } }) => images.filter((image) => image.productId === where.productId), ...tx.productImage },
     adminAuditLog: {
       findMany: async ({ where }: { where: { action: string } }) => audit.filter((entry) => entry.action === where.action).map((entry) => ({ details: entry.details })),
@@ -76,8 +82,8 @@ describe('retouches du catalogue en production', () => {
     expect(patchIdOf([PATCH])).toBeNull();
     expect(patchIdOf({ patch: 3 })).toBeNull();
     expect(pendingPatches([]).map((patch) => patch.id)).toEqual(CATALOGUE_PATCHES.map((patch) => patch.id));
-    expect(pendingPatches([PATCH]).map((patch) => patch.id)).toEqual([PATCH_DUO]);
-    expect(pendingPatches([PATCH, PATCH_DUO])).toEqual([]);
+    expect(pendingPatches([PATCH]).map((patch) => patch.id)).toEqual([PATCH_DUO, PATCH_ORDER]);
+    expect(pendingPatches([PATCH, PATCH_DUO, PATCH_ORDER])).toEqual([]);
   });
 
   it('refuse un identifiant en double, mal formé, ou une retouche sans produit', () => {
@@ -95,23 +101,23 @@ describe('retouches du catalogue en production', () => {
     const velvetBefore = { ...products.get('velvet')! };
 
     const first = await applyCataloguePatches(prisma);
-    expect(first).toEqual({ applied: [PATCH, PATCH_DUO], retry: [] });
+    expect(first).toEqual({ applied: [PATCH, PATCH_DUO, PATCH_ORDER], retry: [] });
     const mousse = products.get('mousse-kinky')!;
     expect(mousse.characteristics.some((line) => line.includes('300 ml'))).toBe(true);
     expect(mousse.characteristics.some((line) => line.includes('250 ml'))).toBe(false);
     expect(mousse.stock).toBe(12); // le stock n'est jamais touché
     expect(images.find((image) => image.productId === 'p1')!.url).toBe(MOUSSE.images[0]!.path); // photo du dossier (fichier local sans Cloudinary)
-    expect(products.get('velvet')).toEqual(velvetBefore); // les autres produits ne bougent pas
-    expect(audit).toHaveLength(2);
+    expect(products.get('velvet')).toEqual({ ...velvetBefore, sortOrder: 6 }); // seul son ordre change
+    expect(audit).toHaveLength(3);
     expect(audit[0]!.action).toBe('CATALOGUE_PATCH_APPLIED');
-    expect(audit.map((entry) => patchIdOf(entry.details))).toEqual([PATCH, PATCH_DUO]);
+    expect(audit.map((entry) => patchIdOf(entry.details))).toEqual([PATCH, PATCH_DUO, PATCH_ORDER]);
 
     // La vendeuse change ensuite le prix : un nouveau déploiement ne l'écrase pas.
     mousse.price = 6500;
     const second = await applyCataloguePatches(prisma);
     expect(second).toEqual({ applied: [], retry: [] });
     expect(products.get('mousse-kinky')!.price).toBe(6500);
-    expect(audit).toHaveLength(2);
+    expect(audit).toHaveLength(3);
   });
 
   it('duo jaune et gamme complète : « Contenu » passe à Mousse Kinky (300 ml), la nouvelle photo du duo est enregistrée, le stock reste', async () => {
@@ -143,11 +149,11 @@ describe('retouches du catalogue en production', () => {
     const { prisma, products, images, audit } = fakeDatabase();
 
     const result = await applyCataloguePatches(prisma);
-    expect(result.applied).toEqual([]);
+    expect(result.applied).toEqual([PATCH_ORDER]); // l’ordre ne dépend d’aucune photo
     expect(result.retry).toContain(PATCH);
     expect(products.get('mousse-kinky')!.characteristics.some((line) => line.includes('300 ml'))).toBe(true);
     expect(images.find((image) => image.productId === 'p1')!.url).toBe('https://old.example/mousse.webp');
-    expect(audit).toHaveLength(0);
+    expect(audit.map((entry) => patchIdOf(entry.details))).toEqual([PATCH_ORDER]);
   });
 
   it('avec Cloudinary configuré, la nouvelle adresse de la photo est enregistrée et la retouche marquée', async () => {
@@ -166,7 +172,7 @@ describe('retouches du catalogue en production', () => {
   it('respecte les photos que la vendeuse a elle-même envoyées : texte réaligné, photos gardées', async () => {
     delete process.env.CLOUDINARY_CLOUD_NAME;
     const { prisma, products, images } = fakeDatabase({ sellerPhoto: true });
-    expect((await applyCataloguePatches(prisma)).applied).toEqual([PATCH, PATCH_DUO]);
+    expect((await applyCataloguePatches(prisma)).applied).toEqual([PATCH, PATCH_DUO, PATCH_ORDER]);
     expect(products.get('mousse-kinky')!.characteristics.some((line) => line.includes('300 ml'))).toBe(true);
     expect(images.find((image) => image.productId === 'p1')!.publicId).toBe('boutique/products/photo-de-la-vendeuse');
   });

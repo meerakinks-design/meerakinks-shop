@@ -46,11 +46,11 @@ describe('/llms.txt', () => {
     expect(flat).toContain(`au lieu de ${separate.toLocaleString('fr-FR').replace(/[\s\u202f\u00a0]/g, ' ')} FCFA`);
   });
 
-  it('le système par couleur donne orange = hydratation, marron = nutrition, jaune = lavage et pousse', () => {
+  it('le système par couleur donne jaune = lavage et pousse, orange = hydratation, marron = nutrition', () => {
     expect(text).toContain(`- **Orange** : ${GAMMES.orange.need}`);
     expect(text).toContain(`- **Marron** : ${GAMMES.marron.need}`);
     expect(text).toContain(`- **Jaune** : ${GAMMES.jaune.need}`);
-    expect(ABOUT.brand.colors.map((color) => color.id)).toEqual(['orange', 'marron', 'jaune']);
+    expect(ABOUT.brand.colors.map((color) => color.id)).toEqual(['jaune', 'orange', 'marron']);
   });
 
   it('les faits de la marque viennent de la page À propos (même source)', () => {

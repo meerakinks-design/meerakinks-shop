@@ -1,6 +1,6 @@
 
 git add .
-git commit -m "51 et fin "
+git commit -m "projet termine "
 git branch -M main
 git remote add origin https://github.com/meerakinks-design/meerakinks-shop.git
 git push -u origin main

@@ -202,7 +202,7 @@ export function canReplaceImages(existingPublicIds: readonly string[], row: Cata
 // Vitrine : les cartes de la boutique, groupées (chaque soin, puis les duos, puis la gamme complète)
 // ---------------------------------------------------------------------------
 
-/** Ordre d'affichage voulu à l'installation (champ `sortOrder` du seed) : Fluffy Kinks en tête, puis les duos, puis la gamme complète. */
+/** Ordre d'affichage voulu à l'installation (champ `sortOrder` du seed) : les soins jaunes, orange puis marron, puis les duos, puis la gamme complète. */
 export const SHOP_ORDER: readonly CatalogueEntry[] = [...CATALOGUE].sort((a, b) => a.sortOrder - b.sortOrder);
 
 /** Ce que la vitrine lit en base pour un produit publié : pas de stock, pas de variantes, pas d'ingrédients. */

@@ -46,7 +46,7 @@ export const LANDING = {
     titleGhost: ['kinks'],
     intro: [
       '{storeName} est née d’une conviction : les cheveux crépus méritent des soins pensés pour leurs besoins et une routine que l’on comprend facilement.',
-      'Notre univers associe le naturel, la joie et la fierté de porter sa texture. Grâce à un code couleur simple, nous vous aidons à repérer les soins selon votre besoin : hydratation, nettoyage, pousse et nutrition.',
+      'Notre univers associe le naturel, la joie et la fierté de porter sa texture. Grâce à un code couleur simple, nous vous aidons à repérer les soins selon votre besoin : nettoyage, pousse, hydratation et nutrition.',
     ],
     visionTitle: 'Notre vision',
     vision: 'Que chaque personne puisse prendre soin de ses cheveux crépus avec confiance et fierté, sans chercher à changer leur nature.',

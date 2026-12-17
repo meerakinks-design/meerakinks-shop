@@ -16,8 +16,8 @@ import { formatFcfa } from '@/lib/money';
 const PRODUCT_ROUTE = '/produit';
 /** Ancre de la FAQ sur la landing (pied de page). */
 const FAQ_ANCHOR = '/#faq';
-/** Ordre des couleurs de la biographie de la marque : orange, marron, jaune. */
-const COLOR_ORDER: readonly GammeKey[] = ['orange', 'marron', 'jaune'];
+/** Ordre des couleurs de la marque, le même partout : jaune, orange, marron. */
+const COLOR_ORDER: readonly GammeKey[] = ['jaune', 'orange', 'marron'];
 
 export interface LlmsContact {
   /** Identifiant du moyen de contact (whatsapp, instagram, tiktok, facebook, mail). Absent : classé d'après le libellé. */

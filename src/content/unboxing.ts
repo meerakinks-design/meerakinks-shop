@@ -15,6 +15,8 @@ export const UNBOXING = {
    * qui a déjà vu l'ancienne vidéo garderait ses anciennes images en cache. À changer (par exemple la date) à chaque nouvelle vidéo.
    */
   version: '2026-12-13',
+  /** Nombre d'images de chaque série (utilisé si manifest.json ne répond pas). */
+  frames: { portrait: 108, landscape: 84 },
   /** Longueur du défilement épinglé, en hauteurs d'écran. */
   scrollScreens: 4,
 } satisfies {
@@ -24,5 +26,6 @@ export const UNBOXING = {
   alt: string;
   basePath: string;
   version: string;
+  frames: { portrait: number; landscape: number };
   scrollScreens: number;
 };

@@ -50,12 +50,12 @@ describe('page À propos', () => {
     expect(SEO.about.title + SEO.about.description).not.toMatch(/Merveille|Notre histoire/);
   });
 
-  it('tableau couleur → besoin : orange = hydratation, marron = nutrition, jaune = lavage et pousse', () => {
+  it('tableau couleur → besoin : jaune = lavage et pousse, orange = hydratation, marron = nutrition', () => {
     expect(ABOUT.brand.colorsHead).toEqual({ color: 'Couleur', need: 'Besoin' });
     expect(ABOUT.brand.colors.map(({ id, name, need }) => [id, name, need])).toEqual([
+      ['jaune', 'Jaune', 'le lavage et la pousse'],
       ['orange', 'Orange', 'l’hydratation'],
       ['marron', 'Marron', 'la nutrition'],
-      ['jaune', 'Jaune', 'le lavage et la pousse'],
     ]);
     const source = read('src/app/(boutique)/a-propos/page.tsx');
     expect(source).toContain('<table className="about-colors">');

@@ -46,9 +46,9 @@ describe('vitrine : la boutique en trois groupes (lue en base)', () => {
     expect(count(html, /class="showcase-cell"/g)).toBe(10);
   });
 
-  it('range les dix cartes dans l’ordre de la base : Fluffy Kinks en tête, puis les duos, puis la gamme complète', () => {
+  it('range les dix cartes dans l’ordre de la base : jaune, orange, marron, puis les duos, puis la gamme complète', () => {
     const names = [...html.matchAll(/<h4 class="showcase-name">([^<]+)</g)].map((match) => match[1]);
-    expect(names).toEqual(['Fluffy Kinks', 'SLIK', 'Mousse Kinky', 'Velvet', 'Elixir Wunter', 'Brume', 'Duo jaune', 'Duo orange', 'Duo marron', 'Gamme Kinks complète']);
+    expect(names).toEqual(['Mousse Kinky', 'Elixir Wunter', 'SLIK', 'Brume', 'Fluffy Kinks', 'Velvet', 'Duo jaune', 'Duo orange', 'Duo marron', 'Gamme Kinks complète']);
   });
 
   it('répartit les dispositions par groupe : six pour les soins, trois pour les duos, une seule en grand pour la gamme', () => {

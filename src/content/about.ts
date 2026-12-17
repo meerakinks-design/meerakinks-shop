@@ -32,9 +32,9 @@ export const ABOUT = {
     ],
     colorsHead: { color: 'Couleur', need: 'Besoin' },
     colors: [
+      { id: 'jaune', name: 'Jaune', need: 'le lavage et la pousse' },
       { id: 'orange', name: 'Orange', need: 'l’hydratation' },
       { id: 'marron', name: 'Marron', need: 'la nutrition' },
-      { id: 'jaune', name: 'Jaune', need: 'le lavage et la pousse' },
     ],
     outro: [
       'Trois couleurs, des duos et une gamme complète : on repère sa couleur, on choisit son besoin, on applique. Fini les routines compliquées.',

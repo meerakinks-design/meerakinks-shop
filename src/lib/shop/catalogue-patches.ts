@@ -15,6 +15,8 @@ export interface CataloguePatch {
   id: string;
   /** Produits (slug) à réaligner sur le dossier. */
   slugs: readonly string[];
+  /** Vrai : la retouche ne change QUE l'ordre d'affichage (`sortOrder`) ; prix, textes, photos et stock restent ceux de la vendeuse. */
+  orderOnly?: boolean;
   /** Pour mémoire : ce que la retouche change. */
   note: string;
 }
@@ -29,6 +31,12 @@ export const CATALOGUE_PATCHES: readonly CataloguePatch[] = [
     id: '2026-12-11-duo-jaune-300ml-photo',
     slugs: ['duo-jaune', 'gamme-kinks-complete'],
     note: 'Duo jaune : nouvelle photo (public/products/duo-jaune-1.webp) et « Contenu : Mousse Kinky (300 ml) + Elixir Wunter (50 ml) ». Gamme Kinks complète : son « Contenu » reprend aussi les 300 ml. Le poids du colis suit (380 g + 110 g, src/content/poids.ts).',
+  },
+  {
+    id: '2026-12-17-ordre-jaune-orange-marron',
+    slugs: ['mousse-kinky', 'elixir-wunter', 'slik', 'brume', 'fluffy-kinks', 'velvet'],
+    orderOnly: true,
+    note: 'Boutique : soins rangés par couleur, jaune puis orange puis marron (ordre d’affichage seulement).',
   },
 ];
 
