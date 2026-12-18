@@ -46,6 +46,7 @@ import '@/styles/gooey.css';
 import '@/styles/promo.css';
 import '@/styles/newsletter.css';
 import '@/styles/unboxing.css';
+import '@/styles/zoom.css';
 import '@/styles/feedback.css';
 
 export async function generateMetadata(): Promise<Metadata> {

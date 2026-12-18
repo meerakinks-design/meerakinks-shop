@@ -1,3 +1,13 @@
+# Rapport des modifications : 18 décembre 2026 — fiche produit : zoom photo
+
+- **Composant** `ProductZoom` (`<dialog>` natif : focus piégé, Échap, fond inerte, focus rendu à la loupe) ouvert depuis `ProductGallery` par la loupe ou un toucher sur une photo ; à la fermeture la galerie se cale sur la dernière photo vue.
+- **Gestes** : pincement, glisser, double-toucher / double-clic, molette vers le curseur, glisser de côté (non zoomé) pour changer de photo, flèches ← →, touches + − 0, miniatures ; image bornée à ses bords ; page figée derrière (`data-lenis-prevent`).
+- **Calculs** isolés dans `src/lib/shop/zoom-math.ts` (testés).
+- **Sobriété** : contenu monté seulement à l'ouverture, photo `c_limit,w_2000`, voisines préchargées.
+- **Vérifié** dans Chromium (ordinateur + tactile) : ouverture, molette, bornes, double-clic, flèches, miniatures, Échap, swipe, pincement, retour de focus. Tests ajoutés : `tests/unit/zoom-math.test.ts`, `tests/unit/product-zoom.test.tsx` (à lancer chez vous : `npm test`).
+
+---
+
 # Rapport des modifications : 18 décembre 2026 — vidéo du coffret : fin du mélange ancienne / nouvelle vidéo
 
 - **Cause probable** : les images portaient toujours les mêmes noms (`0001.webp`…) et vivaient à trois endroits (Cloudinary, son cache de diffusion, `public/scroll` du site). Dès qu'une seule copie périmée restait servie quelque part, elle se mêlait à la nouvelle série ; de plus, au premier échec Cloudinary, le composant lisait toutes les images SUIVANTES sur le site, d'où un mélange possible entre deux sources.

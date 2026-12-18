@@ -1,0 +1,58 @@
+/* Zoom de la fiche produit (src/components/shop/ProductZoom.tsx, calculs dans src/lib/shop/zoom-math.ts).
+   <dialog> natif plein écran : fond marron très foncé, boutons beiges de la charte, focus orange. */
+
+/* --- Dans la galerie : toucher la photo ou la loupe ouvre le zoom --- */
+.gallery-zoom-hit { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
+.gallery-zoom-badge {
+  position: absolute; top: var(--space-3); right: var(--space-3); z-index: 2; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border: 2px solid var(--color-brown); border-radius: 50%; background: var(--color-beige); color: var(--color-brown); cursor: pointer;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.22); opacity: 0.85; transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.gallery-zoom-badge:hover, .gallery-zoom-badge:focus-visible { opacity: 1; transform: scale(1.06); }
+.gallery.is-sold-out .gallery-zoom-badge { top: auto; bottom: var(--space-3); }
+
+/* --- Le zoom --- */
+.zoom-dialog { border: 0; padding: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; overflow: hidden; background: rgb(36 16 7 / 0.97); color: var(--color-beige); overscroll-behavior: contain; }
+.zoom-dialog::backdrop { background: rgb(36 16 7 / 0.97); }
+.zoom-shell { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: 100%; height: 100%; height: 100dvh; }
+
+.zoom-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 0.5rem max(0.75rem, env(safe-area-inset-left)); }
+.zoom-count { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 0.95rem / 1.2 var(--font-body); letter-spacing: 0.03em; }
+.zoom-tools { display: flex; gap: 0.5rem; flex: none; }
+
+.zoom-btn {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 2px solid var(--color-beige); border-radius: 50%;
+  background: rgb(248 238 220 / 0.1); color: var(--color-beige); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+.zoom-btn:hover:not(:disabled), .zoom-btn:focus-visible { background: var(--color-beige); color: var(--color-brown); }
+.zoom-btn:focus-visible, .zoom-thumb:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.zoom-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* La fenêtre de la photo : les gestes (pincer, glisser) sont pris en charge par le composant, pas par le navigateur. */
+.zoom-viewport { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: zoom-in; }
+.zoom-viewport.is-zoomed { cursor: grab; }
+.zoom-viewport.is-zoomed:active { cursor: grabbing; }
+.zoom-viewport.is-loading::after { content: 'Chargement…'; position: absolute; inset: 0; display: grid; place-items: center; font: 600 0.95rem / 1 var(--font-body); letter-spacing: 0.05em; opacity: 0.7; pointer-events: none; }
+.zoom-image { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 50%; will-change: transform; -webkit-user-drag: none; pointer-events: none; opacity: 0; transition: opacity 0.25s ease; }
+.zoom-viewport:not(.is-loading) .zoom-image { opacity: 1; }
+.zoom-image.is-animated { transition: opacity 0.25s ease, transform 0.22s ease; }
+
+.zoom-side { position: absolute; top: 50%; translate: 0 -50%; z-index: 2; background: rgb(36 16 7 / 0.55); }
+.zoom-side-prev { left: max(0.5rem, env(safe-area-inset-left)); }
+.zoom-side-next { right: max(0.5rem, env(safe-area-inset-right)); }
+/* Au doigt, on glisse : les flèches ne servent qu'à la souris et au clavier. */
+@media (hover: none) and (pointer: coarse) { .zoom-side { display: none; } }
+
+.zoom-foot { display: grid; justify-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem max(0.75rem, env(safe-area-inset-bottom)); }
+.zoom-thumbs { display: flex; gap: 0.5rem; max-width: 100%; margin: 0; padding: 0.25rem; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.zoom-thumbs::-webkit-scrollbar { display: none; }
+.zoom-thumb { display: block; flex: none; width: 3.5rem; height: 3.5rem; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 0.6rem; background: none; opacity: 0.6; cursor: pointer; transition: opacity 0.2s ease, border-color 0.2s ease; }
+.zoom-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.zoom-thumb:hover, .zoom-thumb[aria-current='true'] { opacity: 1; }
+.zoom-thumb[aria-current='true'] { border-color: var(--color-orange); }
+.zoom-hint { margin: 0; font: 400 0.78rem / 1.3 var(--font-body); text-align: center; opacity: 0.7; }
+@media (max-height: 520px) { .zoom-hint { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-zoom-badge, .zoom-btn, .zoom-thumb, .zoom-image, .zoom-image.is-animated { transition: none; }
+}
