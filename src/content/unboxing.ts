@@ -21,7 +21,7 @@ export const UNBOXING = {
   /** Version de la séquence (aussi ajoutée en `?v=` aux adresses, par prudence). */
   version: SEQUENCE_VERSION,
   /** Nombre d'images de chaque série (utilisé si manifest.json ne répond pas). */
-  frames: { portrait: 108, landscape: 84 },
+  frames: { portrait: 108, landscape: 70 },
   /** Longueur du défilement épinglé, en hauteurs d'écran. */
   scrollScreens: 4,
 } satisfies {
