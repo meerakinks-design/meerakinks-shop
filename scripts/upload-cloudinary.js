@@ -8,6 +8,9 @@
  *                                 supprime d'abord ces dossiers sur Cloudinary (anciennes images comprises, y compris celles
  *                                 en trop quand la nouvelle séquence est plus courte), puis renvoie tout ce qui est dans ces dossiers
  *                                 et vérifie le nombre de médias en ligne. Exige --include : jamais de suppression de tout `public/`.
+ *   npm run media:sync -- --delete-remote scroll/portrait --delete-remote scroll/landscape
+ *                                 SUPPRIME seulement ces dossiers sur Cloudinary (rien n'est envoyé) : pour retirer les anciennes images
+ *                                 d'une séquence remplacée. Avec --dry-run : compte seulement. Ne touche jamais aux fichiers locaux.
  *   npm run media:sync:dry        simule, n'envoie rien
  *
  * - Tous les formats médias partent : images (png, jpg, webp, gif, avif, svg…), vidéos (webm, mp4, mov…), sons (mp3, wav…)
@@ -46,15 +49,17 @@ const FORCE = process.argv.includes('--force');
 const DRY_RUN = process.argv.includes('--dry-run');
 const PURGE = process.argv.includes('--purge');
 const INCLUDE_PATHS = [];
+const DELETE_REMOTE = [];
 for (let index = 2; index < process.argv.length; index += 1) {
-  if (process.argv[index] !== '--include') continue;
+  if (process.argv[index] !== '--include' && process.argv[index] !== '--delete-remote') continue;
+  const flag = process.argv[index];
   const value = process.argv[index + 1];
   const normalized = value?.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
   if (!normalized || normalized.startsWith('--') || normalized.split('/').some((part) => part === '.' || part === '..')) {
-    console.error('❌ Chaque --include doit être suivi d’un chemin de dossier public valide.');
+    console.error(`❌ Chaque ${flag} doit être suivi d’un chemin de dossier public valide.`);
     process.exit(1);
   }
-  INCLUDE_PATHS.push(normalized);
+  (flag === '--include' ? INCLUDE_PATHS : DELETE_REMOTE).push(normalized);
   index += 1;
 }
 if (PURGE && INCLUDE_PATHS.length === 0) {
@@ -285,4 +290,24 @@ async function uploadAll() {
   }
 }
 
-uploadAll().catch((error) => { console.error(`❌ ${error.message}`); process.exitCode = 1; });
+/** --delete-remote : retire des dossiers de Cloudinary sans rien envoyer. La racine entière est impossible : un dossier est toujours demandé par son nom. */
+async function deleteRemoteOnly() {
+  for (const folder of DELETE_REMOTE) {
+    const prefix = `${BASE_FOLDER}/${folder}/`;
+    if (DRY_RUN) {
+      const online = cloudName && apiKey && apiSecret ? await countRemote(prefix) : '?';
+      console.log(`🗑️  (dry-run) ${prefix} : ${online} média(s) en ligne, rien supprimé`);
+      continue;
+    }
+    console.log(`🗑️  ${prefix} : ${await deleteRemote(folder)} média(s) supprimé(s)`);
+    console.log(`   ↳ reste en ligne : ${await countRemote(prefix)}`);
+  }
+  // Le manifeste local ne doit plus croire que ces fichiers sont en ligne.
+  if (!DRY_RUN) {
+    const manifest = loadManifest();
+    for (const knownPath of Object.keys(manifest)) if (DELETE_REMOTE.some((folder) => knownPath.startsWith(`${folder}/`))) delete manifest[knownPath];
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  }
+}
+
+(DELETE_REMOTE.length ? deleteRemoteOnly() : uploadAll()).catch((error) => { console.error(`❌ ${error.message}`); process.exitCode = 1; });

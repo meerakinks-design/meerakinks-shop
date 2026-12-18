@@ -1,3 +1,13 @@
+# Rapport des modifications : 18 décembre 2026 — vidéo du coffret : fin du mélange ancienne / nouvelle vidéo
+
+- **Cause probable** : les images portaient toujours les mêmes noms (`0001.webp`…) et vivaient à trois endroits (Cloudinary, son cache de diffusion, `public/scroll` du site). Dès qu'une seule copie périmée restait servie quelque part, elle se mêlait à la nouvelle série ; de plus, au premier échec Cloudinary, le composant lisait toutes les images SUIVANTES sur le site, d'où un mélange possible entre deux sources.
+- **Correctif** : dossier versionné `public/scroll/<version>/` (`SEQUENCE_VERSION` dans `src/content/unboxing.ts`, `basePath` en découle) ; une seule source par série, décidée sur la première image (`ScrollUnboxing.tsx`), un seul nouvel essai par image puis saut ; le canvas est effacé avant chaque image.
+- **Outils** : `scripts/check-scroll.js` (contrôle en ligne image par image : existence et taille en pixels) ; `--delete-remote` dans `scripts/upload-cloudinary.js` ; `scripts/extract-scroll-frames.sh` exige `OUT_DIR=public/scroll/<version>`.
+- **Tests** : `tests/unit/unboxing.test.tsx` mis à jour (dossier versionné, source unique). Non lancés ici (pas de `node_modules`) : `npm test` chez vous.
+- Aucune migration, aucune dépendance, aucune variable. Marche à suivre : voir A_LIRE.txt.
+
+---
+
 # Rapport des modifications : 13 décembre 2026 — vidéo du coffret au scroll (nouvelles vidéos, sans noms ni flèches)
 
 Base : **boutique-27.zip**. **Aucune migration, aucune dépendance, aucune variable d'environnement.** Un fichier à supprimer (facultatif) : voir `A_LIRE_fichiers-a-supprimer.txt`.

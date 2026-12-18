@@ -1,6 +1,6 @@
 
 git add .
-git commit -m "projet termine "
+git commit -m "projet termine0 "
 git branch -M main
 git remote add origin https://github.com/meerakinks-design/meerakinks-shop.git
 git push -u origin main
@@ -10,3 +10,10 @@ npm run media:sync
 
 npm run media:sync -- --purge --dry-run --include scroll/portrait --include scroll/landscape
 npm run media:sync -- --purge --include scroll/portrait --include scroll/landscape
+
+
+npm run media:sync -- --include scroll/2026-12-17
+
+
+node scripts/check-scroll.js
+npm run media:sync -- --delete-remote scroll/portrait --delete-remote scroll/landscape --delete-remote scroll/etiquettes.

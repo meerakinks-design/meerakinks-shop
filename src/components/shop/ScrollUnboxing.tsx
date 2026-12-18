@@ -11,7 +11,7 @@ import { prefersReducedMotion } from '@/lib/shop/motion';
  * qui puisse casser avec Lenis) : le défilement de la page fait avancer une séquence d'images WebP tirées de la vidéo, dessinées sur un
  * canvas. Rien n'est posé par-dessus l'image (13 déc. 2026 : plus de noms de soins ni de flèches) : seulement la vidéo, image par image.
  *
- *  - Images : public/scroll/{portrait,landscape}/0001.webp… + manifest.json (scripts/extract-scroll-frames.sh), LUES DEPUIS CLOUDINARY via `cld()`,
+ *  - Images : public/scroll/<version>/{portrait,landscape}/0001.webp… + manifest.json (<version> = UNBOXING.version : un dossier NEUF à chaque nouvelle vidéo) (scripts/extract-scroll-frames.sh), LUES DEPUIS CLOUDINARY via `cld()`,
  *    avec secours sur les fichiers de public/scroll (à garder dans le dépôt)
  *    (`npm run media:sync -- --include scroll`). Le format suit l'orientation de l'écran. Les images se chargent par proximité avec la position
  *    de défilement : la première suffit à afficher la scène. `?v=` (UNBOXING.version) évite qu'un navigateur garde les images de l'ancienne vidéo.
@@ -62,7 +62,11 @@ export function ScrollUnboxing() {
     let alive = true;
     let kind: Kind = portrait.matches ? 'portrait' : 'landscape';
     let count: number = UNBOXING.frames[kind];
-    let fromSite = false; // passe à vrai au premier échec Cloudinary
+    // UNE seule source par série, décidée sur la première image : Cloudinary, sinon le site. Jamais un mélange des deux
+    // (une image venue de Cloudinary et la suivante du site pouvaient appartenir à deux vidéos différentes).
+    let fromSite = false;
+    let firstSettled = false; // la première image a répondu : les autres peuvent partir
+    let retried = new Set<number>();
     let manifest: Manifest | null = null;
     let frames: (HTMLImageElement | undefined)[] = [];
     let requested = new Set<number>();
@@ -88,6 +92,7 @@ export function ScrollUnboxing() {
       const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
       const width = image.naturalWidth * scale;
       const height = image.naturalHeight * scale;
+      context.clearRect(0, 0, canvas.width, canvas.height); // jamais deux images superposées
       context.imageSmoothingQuality = 'high';
       context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
       shown = index;
@@ -135,6 +140,8 @@ export function ScrollUnboxing() {
     // Chargement : l'image la plus proche de la position courante d'abord, six requêtes à la fois.
     const pump = (token: number) => {
       while (alive && token === generation && inflight < MAX_PARALLEL) {
+        // Tant que la première image n'a pas répondu, rien d'autre n'est demandé : c'est elle qui choisit la source de toute la série.
+        if (requested.has(0) && !firstSettled) return;
         const wanted = frameIndex();
         let next = -1;
         if (!requested.has(0)) next = 0;
@@ -164,7 +171,10 @@ export function ScrollUnboxing() {
         inflight -= 1;
         if (!alive || token !== generation) return;
         frames[index] = image;
-        if (index === 0) setMode('frames');
+        if (index === 0) {
+          firstSettled = true;
+          setMode('frames');
+        }
         shown = -1; // une image de plus peut être plus proche de la position courante : on redessine
         render();
         pump(token);
@@ -172,15 +182,25 @@ export function ScrollUnboxing() {
       image.onerror = () => {
         inflight -= 1;
         if (!alive || token !== generation) return;
-        // Cloudinary n'a pas l'image : on la redemande au site, et les suivantes aussi.
-        if (url !== siteFrameUrl(kind, index)) {
-          fromSite = true;
+        if (index === 0) {
+          // Cloudinary n'a pas la première image : toute la série sera lue sur le site (public/scroll/<version>).
+          if (!fromSite) {
+            fromSite = true;
+            load(0, token);
+            return;
+          }
+          // Pas même sur le site : la section est masquée.
+          firstSettled = true;
+          setMode('fallback');
+          return;
+        }
+        // Une autre image : un seul nouvel essai au même endroit (coupure passagère), puis on la saute (l'image chargée la plus proche est dessinée).
+        if (!retried.has(index)) {
+          retried.add(index);
           load(index, token);
           return;
         }
-        // Pas même la première image : la section est masquée.
-        if (index === 0) setMode('fallback');
-        else pump(token);
+        pump(token);
       };
       image.src = url;
     };
@@ -189,6 +209,9 @@ export function ScrollUnboxing() {
       generation += 1;
       frames = [];
       requested = new Set();
+      retried = new Set();
+      fromSite = false;
+      firstSettled = false;
       inflight = 0;
       shown = -1;
       count = manifest?.[kind]?.count && manifest[kind]!.count > 1 ? manifest[kind]!.count : UNBOXING.frames[kind];

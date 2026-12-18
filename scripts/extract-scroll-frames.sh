@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Transforme la vidéo du coffret en séquence d'images WebP pilotée par le scroll (voir src/components/shop/ScrollUnboxing.tsx).
 # Usage : scripts/extract-scroll-frames.sh meera-kinks-scroll.mp4 [meera-kinks-scroll-16x9.mp4] [images_par_seconde=12]
-# Sortie : public/scroll/{portrait,landscape}/0001.webp… + manifest.json (variable OUT_DIR pour changer le dossier).
+# Sortie : public/scroll/<version>/{portrait,landscape}/0001.webp… + manifest.json. Lancer avec OUT_DIR=public/scroll/<version> (la <version> = SEQUENCE_VERSION de src/content/unboxing.ts).
 #
 # Réglages facultatifs (variables d'environnement) :
 #   Q=80                          qualité WebP (72 par défaut)
-#   OUT_DIR=public/scroll         dossier de sortie
+#   OUT_DIR=public/scroll/<version> dossier de sortie (obligatoire)
 #   LANDSCAPE_CROP=1080:608:0:656 recadrage « largeur:hauteur:x:y » de la vidéo paysage, pour retirer les bandes noires quand elle a été
 #                                 exportée dans un cadre vertical 1080×1920 (vidéo 16:9 centrée : 1080×608 à y=656). Sans valeur : aucun recadrage.
 #   PORTRAIT_CROP=…               même chose pour la vidéo portrait (rarement utile).
@@ -15,7 +15,7 @@
 # Le dernier état de la séquence est celui que l'on voit en bas de page : il doit montrer le coffret ouvert, pas un fondu.
 set -euo pipefail
 PORTRAIT="${1:?Vidéo 9:16 manquante}"; LANDSCAPE="${2:-}"; FPS="${3:-12}"
-OUT="${OUT_DIR:-public/scroll}"
+OUT="${OUT_DIR:?Indiquer le dossier versionné, ex. OUT_DIR=public/scroll/2026-12-17 (voir src/content/unboxing.ts)}"
 mkdir -p "$OUT"
 
 # Secondes où commence un noir qui dure jusqu'à la fin de la vidéo (rien d'affiché s'il n'y en a pas). $1 : fichier, $2 : recadrage éventuel.

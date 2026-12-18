@@ -93,6 +93,19 @@ describe('coffret piloté par le scroll : fichiers et branchement', () => {
     expect(component).not.toMatch(/res\.cloudinary\.com|image\.src\s*=\s*['"`]\//);
     expect(UNBOXING.version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
+
+  it('le dossier des images porte le nom de la version : une nouvelle vidéo = un dossier neuf, donc jamais d’ancienne image servie par un cache', () => {
+    expect(UNBOXING.basePath).toBe(`/scroll/${UNBOXING.version}`);
+  });
+
+  it('une SEULE source par série (Cloudinary ou site), choisie sur la première image : plus de mélange entre deux vidéos', () => {
+    const component = read('src/components/shop/ScrollUnboxing.tsx');
+    expect(component).toContain('firstSettled');
+    expect(component).toContain('if (requested.has(0) && !firstSettled) return;');
+    // L'ancien réflexe « premier échec = tout le reste vient du site » n'existe plus.
+    expect(component).not.toContain('url !== siteFrameUrl');
+    expect(component).toContain('context.clearRect(');
+  });
 });
 
 describe('plus de noms de soins ni de flèches sur la vidéo (13 déc. 2026)', () => {
@@ -215,19 +228,19 @@ describe('Cloudinary : séquence', () => {
     else process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME = previous;
   });
 
-  it('avec un nom de cloud : les images pointent vers le dossier meera/public/scroll de Cloudinary', () => {
+  it('avec un nom de cloud : les images pointent vers le dossier versionné meera/public/scroll/<version> de Cloudinary', () => {
     process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME = 'demo';
-    expect(cld(`${UNBOXING.basePath}/portrait/0001.webp`)).toBe('https://res.cloudinary.com/demo/image/upload/f_auto,q_auto/meera/public/scroll/portrait/0001');
-    expect(cld(`${UNBOXING.basePath}/landscape/0093.webp`)).toBe('https://res.cloudinary.com/demo/image/upload/f_auto,q_auto/meera/public/scroll/landscape/0093');
+    expect(cld(`${UNBOXING.basePath}/portrait/0001.webp`)).toBe(`https://res.cloudinary.com/demo/image/upload/f_auto,q_auto/meera/public/scroll/${UNBOXING.version}/portrait/0001`);
+    expect(cld(`${UNBOXING.basePath}/landscape/0093.webp`)).toBe(`https://res.cloudinary.com/demo/image/upload/f_auto,q_auto/meera/public/scroll/${UNBOXING.version}/landscape/0093`);
   });
 
   it('sans nom de cloud (développement) : les fichiers de public/ sont servis tels quels', () => {
     delete process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-    expect(cld(`${UNBOXING.basePath}/portrait/0001.webp`)).toBe('/scroll/portrait/0001.webp');
+    expect(cld(`${UNBOXING.basePath}/portrait/0001.webp`)).toBe(`/scroll/${UNBOXING.version}/portrait/0001.webp`);
   });
 
-  it('les images sont dans le dossier public/scroll, donc envoyées par `npm run media:sync -- --include scroll`', () => {
-    expect(UNBOXING.basePath).toBe('/scroll');
+  it('les images sont dans le dossier public/scroll/<version>, donc envoyées par `npm run media:sync -- --include scroll/<version>`', () => {
+    expect(UNBOXING.basePath.startsWith('/scroll/')).toBe(true);
     expect(JSON.parse(read('config/cloudinary-media.json')).localOnly.some((entry: string) => `scroll/`.startsWith(entry) || entry.startsWith('scroll'))).toBe(false);
   });
 });
