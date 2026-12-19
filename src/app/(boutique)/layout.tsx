@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { SEO, SITE_NAME } from '@/content/seo';
 import { LANDING } from '@/content/landing';
 import { LOADER_PRODUCTS } from '@/content/loader';
@@ -63,7 +64,27 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function ShopLayout({ children }: { children: React.ReactNode }) {
+/**
+ * Layout de la vitrine : synchrone, pour que le LOADER parte dans le tout premier morceau de HTML (hors de l'attente de la base de données),
+ * puis que le reste de la vitrine arrive en flux dès que ses données sont prêtes. Sans cela, la visiteuse verrait un écran vide avant le loader.
+ */
+export default function ShopLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      {/* Tout premier élément : plein écran marron dès la première image, jamais après la page. Texte du nom accessible : voir SITE_NAME. */}
+      <IntroLoader
+        logoSrc={cld('/brand/logo-meera-kinks.png', { width: 500 })}
+        productSrcs={LOADER_PRODUCTS.map((product) => cld(`/loader/${product.name}.webp`))}
+        storeName={SITE_NAME}
+      />
+      <Suspense fallback={null}>
+        <ShopShell>{children}</ShopShell>
+      </Suspense>
+    </>
+  );
+}
+
+async function ShopShell({ children }: { children: React.ReactNode }) {
   const [settings, hasCollectionsInDb, zones, accents, delivery] = await Promise.all([getPublicSettings(), hasCollections(), getPublicZones(), getCategoryAccents(), getPublicDelivery()]);
   // Vitrine photo active : il n'y a pas de section « Collections » sur la landing, donc pas de lien vers elle.
   const showCollections = SHOWCASE_ENABLED ? false : hasCollectionsInDb;
@@ -100,11 +121,6 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         <ConfirmationModal depositAmount={settings.depositAmount} storeName={settings.storeName} deliveryNotes={delivery.notes} />
         <ModalRouteSync />
         <PageTransition />
-        <IntroLoader
-          logoSrc={cld('/brand/logo-meera-kinks.png', { width: 500 })}
-          productSrcs={LOADER_PRODUCTS.map((product) => cld(`/loader/${product.name}.webp`))}
-          storeName={settings.storeName}
-        />
         {/* Proposition de devise (selon le pays) et bannière des cookies : empilées dans le même cadre, la devise au-dessus. */}
         <div className="banner-stack">
           <CurrencyBanner />

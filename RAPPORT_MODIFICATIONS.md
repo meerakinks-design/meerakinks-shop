@@ -1,3 +1,13 @@
+# Rapport des modifications : 19 décembre 2026 — loader toujours affiché, d'abord, avant la page
+
+- **Comportement** : le loader se joue à chaque ouverture / rechargement, sur toutes les pages (plus « accueil, une fois par session »). La navigation interne ne le relance pas (le layout reste monté).
+- **« D'abord »** : `(boutique)/layout.tsx` devient synchrone et rend `<IntroLoader>` en tout premier, puis `<Suspense>` autour de `ShopShell` (l'ancien corps du layout, avec ses requêtes). Le calque part ainsi dans le premier morceau de HTML, sans attendre la base de données ; marron plein écran dès la première image ; l'animation GSAP démarre à l'hydratation. Serveur et navigateur rendent la même chose au départ (pas de décalage d'hydratation).
+- **Sécurité** : `<noscript>` masque le calque sans JavaScript ; `intro-failsafe` (ui.css) le retire seul après 15 s si le JavaScript n'arrive jamais ; « moins d'animations » : version calme.
+- **Perf** : images du loader en `fetchPriority="low"` (elles ne passent pas devant la photo principale).
+- **Vérifié** dans Chromium (hydratation du vrai composant, GSAP simulé) : écran marron avant le JS, page recouverte, `is-intro`, retrait à la fin, version calme, sans JS, filet de sécurité, aucune erreur d'hydratation. L'animation GSAP elle-même est inchangée. Tests : `tests/unit/loader-toujours.test.ts` (neuf), `shop-render.test.tsx` (mis à jour) : `npm test` chez vous.
+
+---
+
 # Rapport des modifications : 18 décembre 2026 — fiche produit : zoom photo
 
 - **Composant** `ProductZoom` (`<dialog>` natif : focus piégé, Échap, fond inerte, focus rendu à la loupe) ouvert depuis `ProductGallery` par la loupe ou un toucher sur une photo ; à la fermeture la galerie se cale sur la dernière photo vue.

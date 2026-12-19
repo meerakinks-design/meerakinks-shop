@@ -297,9 +297,15 @@ describe('produit mis en avant de la landing', () => {
 });
 
 describe('loader d’entrée et transition de page', () => {
-  it('le serveur ne rend jamais le loader : le contenu est dans le HTML (référencement, accessibilité, pas de décalage d’hydratation)', async () => {
+  it('le serveur rend le loader dans le HTML : plein écran marron dès la première image, avant la page, avec ses cinq soins et son logo', async () => {
     const { IntroLoader } = await import('@/components/shop/IntroLoader');
-    expect(renderToStaticMarkup(<IntroLoader logoSrc="/l.png" iconSrc="/i.png" storeName="Awa Beauty" />)).toBe('');
+    const html = renderToStaticMarkup(<IntroLoader logoSrc="/l.png" storeName="Awa Beauty" />);
+    expect(html).toContain('class="intro-loader is-boot"');
+    expect(html).toContain('aria-label="Chargement de Awa Beauty"');
+    expect(html.match(/class="intro-item"/g)).toHaveLength(5);
+    expect(html).toContain('src="/l.png"');
+    // Sans JavaScript, le calque ne doit jamais bloquer la page.
+    expect(html).toContain('<noscript><style>.intro-loader{display:none!important}</style></noscript>');
   });
   it('le calque de transition est un canvas masqué aux lecteurs d’écran, sans effet sur les clics', async () => {
     const { PageTransition } = await import('@/components/shop/PageTransition');

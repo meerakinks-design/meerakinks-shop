@@ -53,6 +53,16 @@ html.is-intro { overflow: hidden; }
 .intro-revealer-3 { background: var(--color-terracotta); }
 .intro-revealer-4 { background: var(--color-beige); }
 .intro-items { position: absolute; inset: 0; pointer-events: none; }
+/* Avant le JavaScript (le calque est dans le HTML du serveur) : écran marron seul, ni flacons ni logo. L'animation (GSAP) démarre ensuite : classe .is-playing. */
+.intro-loader:not(.is-playing) .intro-items { visibility: hidden; }
+.intro-logo { opacity: 0; }
+/* « Moins d'animations » : cercles déjà ouverts (le beige recouvre tout), logo fixe au centre, fondu de sortie. Aucun mouvement. */
+.intro-loader.is-calm .intro-revealer { clip-path: circle(100% at 50% 50%); }
+.intro-loader.is-calm .intro-logo, .intro-loader.is-leaving .intro-logo { opacity: 1; transform: translate(-50%, -50%); }
+.intro-loader.is-leaving { opacity: 0; transition: opacity 0.35s ease; }
+/* Filet de sécurité : si le JavaScript n'arrive jamais, le calque se retire seul au bout de 15 s (il ne bloque jamais la page). Sans effet avant : pas de remplissage « backwards ». */
+.intro-loader { animation: intro-failsafe 0.01s linear 15s forwards; }
+@keyframes intro-failsafe { to { visibility: hidden; opacity: 0; pointer-events: none; } }
 /* Un objet = un flacon WebP détouré, SANS tache de couleur derrière (1er déc. 2026), et nettement plus grand qu'avant. */
 .intro-item { position: absolute; top: 50%; left: 50%; width: clamp(8.5rem, 36vw, 16rem); aspect-ratio: 1; will-change: transform; }
 .intro-product { position: relative; width: 100%; height: 100%; }

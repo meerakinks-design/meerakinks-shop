@@ -255,7 +255,7 @@ Un **seul dessin de ticket** sert la cliente (téléchargement), la vendeuse (pi
 Le site mise sur une expérience fluide et soignée, sans jamais bloquer la lecture : tout le contenu est dans le HTML dès le rendu serveur, et « réduire les animations » désactive les effets.
 
 ## 1. Loader d'entrée
-**Fichier :** `IntroLoader.tsx` · Sur l'accueil, une fois par session : cercles concentriques, objets de la marque, logo, puis le rideau se retire.
+**Fichier :** `IntroLoader.tsx` · À chaque ouverture ou rechargement, sur toutes les pages, TOUJOURS avant la page (le calque est dans le premier HTML du serveur, marron plein écran dès la première image) : cercles concentriques, objets de la marque, logo, puis le rideau se retire. « Moins d'animations » : version calme (logo fixe, fondu). Naviguer dans le site ne le relance pas.
 
 ## 2. Transition entre les pages
 **Fichier :** `PageTransition.tsx` · Vortex en WebGL natif (sans three.js) joué sur les liens internes ; ctrl/cmd + clic, ancres et modals sont laissés au navigateur.

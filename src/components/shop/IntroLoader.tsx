@@ -3,15 +3,19 @@
 import { gsap } from 'gsap';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { LOADER_PRODUCTS } from '@/content/loader';
-import { INTRO_SEEN_KEY, prefersReducedMotion } from '@/lib/shop/motion';
+import { prefersReducedMotion } from '@/lib/shop/motion';
 
 /**
- * Loader d'entrée vers la landing (référence « vrai_loader »). Une seule fois par session, sur l'accueil :
+ * Loader d'entrée de la vitrine : il s'affiche TOUJOURS, d'abord, avant la page, à chaque ouverture ou rechargement du site, sur n'importe quelle page
+ * (pas seulement l'accueil, pas une seule fois par session). Passer d'une page à l'autre dans le site ne le relance pas (le layout reste monté).
  *  1. quatre cercles concentriques (marron, jaune-orangé, orange, beige) s'ouvrent depuis le centre ;
  *  2. les cinq soins de la gamme, WebP détourés (/loader/*.webp), sans tache de couleur derrière, apparaissent, flottent, puis s'envolent ;
- *  3. le logo de la marque ferme la séquence ; le rideau se retire et la landing est là.
- * Le contenu de la page est dans le HTML depuis le début (référencement, accessibilité) : le loader n'est qu'un calque.
- * Aucun loader si l'utilisateur demande moins de mouvement, ni sur les autres pages, ni au retour dans la session.
+ *  3. le logo de la marque ferme la séquence ; le rideau se retire et la page est là.
+ * « D'abord » : le calque est dans le HTML envoyé par le serveur (layout de la vitrine, tout premier élément, hors de l'attente des données), plein
+ * écran marron dès la première image peinte ; l'animation démarre dès que le JavaScript est chargé. La page est dans le HTML dessous (référencement,
+ * accessibilité) : le loader n'est qu'un calque. Le serveur et le navigateur rendent la même chose au départ : aucun décalage d'hydratation.
+ * Filets de sécurité : sans JavaScript (<noscript>) ou si le JavaScript n'arrive jamais, le calque se retire seul (voir ui.css, intro-failsafe).
+ * « Moins d'animations » : version calme, sans mouvement (logo sur fond beige un instant, puis fondu).
  */
 interface IntroLoaderProps {
   logoSrc: string;
@@ -23,27 +27,43 @@ interface IntroLoaderProps {
 }
 
 const ITEMS = LOADER_PRODUCTS;
+/** Les images du loader n'apparaissent qu'après les cercles : elles ne doivent pas passer devant la photo principale de la page (LCP). */
+const LOW_PRIORITY = { fetchPriority: 'low' as const };
+
+/** Durée d'affichage de la version calme (« moins d'animations »), puis du fondu de sortie, en millisecondes. */
+const CALM_HOLD_MS = 900;
+const CALM_FADE_MS = 350;
+
+type Phase = 'boot' | 'playing' | 'calm' | 'leaving';
 
 export function IntroLoader({ logoSrc, storeName, productSrcs }: IntroLoaderProps) {
   const root = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(false);
-
-  // Décision côté navigateur uniquement (sessionStorage) : le serveur ne rend jamais le calque, donc pas de décalage d'hydratation.
-  useEffect(() => {
-    if (window.location.pathname !== '/' || prefersReducedMotion()) return;
-    try {
-      if (window.sessionStorage.getItem(INTRO_SEEN_KEY)) return;
-      window.sessionStorage.setItem(INTRO_SEEN_KEY, '1');
-    } catch {
-      /* stockage indisponible (navigation privée) : on joue le loader une fois, sans le mémoriser */
-    }
-    setActive(true);
-  }, []);
+  const [active, setActive] = useState(true); // vrai dès le rendu du serveur : le calque est dans le premier HTML
+  const [phase, setPhase] = useState<Phase>('boot'); // boot : plein écran marron, en attendant le JavaScript
 
   useEffect(() => {
-    if (!active || !root.current) return;
     const el = root.current;
-    document.documentElement.classList.add('is-intro');
+    if (!el) return;
+    const html = document.documentElement;
+    html.classList.add('is-intro'); // fige la page derrière (défilement, Lenis)
+    const finish = () => {
+      html.classList.remove('is-intro');
+      setActive(false);
+    };
+
+    // « Moins d'animations » : le logo sur fond beige un instant, puis fondu. Aucun mouvement.
+    if (prefersReducedMotion()) {
+      setPhase('calm');
+      const leave = window.setTimeout(() => setPhase('leaving'), CALM_HOLD_MS);
+      const done = window.setTimeout(finish, CALM_HOLD_MS + CALM_FADE_MS);
+      return () => {
+        window.clearTimeout(leave);
+        window.clearTimeout(done);
+        html.classList.remove('is-intro');
+      };
+    }
+
+    setPhase('playing');
     const ctx = gsap.context(() => {
       const items = gsap.utils.toArray<HTMLElement>('.intro-item');
       const floating: gsap.core.Tween[] = [];
@@ -55,10 +75,7 @@ export function IntroLoader({ logoSrc, storeName, productSrcs }: IntroLoaderProp
 
       const tl = gsap.timeline({
         delay: 0.2,
-        onComplete: () => {
-          document.documentElement.classList.remove('is-intro');
-          setActive(false);
-        },
+        onComplete: finish,
       });
 
       // 1. Cercles concentriques
@@ -103,14 +120,18 @@ export function IntroLoader({ logoSrc, storeName, productSrcs }: IntroLoaderProp
     }, el);
     return () => {
       ctx.revert();
-      document.documentElement.classList.remove('is-intro');
+      html.classList.remove('is-intro');
     };
-  }, [active]);
+  }, []);
 
   if (!active) return null;
 
   return (
-    <div ref={root} className="intro-loader" role="status" aria-label={`Chargement de ${storeName}`}>
+    <div ref={root} className={`intro-loader is-${phase}`} role="status" aria-label={`Chargement de ${storeName}`}>
+      {/* Sans JavaScript, rien ne retirerait le calque : on le masque. */}
+      <noscript>
+        <style>{'.intro-loader{display:none!important}'}</style>
+      </noscript>
       <div className="intro-bg" />
       <div className="intro-revealer intro-revealer-1" />
       <div className="intro-revealer intro-revealer-2" />
@@ -120,13 +141,13 @@ export function IntroLoader({ logoSrc, storeName, productSrcs }: IntroLoaderProp
         {ITEMS.map((item, index) => (
           <div key={item.name} className="intro-item">
             <div className="intro-product" style={{ '--lift': item.lift, '--ratio': item.width / item.height } as CSSProperties}>
-              <img className="intro-product-img" src={productSrcs?.[index] ?? `/loader/${item.name}.webp`} alt={item.alt} width={item.width} height={item.height} decoding="async" />
+              <img className="intro-product-img" src={productSrcs?.[index] ?? `/loader/${item.name}.webp`} alt={item.alt} width={item.width} height={item.height} decoding="async" {...LOW_PRIORITY} />
             </div>
           </div>
         ))}
       </div>
       <div className="intro-logo">
-        <img src={logoSrc} alt="" width={240} height={94} />
+        <img src={logoSrc} alt="" width={240} height={94} decoding="async" {...LOW_PRIORITY} />
       </div>
     </div>
   );
