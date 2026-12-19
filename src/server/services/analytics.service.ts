@@ -4,6 +4,8 @@ import { TRACK_LIMITS, isTrackTarget, type StoredEventType } from '@/lib/analyti
 import { classifySource, referrerHost, sanitizeTrackPath, type DeviceInfo, type GeoInfo } from '@/lib/analytics/classify';
 import type { TrackBody } from '@/lib/validation/track.schema';
 import { prisma } from '@/server/db';
+import { HttpError } from '@/server/http';
+import { recordAudit } from '@/server/services/audit.service';
 
 // Analytique maison (cahier §7.6, P-43 à P-45). Aucune adresse IP et aucun user-agent brut n'arrivent ici : la route
 // ne transmet que le résultat de `classify.ts` (pays, région, ville approximatifs, type d'appareil, navigateur,
@@ -122,7 +124,7 @@ export async function recordTrackEvent(input: TrackBody, context: TrackContext, 
 // Alerte « Nouvelle visite » (P-45)
 // ---------------------------------------------------------------------------
 
-export type ArrivalOutcome = 'queued' | 'already_sent' | 'unknown_visitor' | 'no_recipient' | 'daily_cap_reached';
+export type ArrivalOutcome = 'queued' | 'already_sent' | 'unknown_visitor' | 'no_recipient' | 'daily_cap_reached' | 'alerts_off';
 
 export interface ArrivalResult {
   outcome: ArrivalOutcome;
@@ -150,7 +152,9 @@ export async function recordArrival(visitorKey: string, options: { now?: Date } 
   const claim = await db.visitorSession.updateMany({ where: { id: session.id, arrivalAlertSentAt: null }, data: { arrivalAlertSentAt: now } });
   if (claim.count !== 1) return { outcome: 'already_sent' };
 
-  const settings = await db.storeSettings.findUnique({ where: { id: STORE_SETTINGS_ID }, select: { notificationEmail: true } });
+  const settings = await db.storeSettings.findUnique({ where: { id: STORE_SETTINGS_ID }, select: { notificationEmail: true, visitorAlertsEnabled: true } });
+  // Interrupteur de l'onglet Analytics : éteint, la visite reste comptée et visible dans l'onglet, seul l'e-mail ne part pas.
+  if (settings?.visitorAlertsEnabled === false) return { outcome: 'alerts_off' };
   const recipient = settings?.notificationEmail?.trim();
   if (!recipient) return { outcome: 'no_recipient' };
 
@@ -183,4 +187,28 @@ export async function purgeExpiredAnalytics(options: { now?: Date; days?: number
   const cutoff = new Date(now.getTime() - (options.days ?? ANALYTICS_DETAIL_RETENTION_DAYS) * 24 * 60 * 60 * 1000);
   const result = await db.visitorSession.deleteMany({ where: { lastSeenAt: { lt: cutoff } } });
   return result.count;
+}
+
+// ---------------------------------------------------------------------------
+// Interrupteur des e-mails « Nouvelle visite » (onglet Analytics)
+// ---------------------------------------------------------------------------
+
+/** État de l'interrupteur et adresse qui reçoit les alertes (affichés dans l'onglet Analytics). Allumé par défaut, aussi si la ligne de paramètres manque. */
+export async function getVisitorAlertsStatus(db: AnalyticsDb = prisma): Promise<{ enabled: boolean; recipient: string | null }> {
+  const settings = await db.storeSettings.findUnique({ where: { id: STORE_SETTINGS_ID }, select: { visitorAlertsEnabled: true, notificationEmail: true } });
+  return { enabled: settings?.visitorAlertsEnabled !== false, recipient: settings?.notificationEmail?.trim() || null };
+}
+
+/**
+ * Allume ou éteint les e-mails « Nouvelle visite ». Éteints : plus aucune alerte ne naît (voir `recordArrival`) et celles qui attendent encore
+ * d'être envoyées sont annulées, pour qu'aucun e-mail ne parte après le clic. Les e-mails de commande, de paiement et de surveillance ne sont
+ * jamais touchés. Le choix est inscrit au journal (jamais le contenu des e-mails).
+ */
+export async function setVisitorAlertsEnabled(enabled: boolean, adminUserId: string, db: AnalyticsDb = prisma): Promise<{ enabled: boolean; cancelled: number }> {
+  const existing = await db.storeSettings.findUnique({ where: { id: STORE_SETTINGS_ID }, select: { id: true } });
+  if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Les paramètres de la boutique n’existent pas encore (lancez le seed).');
+  await db.storeSettings.update({ where: { id: STORE_SETTINGS_ID }, data: { visitorAlertsEnabled: enabled }, select: { id: true } });
+  const cancelled = enabled ? 0 : (await db.emailNotification.deleteMany({ where: { type: 'NEW_VISITOR', status: 'PENDING' } })).count;
+  await recordAudit({ action: 'VISITOR_ALERTS_TOGGLED', adminUserId, details: { enabled, cancelled } });
+  return { enabled, cancelled };
 }

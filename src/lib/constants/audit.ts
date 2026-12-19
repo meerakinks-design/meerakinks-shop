@@ -31,6 +31,8 @@ export const AUDIT_ACTIONS = [
   'BACKUP_RUN', // sauvegarde lancée à la main depuis la page Infrastructure (details : état, taille, nombre d'e-mails partis ; jamais le contenu)
   'FEEDBACK_PUBLISHED', // retour client affiché sur le site, ou retiré de l'affichage (details : identifiant, publié ou non ; jamais le texte)
   'FEEDBACK_DELETED', // retour client supprimé définitivement (details : identifiant)
+  'ANALYTICS_EXPORTED', // export Excel ou CSV des statistiques de visites (details : période, format, nombre de visiteurs et d'événements ; jamais le contenu)
+  'VISITOR_ALERTS_TOGGLED', // interrupteur des e-mails « Nouvelle visite » (details : allumé ou éteint, nombre d'envois en attente annulés)
   'SMASH_PLAYER_DELETED', // classement du mini-jeu : joueur et parties supprimés par la modération (details : identifiant du joueur)
 ] as const;
 

@@ -639,6 +639,8 @@ model StoreSettings {
   paymentRules      String?  @db.Text
   deliveryRules     String?  @db.Text
   deliveryLeadTimeNote String? @db.Text
+  // Interrupteur de l'onglet Analytics : l'e-mail « Nouvelle visite » (Resend) part-il ? Les e-mails de commande ne dépendent PAS de lui.
+  visitorAlertsEnabled Boolean @default(true)
   updatedAt         DateTime @updatedAt
 }
 

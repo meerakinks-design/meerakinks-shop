@@ -8,7 +8,10 @@ import { ADMIN_HOME_PATH } from '@/lib/constants/auth';
 import { HOME_ANALYTICS_ENABLED } from '@/lib/constants/features';
 import { ANALYTICS_DETAIL_RETENTION_DAYS } from '@/lib/constants/retention';
 import { requireAdminPage } from '@/server/auth/guards';
+import { AnalyticsExportButtons } from '@/components/admin/AnalyticsExportButtons';
 import { Pagination } from '@/components/admin/Pagination';
+import { VisitorAlertsSwitch } from '@/components/admin/VisitorAlertsSwitch';
+import { getVisitorAlertsStatus } from '@/server/services/analytics.service';
 import { getAnalyticsOverview, getVisitorJourney, listVisitors } from '@/server/services/analytics-stats.service';
 
 export const metadata: Metadata = { title: 'Analytics' };
@@ -100,7 +103,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
 
   const days = parsePeriod(searchParams.jours);
   const rawPage = Number(first(searchParams.page));
-  const [overview, visitors] = await Promise.all([getAnalyticsOverview(days), listVisitors(days, Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 10_000 ? rawPage : 1)]);
+  const [overview, visitors, alerts] = await Promise.all([getAnalyticsOverview(days), listVisitors(days, Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 10_000 ? rawPage : 1), getVisitorAlertsStatus()]);
   const kpis: KpiItem[] = [
     { key: 'visitors', label: 'Visiteurs', value: String(overview.visitors), hint: `${overview.newVisitors} nouveaux · ${overview.returningVisitors} de retour`, series: overview.series.visitors, unit: 'count', chartTitle: 'Visiteurs par jour', valueName: 'Visiteurs', summary: 'none' },
     { key: 'visits', label: 'Visites', value: String(overview.visits), series: overview.series.visits, unit: 'count', chartTitle: 'Visites par jour', valueName: 'Visites', summary: 'sum' },
@@ -139,6 +142,17 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
           </Link>
         ))}
       </nav>
+
+      <div className="tools-grid">
+        <section className="card stack" aria-label="E-mails de nouvelles visites">
+          <h2>E-mails de nouvelles visites</h2>
+          <VisitorAlertsSwitch initialEnabled={alerts.enabled} recipient={alerts.recipient} />
+        </section>
+        <section className="card stack" aria-label="Télécharger les données">
+          <h2>Télécharger les données</h2>
+          <AnalyticsExportButtons days={days} />
+        </section>
+      </div>
 
       <KpiTrends ariaLabel="Indicateurs de la période" items={kpis} labelFirst />
 

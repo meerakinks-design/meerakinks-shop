@@ -1,13 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
+
+const audit = vi.hoisted(() => ({ recordAudit: vi.fn(async () => undefined) }));
+vi.mock('@/server/services/audit.service', () => audit);
+
 import { ANALYTICS_ALERT_DAILY_CAP, ANALYTICS_SESSION_GAP_MINUTES } from '@/lib/constants/retention';
 import { parseUserAgent } from '@/lib/analytics/classify';
 import {
   forgetVisitor,
+  getVisitorAlertsStatus,
   newVisitorDedupeKey,
   purgeExpiredAnalytics,
   recordArrival,
   recordTrackEvent,
   sessionIdFromDedupeKey,
+  setVisitorAlertsEnabled,
   startOfAbidjanDay,
   type AnalyticsDb,
   type TrackContext,
@@ -18,7 +24,7 @@ import {
 
 type Row = Record<string, any>;
 
-function createFakeDb(options: { notificationEmail?: string | null; alertsToday?: number } = {}) {
+function createFakeDb(options: { notificationEmail?: string | null; alertsToday?: number; visitorAlertsEnabled?: boolean; noSettings?: boolean } = {}) {
   const sessions: Row[] = [];
   const events: Row[] = [];
   const emails: Row[] = [];
@@ -91,8 +97,26 @@ function createFakeDb(options: { notificationEmail?: string | null; alertsToday?
         return row;
       },
     },
-    storeSettings: { findUnique: async () => ({ notificationEmail: options.notificationEmail === undefined ? 'boutique@example.com' : options.notificationEmail }) },
+    storeSettings: {
+      findUnique: async () =>
+        options.noSettings
+          ? null
+          : {
+              id: 'singleton',
+              notificationEmail: options.notificationEmail === undefined ? 'boutique@example.com' : options.notificationEmail,
+              ...(options.visitorAlertsEnabled === undefined ? {} : { visitorAlertsEnabled: options.visitorAlertsEnabled }),
+            },
+      update: async ({ data }: Row) => {
+        options.visitorAlertsEnabled = data.visitorAlertsEnabled;
+        return { id: 'singleton' };
+      },
+    },
     emailNotification: {
+      deleteMany: async ({ where }: Row) => {
+        const hits = emails.filter((row) => row.type === where.type && (row.status ?? 'PENDING') === where.status);
+        hits.forEach((row) => emails.splice(emails.indexOf(row), 1));
+        return { count: hits.length };
+      },
       count: async () => (options.alertsToday ?? 0) + emails.length,
       create: async ({ data }: Row) => {
         if (emails.some((row) => row.dedupeKey === data.dedupeKey)) throw Object.assign(new Error('unique'), { code: 'P2002' });
@@ -252,6 +276,21 @@ describe('alerte « Nouvelle visite »', () => {
     expect(emails).toHaveLength(0);
   });
 
+  it('interrupteur éteint : la visite reste enregistrée, aucun e-mail n’est créé', async () => {
+    const { db, sessions, emails } = createFakeDb({ visitorAlertsEnabled: false });
+    await recordTrackEvent({ visitorKey: KEY, type: 'page_view', path: '/' }, context(T0), db);
+    expect((await recordArrival(KEY, {}, db)).outcome).toBe('alerts_off');
+    expect(emails).toHaveLength(0);
+    expect(sessions).toHaveLength(1);
+  });
+
+  it('interrupteur allumé explicitement : l’alerte part comme avant', async () => {
+    const { db, emails } = createFakeDb({ visitorAlertsEnabled: true });
+    await recordTrackEvent({ visitorKey: KEY, type: 'page_view', path: '/' }, context(T0), db);
+    expect((await recordArrival(KEY, {}, db)).outcome).toBe('queued');
+    expect(emails).toHaveLength(1);
+  });
+
   it('au-delà du plafond quotidien, seul l’email est ignoré (la visite est enregistrée)', async () => {
     const { db, sessions, emails } = createFakeDb({ alertsToday: ANALYTICS_ALERT_DAILY_CAP });
     await recordTrackEvent({ visitorKey: KEY, type: 'page_view', path: '/' }, context(T0), db);
@@ -283,5 +322,39 @@ describe('effacement et purge', () => {
     await recordTrackEvent({ visitorKey: 'c'.repeat(32), type: 'page_view', path: '/' }, context(new Date('2026-11-10T10:00:00Z')), db);
     expect(await purgeExpiredAnalytics({ now: T0 }, db)).toBe(1);
     expect(sessions.map((row) => row.visitorKey)).toEqual(['c'.repeat(32)]);
+  });
+});
+
+describe('interrupteur des e-mails « Nouvelle visite »', () => {
+  it('allumé par défaut, même sans ligne de paramètres ; l’adresse du destinataire est lue', async () => {
+    expect(await getVisitorAlertsStatus(createFakeDb().db)).toEqual({ enabled: true, recipient: 'boutique@example.com' });
+    expect(await getVisitorAlertsStatus(createFakeDb({ noSettings: true }).db)).toEqual({ enabled: true, recipient: null });
+    expect(await getVisitorAlertsStatus(createFakeDb({ visitorAlertsEnabled: false }).db)).toMatchObject({ enabled: false });
+  });
+
+  it('éteindre annule les alertes en attente, journalise le choix et ne touche pas aux autres e-mails', async () => {
+    audit.recordAudit.mockClear();
+    const { db, emails } = createFakeDb({ visitorAlertsEnabled: true });
+    emails.push({ type: 'NEW_VISITOR', status: 'PENDING', dedupeKey: 'a' }, { type: 'NEW_VISITOR', status: 'PENDING', dedupeKey: 'b' }, { type: 'NEW_VISITOR', status: 'SENT', dedupeKey: 'c' }, { type: 'NEW_ORDER_SELLER', status: 'PENDING', dedupeKey: 'd' });
+
+    expect(await setVisitorAlertsEnabled(false, 'admin1', db)).toEqual({ enabled: false, cancelled: 2 });
+    expect(emails.map((row) => row.dedupeKey)).toEqual(['c', 'd']);
+    expect((await getVisitorAlertsStatus(db)).enabled).toBe(false);
+    expect(audit.recordAudit).toHaveBeenCalledWith({ action: 'VISITOR_ALERTS_TOGGLED', adminUserId: 'admin1', details: { enabled: false, cancelled: 2 } });
+  });
+
+  it('rallumer n’annule rien', async () => {
+    audit.recordAudit.mockClear();
+    const { db, emails } = createFakeDb({ visitorAlertsEnabled: false });
+    emails.push({ type: 'NEW_VISITOR', status: 'PENDING', dedupeKey: 'a' });
+    expect(await setVisitorAlertsEnabled(true, 'admin1', db)).toEqual({ enabled: true, cancelled: 0 });
+    expect(emails).toHaveLength(1);
+    expect((await getVisitorAlertsStatus(db)).enabled).toBe(true);
+  });
+
+  it('sans ligne de paramètres : erreur 404 claire, rien n’est journalisé', async () => {
+    audit.recordAudit.mockClear();
+    await expect(setVisitorAlertsEnabled(false, 'admin1', createFakeDb({ noSettings: true }).db)).rejects.toMatchObject({ status: 404 });
+    expect(audit.recordAudit).not.toHaveBeenCalled();
   });
 });

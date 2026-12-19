@@ -166,6 +166,10 @@ export const adminApi = {
     sendBatch: (campaignId: string) => postJson<BatchSummary>(`${BASE}/newsletter/campaigns/${encodeURIComponent(campaignId)}/send-batch`),
     cancelCampaign: (campaignId: string) => postJson<{ id: string }>(`${BASE}/newsletter/campaigns/${encodeURIComponent(campaignId)}/cancel`),
   },
+  // Onglet Analytics : interrupteur des e-mails « Nouvelle visite » (l'export est un simple téléchargement, voir AnalyticsExportButtons).
+  analytics: {
+    setVisitorAlerts: (enabled: boolean) => putJson<{ enabled: boolean; cancelled: number }>(`${BASE}/analytics/alerts`, { enabled }),
+  },
   uploads: {
     sign: (kind: UploadKind = 'image') => postJson<UploadSignature>(`${BASE}/uploads/sign`, { kind }),
   },
