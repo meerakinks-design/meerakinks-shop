@@ -48,6 +48,8 @@ export function WalkInReceipt({ products, zones }: WalkInReceiptProps) {
   const [delivery, setDelivery] = useState(false);
   const [zoneId, setZoneId] = useState('');
   const [address, setAddress] = useState('');
+  const [feeInput, setFeeInput] = useState('');
+  const [feeTouched, setFeeTouched] = useState(false);
   const [paidInput, setPaidInput] = useState('');
   const [paidTouched, setPaidTouched] = useState(false);
   const [method, setMethod] = useState<ManualPaymentMethodValue>('CASH');
@@ -61,7 +63,9 @@ export function WalkInReceipt({ products, zones }: WalkInReceiptProps) {
 
   const zone = delivery ? (zones.find((item) => item.id === zoneId) ?? null) : null;
   const subtotal = useMemo(() => lines.reduce((sum, line) => sum + (pick(products, line)?.unitPrice ?? 0) * line.quantity, 0), [lines, products]);
-  const fee = zone ? zone.fee : 0;
+  // Frais de livraison : le tarif de la destination est proposé, la vendeuse peut le remplacer par n'importe quel montant (0 = offerte).
+  const parsedFee = feeTouched ? parseFcfaInput(feeInput) : zone ? zone.fee : 0;
+  const fee = zone ? (parsedFee ?? 0) : 0;
   const total = subtotal + fee;
   const parsedPaid = paidTouched ? parseFcfaInput(paidInput) : total;
   const paid = parsedPaid ?? 0;
@@ -104,6 +108,7 @@ export function WalkInReceipt({ products, zones }: WalkInReceiptProps) {
     if (lines.some((line) => { const chosen = pick(products, line); return chosen && chosen.product.variants.length > 0 && !chosen.variant; })) problems.items = ['Choisis la variante de chaque produit.'];
     if (fullName.trim().length < 2) problems.fullName = ['Indique le nom et le prénom du client.'];
     if (delivery && !zone) problems.deliveryZoneId = ['Choisis la destination.'];
+    if (delivery && zone && parsedFee === null) problems.deliveryFee = ['Indique le montant de la livraison (0 si gratuite).'];
     if (parsedPaid === null) problems.paidAmount = ['Indique le montant encaissé (0 si rien).'];
     else if (paid > total) problems.paidAmount = [`Le montant dépasse le total (${formatFcfa(total)}).`];
     setFieldErrors(problems);
@@ -115,7 +120,7 @@ export function WalkInReceipt({ products, zones }: WalkInReceiptProps) {
       items,
       fullName: fullName.trim(),
       ...(phone.trim() ? { phone: phone.trim() } : {}),
-      ...(delivery && zone ? { deliveryZoneId: zone.id, ...(address.trim() ? { address: address.trim() } : {}) } : {}),
+      ...(delivery && zone ? { deliveryZoneId: zone.id, deliveryFee: fee, ...(address.trim() ? { address: address.trim() } : {}) } : {}),
       paidAmount: paid,
       paymentMethod: method,
     });
@@ -137,6 +142,8 @@ export function WalkInReceipt({ products, zones }: WalkInReceiptProps) {
     setDelivery(false);
     setZoneId('');
     setAddress('');
+    setFeeInput('');
+    setFeeTouched(false);
     setPaidInput('');
     setPaidTouched(false);
     setMethod('CASH');
@@ -268,7 +275,7 @@ export function WalkInReceipt({ products, zones }: WalkInReceiptProps) {
           <>
             <div className="field">
               <label htmlFor="sale-zone">Destination</label>
-              <select id="sale-zone" value={zoneId} onChange={(event) => setZoneId(event.target.value)} aria-invalid={Boolean(fieldError('deliveryZoneId'))}>
+              <select id="sale-zone" value={zoneId} onChange={(event) => { setZoneId(event.target.value); setFeeTouched(false); setFeeInput(''); }} aria-invalid={Boolean(fieldError('deliveryZoneId'))}>
                 <option value="">Choisir…</option>
                 {zonesByType.map((group) => (
                   <optgroup key={group.type} label={ZONE_TYPE_LABELS[group.type]}>
@@ -280,6 +287,23 @@ export function WalkInReceipt({ products, zones }: WalkInReceiptProps) {
               </select>
               {fieldError('deliveryZoneId') && <p className="field-error">{fieldError('deliveryZoneId')}</p>}
             </div>
+            {zone && (
+              <div className="field">
+                <label htmlFor="sale-fee">Montant de la livraison (FCFA)</label>
+                <input
+                  id="sale-fee"
+                  inputMode="numeric"
+                  value={feeTouched ? feeInput : String(zone.fee)}
+                  onChange={(event) => { setFeeTouched(true); setFeeInput(event.target.value); }}
+                  aria-invalid={Boolean(fieldError('deliveryFee'))}
+                  aria-describedby="sale-fee-help"
+                />
+                <p className="help-text" id="sale-fee-help">
+                  Champ libre : modifie-le selon le tarif réel du livreur (0 si la livraison est offerte). Tarif proposé pour cette destination : {formatFcfa(zone.fee)}.
+                </p>
+                {fieldError('deliveryFee') && <p className="field-error">{fieldError('deliveryFee')}</p>}
+              </div>
+            )}
             <div className="field">
               <label htmlFor="sale-address">Adresse ou repère (facultatif)</label>
               <input id="sale-address" value={address} maxLength={WALK_IN_LIMITS.address} onChange={(event) => setAddress(event.target.value)} />

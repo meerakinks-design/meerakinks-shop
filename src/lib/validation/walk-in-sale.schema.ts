@@ -5,7 +5,8 @@ import { WALK_IN_LIMITS } from '@/lib/constants/walk-in';
 import { DEFAULT_DIAL_CODE, normalizePhone } from '@/lib/shop/phone';
 import { cartItemSchema } from '@/lib/validation/cart.schema';
 
-// Vente sur place saisie par la vendeuse. Comme la commande du site, le schéma n'accepte AUCUN prix : le serveur relit tout en base.
+// Vente sur place saisie par la vendeuse. Comme la commande du site, le schéma n'accepte AUCUN prix de produit ni total : le serveur relit tout en base.
+// Seule exception, voulue : le montant de la LIVRAISON est un champ libre (la vendeuse connaît le vrai tarif du livreur ; route réservée aux comptes admin).
 
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 const line = (max: number) =>
@@ -27,6 +28,13 @@ export const walkInSaleSchema = z
     /** Une zone de livraison choisie dans la liste = la vente est à livrer ou à expédier ; absent = remise en main propre. */
     deliveryZoneId: line(64).optional().transform((value) => value || undefined),
     address: line(WALK_IN_LIMITS.address).optional().transform((value) => value || undefined),
+    /** Frais de livraison saisis par la vendeuse (0 = livraison offerte). Absent = tarif de la destination. Ignoré pour une remise en main propre. */
+    deliveryFee: z
+      .number({ invalid_type_error: 'Indique le montant de la livraison (0 si gratuite).' })
+      .int('Le montant doit être un nombre entier de FCFA.')
+      .min(0, 'Le montant ne peut pas être négatif.')
+      .max(WALK_IN_LIMITS.deliveryFee, 'Montant de livraison trop élevé.')
+      .optional(),
     /** Montant encaissé tout de suite (0 = rien encaissé). */
     paidAmount: z.number({ required_error: 'Indique le montant encaissé.', invalid_type_error: 'Indique le montant encaissé.' }).int('Le montant doit être un nombre entier de FCFA.').min(0, 'Le montant ne peut pas être négatif.').max(100_000_000),
     paymentMethod: z.enum(MANUAL_PAYMENT_METHODS, { errorMap: () => ({ message: 'Choisis le mode de paiement.' }) }),

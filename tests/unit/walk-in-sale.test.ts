@@ -67,6 +67,41 @@ describe('validation de la vente sur place', () => {
   });
 });
 
+describe('montant de la livraison en champ libre', () => {
+  it('accepte un montant libre, y compris 0 (livraison offerte) ; absent = tarif de la destination', () => {
+    const withZone = { ...body, deliveryZoneId: 'zone-1' };
+    expect(walkInSaleSchema.parse(withZone).deliveryFee).toBeUndefined();
+    expect(walkInSaleSchema.parse({ ...withZone, deliveryFee: 2500 }).deliveryFee).toBe(2500);
+    expect(walkInSaleSchema.parse({ ...withZone, deliveryFee: 0 }).deliveryFee).toBe(0);
+  });
+
+  it('refuse un montant négatif, décimal, absurde ou qui n’est pas un nombre', () => {
+    for (const deliveryFee of [-1, 10.5, 10_000_001, '1000', null]) {
+      expect(walkInSaleSchema.safeParse({ ...body, deliveryZoneId: 'zone-1', deliveryFee }).success).toBe(false);
+    }
+  });
+
+  it('les prix des produits et le total restent relus en base (seule la livraison est libre)', () => {
+    const parsed = walkInSaleSchema.parse({ ...body, deliveryZoneId: 'zone-1', deliveryFee: 500, total: 1, subtotal: 1 });
+    expect(JSON.stringify(parsed)).not.toContain('"total"');
+    expect(JSON.stringify(parsed)).not.toContain('"subtotal"');
+  });
+
+  it('le service applique le montant saisi à la place du tarif de la zone, seulement quand il y a livraison', () => {
+    const service = readFileSync(path.join(process.cwd(), 'src/server/services/walk-in-sale.service.ts'), 'utf8');
+    expect(service).toContain('const fee = delivery && input.deliveryFee !== undefined ? input.deliveryFee : gridFee;');
+    expect(service).toContain('deliveryFeeEdited');
+  });
+
+  it('le formulaire propose un champ libre prérempli avec le tarif de la destination et l’envoie', () => {
+    const form = readFileSync(path.join(process.cwd(), 'src/components/admin/WalkInReceipt.tsx'), 'utf8');
+    expect(form).toContain('id="sale-fee"');
+    expect(form).toContain('value={feeTouched ? feeInput : String(zone.fee)}');
+    expect(form).toContain('deliveryFee: fee');
+    expect(form).toContain('Champ libre');
+  });
+});
+
 describe('type de l’encaissement', () => {
   it('intégral s’il couvre le total ; sinon acompte à Abidjan, solde ailleurs', () => {
     expect(paymentKindFor('ABIDJAN', 14000, 14000)).toBe('FULL');

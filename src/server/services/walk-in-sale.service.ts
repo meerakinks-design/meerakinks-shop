@@ -192,7 +192,7 @@ async function insertSale(tx: Prisma.TransactionClient, input: WalkInSaleInput, 
     throw error;
   }
 
-  // Livraison ou expédition : la zone choisie fixe le type et les frais (jamais saisis). Sinon : remise en main propre, sans frais.
+  // Livraison ou expédition : la zone choisie fixe le type et propose le tarif ; la vendeuse peut le remplacer (champ libre, 0 = offerte). Sinon : remise en main propre, sans frais.
   let zoneType: 'ABIDJAN' | 'INTERIOR' | 'INTERNATIONAL' = 'ABIDJAN';
   let destination: Destination = { zoneId: null, country: HOME_COUNTRY, city: WALK_IN_PLACE_LABEL, fee: 0, delay: effectiveDelay('ABIDJAN', null, null), neighborhoodId: null, address: WALK_IN_PLACE_LABEL };
   const delivery = Boolean(input.deliveryZoneId);
@@ -206,7 +206,8 @@ async function insertSale(tx: Prisma.TransactionClient, input: WalkInSaleInput, 
 
   // Expédition internationale : la grille ne donne qu'un MINIMUM (les frais exacts dépendent du poids et du pays). Au comptoir, le reçu est établi avec ce minimum ;
   // la vendeuse corrige ensuite les frais réels depuis la fiche de la commande (« Frais d’expédition »), ce qui recalcule le total et le reçu.
-  const fee = destination.fee ?? (zoneType === 'INTERNATIONAL' ? deliveryFeeFor('INTERNATIONAL') : 0);
+  const gridFee = destination.fee ?? (zoneType === 'INTERNATIONAL' ? deliveryFeeFor('INTERNATIONAL') : 0);
+  const fee = delivery && input.deliveryFee !== undefined ? input.deliveryFee : gridFee;
   const subtotal = computeSubtotal(lines);
   const total = computeTotal(subtotal, fee) ?? subtotal;
   if (input.paidAmount > total) throw invalid('paidAmount', 'Le montant encaissé dépasse le total du reçu.');
@@ -280,7 +281,7 @@ async function insertSale(tx: Prisma.TransactionClient, input: WalkInSaleInput, 
     select: ORDER_SELECT,
   });
 
-  await auditEntry({ action: 'ORDER_WALK_IN_CREATED', adminUserId: admin.id, details: { reference, lines: lines.length, total, collected: input.paidAmount, delivery } }, tx);
+  await auditEntry({ action: 'ORDER_WALK_IN_CREATED', adminUserId: admin.id, details: { reference, lines: lines.length, total, collected: input.paidAmount, delivery, deliveryFee: fee, deliveryFeeEdited: fee !== gridFee } }, tx);
   return toResult(row, shopName, true);
 }
 

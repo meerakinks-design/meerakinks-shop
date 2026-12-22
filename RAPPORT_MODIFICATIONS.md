@@ -1,3 +1,12 @@
+# Rapport des modifications : 22 décembre 2026 — Onglet « Reçu » : montant de la livraison en champ libre
+
+- **Formulaire** (`WalkInReceipt.tsx`) : après le choix de la destination, champ « Montant de la livraison (FCFA) » prérempli avec le tarif de la zone (rappelé dessous), modifiable librement, 0 accepté. Changer de destination remet le tarif proposé. Champ vidé : message « Indique le montant de la livraison (0 si gratuite). ». Le total, l'encaissement proposé, le reste à régler et la ligne « Frais de livraison » se recalculent à la frappe.
+- **Serveur** : `walkInSaleSchema` accepte `deliveryFee` (entier de 0 à 10 000 000, facultatif ; exception voulue au « aucun prix dans la requête », route réservée aux comptes admin). `createWalkInSale` l'utilise à la place du tarif de la zone seulement s'il y a livraison ; sans lui, comportement inchangé. Le total, l'acompte et le statut de paiement sont recalculés par le serveur avec ce montant. Journal `ORDER_WALK_IN_CREATED` : `deliveryFee` et `deliveryFeeEdited`.
+- **Fichiers** : `src/components/admin/WalkInReceipt.tsx`, `src/lib/validation/walk-in-sale.schema.ts`, `src/lib/constants/walk-in.ts`, `src/server/services/walk-in-sale.service.ts`, `tests/unit/walk-in-sale.test.ts` (nouveau bloc « montant de la livraison en champ libre »).
+- **Vérifié ici** : le schéma (script exécuté : valeurs acceptées et refusées) ; pas d'erreur de type nouvelle. **NON exécuté** : `vitest`, l'affichage du formulaire. À lancer chez vous : `npm test`, puis faire une vente avec livraison et changer le montant.
+
+---
+
 # Rapport des modifications : 19 décembre 2026 — Analytics : export des données et interrupteur des e-mails « Nouvelle visite »
 
 - **Interrupteur** : colonne `StoreSettings.visitorAlertsEnabled` (booléen, `true` par défaut ; migration `20261219000000_visitor_alerts_switch`). `recordArrival` lit le réglage après avoir posé la marque `arrivalAlertSentAt` et renvoie `alerts_off` sans créer d'e-mail : la visite reste comptée. `setVisitorAlertsEnabled` change le réglage, supprime les alertes `NEW_VISITOR` encore `PENDING` quand on éteint, et écrit `VISITOR_ALERTS_TOGGLED` au journal (état et nombre d'alertes annulées, jamais de contenu d'e-mail). Les e-mails de commande, de paiement et de surveillance ne passent pas par ce réglage.
