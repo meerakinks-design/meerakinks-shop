@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { shopHomeHref } from '@/lib/constants/admin-host';
 
 /**
  * Navigation du back-office. Deux présentations du même menu (la feuille de style en affiche une seule selon l'écran) :
@@ -268,7 +269,7 @@ function TabsNav({ pathname, isOwner, badges }: NavProps) {
               return (
                 <li key={item.href}>
                   <Link
-                    href={item.href}
+                    href={item.external ? shopHomeHref(process.env.NEXT_PUBLIC_SITE_URL) : item.href}
                     aria-current={isCurrent ? 'page' : undefined}
                     aria-label={badge > 0 ? `${item.label} : ${badge} à lire` : item.label}
                     title={item.label}

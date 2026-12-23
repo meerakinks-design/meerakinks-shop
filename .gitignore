@@ -25,3 +25,6 @@ next-env.d.ts
 *.tar.xz
 *.txz
 e2e/output/
+
+# Notes privées : jamais envoyées sur GitHub (documents internes, guide du sous-domaine d'admin).
+_prive/

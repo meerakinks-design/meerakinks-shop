@@ -1,6 +1,7 @@
 import type { EmailType, Prisma } from '@prisma/client';
 import { formatAbidjanDateTime, sourceLabel } from '@/lib/analytics/classify';
 import { parseBackupAlertKey } from '@/lib/backup/alert-key';
+import { adminOrigin } from '@/lib/constants/admin-host';
 import { FEEDBACK_ADMIN_PATH, FEEDBACK_ENABLED, FEEDBACK_ORDER_PARAM, FEEDBACK_LOW_RATING_MAX, FEEDBACK_TOPIC_LABELS, feedbackIdFromDedupeKey } from '@/lib/constants/feedback';
 import { MONITORING_PATH } from '@/lib/constants/service-limits';
 import { STORE_SETTINGS_ID } from '@/lib/constants/store';
@@ -88,14 +89,14 @@ interface ComposedEmail extends EmailContent {
 
 /** Adresse de la commande dans le back-office, pour le bouton « Ouvrir la commande » de l'alerte ; null sans NEXT_PUBLIC_SITE_URL (pas de bouton). */
 function adminOrderUrl(orderId: string): string | null {
-  const site = getServerEnv().NEXT_PUBLIC_SITE_URL;
-  return site ? new URL(`/admin/commandes/${encodeURIComponent(orderId)}`, site).toString() : null;
+  const origin = adminOrigin(getServerEnv().NEXT_PUBLIC_SITE_URL);
+  return origin ? new URL(`/admin/commandes/${encodeURIComponent(orderId)}`, origin).toString() : null;
 }
 
 /** Page Infrastructure du back-office, pour le bouton de l'alerte de surveillance ; null sans NEXT_PUBLIC_SITE_URL (pas de bouton). */
 function adminUrl(path: string): string | null {
-  const site = getServerEnv().NEXT_PUBLIC_SITE_URL;
-  return site ? new URL(path, site).toString() : null;
+  const origin = adminOrigin(getServerEnv().NEXT_PUBLIC_SITE_URL);
+  return origin ? new URL(path, origin).toString() : null;
 }
 /** Lien « donner mon avis » du courriel de livraison : la page d'accueil, qui ouvre la fenêtre avec la référence. null si les avis sont désactivés ou sans adresse de site. */
 function feedbackLink(reference: string): string | null {

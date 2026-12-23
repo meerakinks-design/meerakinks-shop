@@ -172,6 +172,7 @@ Fichier modèle : [`.env.example`](.env.example) (chaque variable y est comment�
 | `SASPAY_API_KEY` / `SASPAY_WEBHOOK_SECRET` | Paiement en ligne (facultatif) |
 | `NEXT_PUBLIC_CHECKOUT_ENABLED` | `0` ferme la commande (bouton et API) |
 | `NEXT_PUBLIC_SITE_URL` | Adresse publique (liens absolus, sitemap, `llms.txt`) |
+| `ADMIN_HOST` | Facultatif : domaine du back-office, à garder pour toi (voir tes notes privées, dossier `_prive/`, non versionné). Renseigné, l'admin n'existe plus que là |
 
 ⚠️ Les clés ne doivent jamais être versionnées sur GitHub. La sauvegarde n'est lisible qu'avec `BACKUP_ENCRYPTION_KEY` : range-la aussi dans un gestionnaire de mots de passe.
 
